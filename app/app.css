@@ -1004,6 +1004,23 @@ a.lead:hover .ln { text-decoration: underline; }
   .tnopts { display: flex; flex-wrap: wrap; gap: 8px; }
   .tnchip { height: 40px; padding: 0 14px; border-radius: 20px; font-size: 14px; }
   .tnchip { display: inline-flex; align-items: center; gap: 6px; } .tnchip .ic { display: flex; }
+  /* Home panel (compact): mood as a 3×2 tile grid, one-line language picker, More options folded */
+  .tnleft { width: 320px; gap: 18px; }
+  .tnmood { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tnchip.tnmt { flex-direction: column; justify-content: center; gap: 6px; height: 64px; padding: 0 6px; border-radius: 14px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .tnsel { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--line2); background: var(--panel2); color: var(--text); font: 600 14px Inter, Arial, sans-serif; cursor: pointer; text-align: left; }
+  .tnsel .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tnsel .cv { flex: none; width: 8px; height: 8px; margin-top: -4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
+  .tnsel[aria-expanded="true"] { border-color: var(--accent); } .tnsel[aria-expanded="true"] .cv { transform: rotate(-135deg); margin-top: 4px; }
+  .tnpickl { padding: 10px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line2); }
+  .tnpickl .tnchip { height: 34px; padding: 0 12px; font-size: 13px; background: var(--panel); }
+  .tnpickl .tnchip[aria-pressed="true"] { background: var(--accent); }
+  .tndone { margin-left: auto; height: 34px; padding: 0 14px; border: 0; background: none; color: var(--accent); font: 700 13px Inter, Arial, sans-serif; cursor: pointer; }
+  .tnmorebtn { display: flex; align-items: center; gap: 8px; padding: 4px 0; border: 0; background: none; color: var(--muted); font: 600 14px Inter, Arial, sans-serif; cursor: pointer; text-align: left; }
+  .tnmorebtn b { color: var(--text); font-weight: 700; } .tnmorebtn .sub { color: var(--muted); font-weight: 500; }
+  .tnmorebtn:hover b, .tnmorebtn[aria-expanded="true"] b { color: var(--accent); }
+  .tnmorebody { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; padding: 14px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line2); }
+  .tnmorebody .tnchip { height: 34px; padding: 0 12px; font-size: 13px; background: var(--panel); } .tnmorebody .tnchip[aria-pressed="true"] { background: var(--accent); }
   /* Icon animations on the Tonight chips: on hover, and once on the chip just picked */
   .tni-home { --tia: tnihome; } .tni-ticket { --tia: tniticket; } .tni-zap { --tia: tnizap; } .tni-smile { --tia: tnismile; }
   .tni-heart { --tia: tniheart; } .tni-bulb { --tia: tnibulb; } .tni-ghost { --tia: tnighost; }

@@ -1440,7 +1440,7 @@
     return [t.where === 'out' ? 'Going out' : 'At home'].concat(k === 'movie' ? ['Movies'] : k === 'tv' ? ['TV shows'] : []).concat(k === 'tv' ? [] : [t.time === 'short' ? 'Under 2 hrs' : 'Any length']).concat(t.where === 'out' || t.era === 'any' ? [] : [t.era === 'recent' ? 'Recent' : 'Older']).concat([TN_MOODS.filter(function (x) { return x[0] === t.mood; })[0][1], t.langs.length ? t.langs.join(' or ') : 'Any language']).join(' · ');
   }
   // The questions. onChange redraws whatever holds them.
-  function tnQuestions(t, onChange) {
+  function tnQuestions(t, onChange, parts) {
     var set = function (k, v) { t[k] = v; t.seen = []; t.rating = null; tnSave(); tnFill(t, false); onChange(); };
     var group = function (label, kids) { return h('div', { class: 'tnq', role: 'group', 'aria-label': label }, [h('div', { class: 'tnql', text: label }), h('div', { class: 'tnopts' }, kids)]); };
     // An icon plays its small animation on hover, and once on the chip you just picked (the section redraws on a pick).
@@ -1450,6 +1450,17 @@
     };
     var MOOD_IC = { thrill: 'zap', laugh: 'smile', feel: 'heart', think: 'bulb', family: 'users', scare: 'ghost' };
     var langs = TN_LANGS.concat(t.allLangs ? TN_MORE_LANGS : []);
+    if (parts) {
+      var MOOD_SHORT = { family: 'Family' };
+      var tile = function (x) { var b = opt('mood', x[0], MOOD_SHORT[x[0]] || x[1], MOOD_IC[x[0]]); b.classList.add('tnmt'); return b; };
+      var res = { where: group('Where?', [opt('where', 'home', 'At home', 'home'), opt('where', 'out', 'Going out', 'ticket')]),
+        mood: h('div', { class: 'tnq', role: 'group', 'aria-label': 'What mood?' }, [h('div', { class: 'tnql', text: 'What mood?' }), h('div', { class: 'tnmood' }, TN_MOODS.map(tile))]),
+        rest: [t.where === 'out' ? null : group('Movies or TV shows?', [opt('kind', 'movie', 'Movies', 'screen'), opt('kind', 'tv', 'TV shows', 'tv'), opt('kind', 'any', 'Any')]),
+          tnKind(t) === 'tv' ? null : group('How much time?', [opt('time', 'short', 'Under 2 hrs'), opt('time', 'any', 'Any length')]),
+          t.where === 'out' ? null : group('How new?', TN_ERAS.map(function (x) { return opt('era', x[0], x[1]); }))].filter(Boolean) };
+      S.tnChipGo = null;
+      return res;
+    }
     var out = [
       group('Where are you watching?', [opt('where', 'home', 'At home', 'home'), opt('where', 'out', 'Going out', 'ticket')]),
       t.where === 'out' ? null : group('Movies or TV shows?', [opt('kind', 'movie', 'Movies', 'screen'), opt('kind', 'tv', 'TV shows', 'tv'), opt('kind', 'any', 'Any')]),
@@ -1462,6 +1473,31 @@
     ];
     S.tnChipGo = null;
     return out.filter(Boolean);
+  }
+  // Home (wide screens): the compact panel. Where and mood up front, languages on one line that opens a picker, and
+  // Movies/TV, length and how new folded under More options. /tonight (phones) keeps the full list of questions.
+  function tnPanel(t, onChange) {
+    var base = tnQuestions(t, onChange, true), where = base.where, mood = base.mood;
+    var set = function (k, v) { t[k] = v; t.seen = []; t.rating = null; tnSave(); tnFill(t, false); onChange(); };
+    var langs = TN_LANGS.concat(TN_MORE_LANGS);
+    var lbl = t.langs.length ? t.langs.join(', ') : 'Any language';
+    var lang = h('div', { class: 'tnq' }, [h('div', { class: 'tnql', id: 'tnLangL', text: 'Language' }),
+      h('button', { type: 'button', class: 'tnsel', 'aria-expanded': String(!!t.langOpen), 'aria-controls': 'tnLangPick', 'aria-labelledby': 'tnLangL tnLangV',
+        on: { click: function () { t.langOpen = !t.langOpen; t.moreOpen = false; onChange(); } } },
+        [h('span', { class: 'v', id: 'tnLangV', text: lbl }), h('span', { class: 'cv', 'aria-hidden': 'true' })]),
+      t.langOpen ? h('div', { class: 'tnopts tnpickl', id: 'tnLangPick', role: 'group', 'aria-label': 'Languages (pick any)' },
+        [h('button', { type: 'button', class: 'chip tnchip', 'aria-pressed': String(!t.langs.length), text: 'Any', on: { click: function () { set('langs', []); } } })]
+          .concat(langs.map(function (l) { var on = t.langs.indexOf(l) !== -1; return h('button', { type: 'button', class: 'chip tnchip', 'aria-pressed': String(on), text: l, on: { click: function () { set('langs', on ? t.langs.filter(function (y) { return y !== l; }) : t.langs.concat([l])); } } }); }))
+          .concat([h('button', { type: 'button', class: 'tndone', text: 'Done', on: { click: function () { t.langOpen = false; onChange(); } } })])) : null]);
+    var k = tnKind(t), bits = [];
+    if (t.where !== 'out' && k !== 'any') bits.push(k === 'tv' ? 'TV shows' : 'Movies');
+    if (k !== 'tv') bits.push(t.time === 'short' ? 'Under 2 hrs' : 'Any length');
+    if (t.where !== 'out') bits.push(t.era === 'recent' ? 'Recent' : t.era === 'old' ? 'Older' : 'Any year');
+    var more = h('div', { class: 'tnmore' }, [
+      h('button', { type: 'button', class: 'tnmorebtn', 'aria-expanded': String(!!t.moreOpen), 'aria-controls': 'tnMore', on: { click: function () { t.moreOpen = !t.moreOpen; t.langOpen = false; onChange(); } } },
+        [icon('sliders', 16), h('b', { text: 'More options' }), h('span', { class: 'sub', text: ' · ' + bits.join(' · ') })]),
+      t.moreOpen ? h('div', { class: 'tnmorebody', id: 'tnMore' }, base.rest) : null]);
+    return [where, mood, lang, more];
   }
   // Tonight card art with a ▶ on it (no label) when the title has a YouTube trailer. Tapping plays it in the art's place, with sound;
   // the player loads only then, so the cards stay light. ✕ or Esc puts the art back. One trailer plays at a time.
@@ -1737,7 +1773,7 @@
     var t = tnState(), redraw = function () { tnRedraw(); }, p = tnPicks(t, redraw, true);
     var sec = h('section', { class: 'sect tonight', id: 'tonight', 'aria-label': 'Tonight' }, [
       h('div', { class: 'tnwide' }, [
-        h('div', { class: 'tnleft' }, [h('div', { class: 'tnkick', text: 'TONIGHT' }), h('h2', { class: 'tnh', text: 'What should I watch?' })].concat(tnQuestions(t, redraw))),
+        h('div', { class: 'tnleft' }, [h('div', { class: 'tnkick', text: 'TONIGHT' }), h('h2', { class: 'tnh', text: 'What should I watch?' })].concat(tnPanel(t, redraw))),
         h('div', { class: 'tnright' }, [
           h('div', { class: 'tnhead' }, [h('h3', {}, ['Your 3 for tonight ', h('span', { class: 'sub', text: '· ' + tnSummary(t) })]), p.again]),
           p.bar, p.empty || p.list, tnAppsLine()])
