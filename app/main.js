@@ -2463,8 +2463,8 @@
     return n ? 'Thanks — ' + n + ' verdict' + (n === 1 ? '' : 's') + ' added. Every one counts toward the score.' : 'One tap each. Your verdict counts toward the score.';
   }
 
-  // ---------- Home trailer and song cards: Loved it! · Movie · Watchlist under each video ----------
-  // Loved it! is about the video itself (this trailer or song), saved with My List as its YouTube id.
+  // ---------- Home trailer and song cards: Fire! · Movie · Watchlist under each video ----------
+  // Fire! (a loved video) is about the video itself (this trailer or song), saved with My List as its YouTube id.
   function vidKey(x) { return x.yt || x.clip || x.url || ''; }
   function isLoved(k) { return !!k && (S.mine.loved || []).indexOf(k) !== -1; }
   function toggleLoved(m, x) {
@@ -2475,12 +2475,12 @@
     if (i === -1) S.mine.loved.push(k); else S.mine.loved.splice(i, 1);
     if (S.mine.loved.length > 500) S.mine.loved = S.mine.loved.slice(-500);
     patchVidRows();
-    saveMine(i === -1 ? 'You loved ' + what : 'Took your love off ' + what);
+    saveMine(i === -1 ? 'You marked ' + what + ' as fire' : 'Took fire off ' + what);
   }
   function vidRow(m, x) {
     var d = m.data, t = d.title, k = vidKey(x), song = x.cat === 'songs';
     var tip = function (s) { return h('span', { class: 'qtip', 'aria-hidden': 'true', text: s }); };
-    var lv = h('button', { type: 'button', class: 'qb lv', 'data-k': k, on: { click: function () { var b = lv; toggleLoved(m, x); if (isLoved(k)) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); setTimeout(function () { b.classList.remove('flash'); }, 1700); } } } }, [icon('heart', 18), tip('Loved it!')]);
+    var lv = h('button', { type: 'button', class: 'qb lv', 'data-k': k, on: { click: function () { var b = lv; toggleLoved(m, x); if (isLoved(k)) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); setTimeout(function () { b.classList.remove('flash'); }, 1700); } } } }, [icon('flame', 18), tip('Fire!')]);
     var mv = h('a', { class: 'qb mv', href: movieUrl(m), 'aria-label': 'Go to ' + t }, [icon('film', 18), tip(isTv(m) ? 'Show' : 'Movie')]);
     var wl = h('button', { type: 'button', class: 'qb wl', 'data-id': m.id, on: { click: function () { toggleList(m.id); } } }, [icon('plus', 18), tip('Watchlist')]);
     var row = h('div', { class: 'qv icons up vidq', role: 'group', 'aria-label': (song ? x.title : t + ' ' + String(x.kind || 'trailer').toLowerCase()) + ': your take' }, [lv, mv, wl]);
@@ -2490,7 +2490,7 @@
   // Flip Loved it! and Watchlist in place (on home a watchlist change doesn't redraw the rows).
   function paintVidRow(row) {
     var lv = row.querySelector('.qb.lv'), wl = row.querySelector('.qb.wl');
-    if (lv) { var on = isLoved(lv.getAttribute('data-k')); lv.setAttribute('aria-pressed', String(on)); lv.setAttribute('aria-label', on ? 'You loved this. Tap to undo' : 'Loved it!'); }
+    if (lv) { var on = isLoved(lv.getAttribute('data-k')); lv.setAttribute('aria-pressed', String(on)); lv.setAttribute('aria-label', on ? 'You marked this as fire. Tap to undo' : 'Fire! This one slaps'); }
     if (wl) {
       var id = wl.getAttribute('data-id'), m = S.byId[id], inl = inList(id), t = m ? m.data.title : '';
       wl.setAttribute('aria-pressed', String(inl)); wl.setAttribute('aria-label', inl ? 'Remove ' + t + ' from my watchlist' : 'Add ' + t + ' to my watchlist');
@@ -4152,6 +4152,7 @@
     flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
     film: '<rect x="3" y="9" width="18" height="11" rx="2"/><path class="clap" d="M3.5 8.5 19 4.4l.9 3.3L4.4 11.8z"/><path d="M8.5 5.9l2.2 3M13.6 4.6l2.2 3"/>',
     moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
