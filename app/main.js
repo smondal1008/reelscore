@@ -1775,33 +1775,13 @@
       return h('button', { type: 'button', 'aria-pressed': String(k === x[0]), text: x[1], on: { click: function () { if (t.kind === x[0]) return; t.kind = x[0]; t.seen = []; t.rating = null; tnSave(); tnFill(t, false); onChange(); } } });
     }));
   }
-  // Returning visitors: the panel starts folded to one line (where · mood · languages) with Change. The first visit
-  // shows it open; it stays as it is for the rest of the visit.
-  function tnFolded(t) {
-    if (t.folded == null) {
-      var back = false; try { back = localStorage.getItem('rs_tn_seen') === '1'; localStorage.setItem('rs_tn_seen', '1'); } catch (e) {}
-      t.folded = back;
-    }
-    return t.folded;
-  }
-  function tnShort(t) {
-    var m = TN_MOODS.filter(function (x) { return x[0] === t.mood; })[0];
-    return [t.where === 'out' ? 'Going out' : 'At home', m ? m[1] : '', t.langs.length ? t.langs.join(', ') : 'Any language'].filter(Boolean).join(' · ');
-  }
   function tonightSection() {
-    var t = tnState(), redraw = function () { tnRedraw(); }, p = tnPicks(t, redraw, true), folded = tnFolded(t);
-    var head = folded
-      ? h('div', { class: 'tnhead tnfold' }, [
-          h('div', { class: 'tnfl' }, [h('span', { class: 'tnkick', text: 'TONIGHT' }), h('h2', { class: 'tnf2', text: 'Your 3 for tonight' }), tnKindToggle(t, redraw),
-            h('span', { class: 'sub', text: tnShort(t) }),
-            h('button', { type: 'button', class: 'tnchange', 'aria-label': 'Change what you’re in the mood for', text: 'Change', on: { click: function () { t.folded = false; tnRedraw(); var q = document.querySelector('#tonight .tnleft button'); if (q) q.focus(); } } })]),
-          p.again])
-      : h('div', { class: 'tnhead' }, [h('div', { class: 'tnfl' }, [h('h3', {}, ['Your 3 for tonight']), tnKindToggle(t, redraw)]), p.again]);
-    var right = h('div', { class: 'tnright' }, [head, p.bar, p.empty || p.list, tnAppsLine()]);
-    var sec = h('section', { class: 'sect tonight' + (folded ? ' folded' : ''), id: 'tonight', 'aria-label': 'Tonight' }, [
-      h('div', { class: 'tnwide' }, folded ? [right] : [
+    var t = tnState(), redraw = function () { tnRedraw(); }, p = tnPicks(t, redraw, true);
+    var head = h('div', { class: 'tnhead' }, [h('div', { class: 'tnfl' }, [h('h3', {}, ['Your 3 for tonight']), tnKindToggle(t, redraw)]), p.again]);
+    var sec = h('section', { class: 'sect tonight', id: 'tonight', 'aria-label': 'Tonight' }, [
+      h('div', { class: 'tnwide' }, [
         h('div', { class: 'tnleft' }, [h('div', { class: 'tnkick', text: 'TONIGHT' }), h('h2', { class: 'tnh', text: 'What should I watch?' })].concat(tnPanel(t, redraw))),
-        right
+        h('div', { class: 'tnright' }, [head, p.bar, p.empty || p.list, tnAppsLine()])
       ]),
       h('div', { class: 'tnnarrow' }, [
         h('div', { class: 'tnkick', text: 'TONIGHT' }), h('h2', { class: 'tnh', text: 'What should I watch?' }),
