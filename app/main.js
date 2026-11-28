@@ -452,7 +452,7 @@
     btn.focus({ preventScroll: true });
   }
   // The list keys a tap can add to. Before the saved list loads, everything in them came from taps on this page.
-  var MINE_KEYS = ['watchlist', 'following', 'reminders', 'wtw', 'nope', 'seen', 'unseen'];
+  var MINE_KEYS = ['watchlist', 'following', 'reminders', 'wtw', 'nope', 'seen', 'unseen', 'loved'];
   function mergeMine(saved, local) {
     var out = {};
     MINE_KEYS.forEach(function (k) {
@@ -534,7 +534,7 @@
   }
   function patchListButtons() {
     var v = $('view-home'); if (!v) return;
-    patchCorners();
+    patchCorners(); patchVidRows();
     v.querySelectorAll('.pc[data-id] .addl:not([hidden])').forEach(function (b) {
       var id = b.closest('.pc').getAttribute('data-id'), m = S.byId[id]; if (!m) return;
       var on = inList(id), t = m.data.title;
@@ -2463,6 +2463,42 @@
     return n ? 'Thanks — ' + n + ' verdict' + (n === 1 ? '' : 's') + ' added. Every one counts toward the score.' : 'One tap each. Your verdict counts toward the score.';
   }
 
+  // ---------- Home trailer and song cards: Loved it! · Movie · Watchlist under each video ----------
+  // Loved it! is about the video itself (this trailer or song), saved with My List as its YouTube id.
+  function vidKey(x) { return x.yt || x.clip || x.url || ''; }
+  function isLoved(k) { return !!k && (S.mine.loved || []).indexOf(k) !== -1; }
+  function toggleLoved(m, x) {
+    if (!needUser()) return;
+    var k = vidKey(x); if (!k) return;
+    S.mine.loved = S.mine.loved || [];
+    var i = S.mine.loved.indexOf(k), song = x.cat === 'songs', what = song ? '“' + x.title + '”' : 'the ' + m.data.title + ' ' + String(x.kind || 'trailer').toLowerCase();
+    if (i === -1) S.mine.loved.push(k); else S.mine.loved.splice(i, 1);
+    if (S.mine.loved.length > 500) S.mine.loved = S.mine.loved.slice(-500);
+    patchVidRows();
+    saveMine(i === -1 ? 'You loved ' + what : 'Took your love off ' + what);
+  }
+  function vidRow(m, x) {
+    var d = m.data, t = d.title, k = vidKey(x), song = x.cat === 'songs';
+    var tip = function (s) { return h('span', { class: 'qtip', 'aria-hidden': 'true', text: s }); };
+    var lv = h('button', { type: 'button', class: 'qb lv', 'data-k': k, on: { click: function () { var b = lv; toggleLoved(m, x); if (isLoved(k)) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); setTimeout(function () { b.classList.remove('flash'); }, 1700); } } } }, [icon('heart', 18), tip('Loved it!')]);
+    var mv = h('a', { class: 'qb mv', href: movieUrl(m), 'aria-label': 'Go to ' + t }, [icon('film', 18), tip(isTv(m) ? 'Show' : 'Movie')]);
+    var wl = h('button', { type: 'button', class: 'qb wl', 'data-id': m.id, on: { click: function () { toggleList(m.id); } } }, [icon('plus', 18), tip('Watchlist')]);
+    var row = h('div', { class: 'qv icons up vidq', role: 'group', 'aria-label': (song ? x.title : t + ' ' + String(x.kind || 'trailer').toLowerCase()) + ': your take' }, [lv, mv, wl]);
+    paintVidRow(row);
+    return row;
+  }
+  // Flip Loved it! and Watchlist in place (on home a watchlist change doesn't redraw the rows).
+  function paintVidRow(row) {
+    var lv = row.querySelector('.qb.lv'), wl = row.querySelector('.qb.wl');
+    if (lv) { var on = isLoved(lv.getAttribute('data-k')); lv.setAttribute('aria-pressed', String(on)); lv.setAttribute('aria-label', on ? 'You loved this. Tap to undo' : 'Loved it!'); }
+    if (wl) {
+      var id = wl.getAttribute('data-id'), m = S.byId[id], inl = inList(id), t = m ? m.data.title : '';
+      wl.setAttribute('aria-pressed', String(inl)); wl.setAttribute('aria-label', inl ? 'Remove ' + t + ' from my watchlist' : 'Add ' + t + ' to my watchlist');
+      var svg = wl.querySelector('svg'); if (svg) svg.replaceWith(icon(inl ? 'check' : 'plus', 18).querySelector('svg') || icon(inl ? 'check' : 'plus', 18));
+      var tp = wl.querySelector('.qtip'); if (tp) tp.textContent = inl ? 'On your watchlist' : 'Watchlist';
+    }
+  }
+  function patchVidRows() { document.querySelectorAll('.vidq').forEach(paintVidRow); }
   // ---------- New trailers row: latest titles with a playable trailer; a card opens the title and plays it ----------
   function trailerPicks(all) {
     var cut = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
@@ -2476,7 +2512,7 @@
     picks.sort(function (a, b) { return (b.m.data.releaseDate || '').localeCompare(a.m.data.releaseDate || ''); });
     return pinPicks(picks, pins);
   }
-  function trailerCard(p, i, arr) {
+  function trailerCard(p, i, arr, home) {
     var m = p.m, d = m.data, rel = released(m);
     var th = p.x.yt ? h('img', { src: 'https://i.ytimg.com/vi/' + p.x.yt + '/hqdefault.jpg', alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { class: 'ph', style: artLazy(m, 'banner', 640).style, 'data-bg': artLazy(m, 'banner', 640).bg });
     // The thumbnail plays the trailer in the overlay; the button below goes to the title's page.
@@ -2490,7 +2526,7 @@
         h('span', { class: 'tt', text: d.title }),
         h('span', { class: 'note', text: [langOf(d), rel ? (isOtt(m) ? 'On ' + (d.platform || 'OTT') : 'Out now') : 'Releases ' + fmtDate(d.releaseDate)].filter(Boolean).join(' · ') })
       ]),
-      h('a', { class: 'btn small tdet', href: movieUrl(m), 'aria-label': 'View details for ' + d.title, text: 'View details' })
+      home ? vidRow(m, p.x) : h('a', { class: 'btn small tdet', href: movieUrl(m), 'aria-label': 'View details for ' + d.title, text: 'View details' })
     ]);
   }
   function showAll(href) { return h('span', { class: 'sub' }, [h('a', { href: href, text: 'Show all' })]); }
@@ -2499,7 +2535,7 @@
     if (!picks.length) return null;
     return h('section', { class: 'sect', 'aria-label': 'New trailers' }, [
       h('div', { class: 'sect-h' }, [h('h2', { text: 'New trailers' }), showAll('/trailers')]),
-      h('div', { class: 'rowx' }, picks.map(trailerCard))
+      h('div', { class: 'rowx' }, picks.map(function (p, i, a) { return trailerCard(p, i, a, true); }))
     ]);
   }
 
@@ -2518,10 +2554,10 @@
     picks.sort(function (a, b) { return b._w.localeCompare(a._w) || a._i - b._i; });
     return pinPicks(picks, pins);
   }
-  function songCard(p, i, arr) {
+  function songCard(p, i, arr, home) {
     var m = p.m, d = m.data;
     var th = p.x.yt ? h('img', { src: 'https://i.ytimg.com/vi/' + p.x.yt + '/hqdefault.jpg', alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { class: 'ph', style: artLazy(m, 'banner', 640).style, 'data-bg': artLazy(m, 'banner', 640).bg });
-    return h('a', { class: 'tcard', href: videoUrl(m, p.x.yt) || movieUrl(m), 'aria-label': 'Play ' + p.x.title + ' from ' + d.title, on: { click: function (e) {
+    var a = h('a', { class: home ? 'tplay' : 'tcard', href: videoUrl(m, p.x.yt) || movieUrl(m), 'aria-label': 'Play ' + p.x.title + ' from ' + d.title, on: { click: function (e) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault(); e.stopPropagation();
       openTrailerOverlay(m, p.x, e.currentTarget, arr ? { list: arr, i: i } : null);
@@ -2531,6 +2567,7 @@
       h('span', { class: 'note', text: [d.title, langOf(d)].filter(Boolean).join(' · ') }),
       p.x.yt ? h('span', { class: 'note vviews', 'data-yt': p.x.yt }) : null
     ]);
+    return home ? h('div', { class: 'tcard' }, [a, vidRow(m, p.x)]) : a;
   }
   // YouTube view counts under each song on /songs, from /api/views (cached by the CDN for 6 hours).
   function fmtViews(n) {
@@ -2572,7 +2609,7 @@
     if (!picks.length) return null;
     return h('section', { class: 'sect', 'aria-label': 'New songs' }, [
       h('div', { class: 'sect-h' }, [h('h2', { text: 'New songs' }), showAll('/songs')]),
-      h('div', { class: 'rowx' }, picks.map(songCard))
+      h('div', { class: 'rowx' }, picks.map(function (p, i, a) { return songCard(p, i, a, true); }))
     ]);
   }
 
@@ -4110,6 +4147,8 @@
     lang: '<path d="M4 5h9M8.5 3v2M6 5c.6 3.2 2.6 5.8 5.5 7.2M11 5c-.8 3.6-3.4 6.6-7 8"/><path d="M13 21l4-9 4 9M14.4 18h5.2"/>',
     flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    film: '<rect x="3" y="9" width="18" height="11" rx="2"/><path class="clap" d="M3.5 8.5 19 4.4l.9 3.3L4.4 11.8z"/><path d="M8.5 5.9l2.2 3M13.6 4.6l2.2 3"/>',
     moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     eyeoff: '<path d="M10.7 5.1A10.7 10.7 0 0 1 12 5c7 0 10 7 10 7a13 13 0 0 1-1.7 2.7"/><path d="M14.1 14.2a3 3 0 0 1-4.2-4.2"/><path d="M17.5 17.5A10.7 10.7 0 0 1 12 19c-7 0-10-7-10-7a13 13 0 0 1 4.7-5.2"/><path d="M2 2l20 20"/>',
