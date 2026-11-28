@@ -2515,14 +2515,18 @@
   function trailerCard(p, i, arr, home) {
     var m = p.m, d = m.data, rel = released(m);
     var th = p.x.yt ? h('img', { src: 'https://i.ytimg.com/vi/' + p.x.yt + '/hqdefault.jpg', alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { class: 'ph', style: artLazy(m, 'banner', 640).style, 'data-bg': artLazy(m, 'banner', 640).bg });
+    // No "TRAILER" badge (every card here is one): "New" for a video uploaded to YouTube in the last 7 days (same rule as the
+    // banner's New trailer tag), otherwise the kind only when it isn't a plain trailer (Teaser, Promo).
+    var fresh = p.x.pub && p.x.pub <= today() && daysSince(p.x.pub) < NEWS_DAYS, kind = String(p.x.kind || '');
+    var tag = fresh ? h('span', { class: 'badge tnew' }, [h('i'), 'New']) : kind && !/^trailer$/i.test(kind) ? h('span', { class: 'kb', text: kind.toUpperCase() }) : null;
     // The thumbnail plays the trailer in the overlay; the button below goes to the title's page.
     return h('div', { class: 'tcard' }, [
-      h('a', { class: 'tplay', href: videoUrl(m, p.x.yt) || movieUrl(m), 'aria-label': 'Play the ' + d.title + ' ' + p.x.kind.toLowerCase(), on: { click: function (e) {
+      h('a', { class: 'tplay', href: videoUrl(m, p.x.yt) || movieUrl(m), 'aria-label': 'Play the ' + (fresh ? 'new ' : '') + d.title + ' ' + kind.toLowerCase(), on: { click: function (e) {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault(); e.stopPropagation();
         openTrailerOverlay(m, p.x, e.currentTarget, arr ? { list: arr, i: i } : null);
       } } }, [
-        h('span', { class: 'th' }, [th, h('span', { class: 'kb', text: String(p.x.kind).toUpperCase() }), h('span', { class: 'pb', 'aria-hidden': 'true', text: '▶' })]),
+        h('span', { class: 'th' }, [th, tag, h('span', { class: 'pb', 'aria-hidden': 'true', text: '▶' })]),
         h('span', { class: 'tt', text: d.title }),
         h('span', { class: 'note', text: [langOf(d), rel ? (isOtt(m) ? 'On ' + (d.platform || 'OTT') : 'Out now') : 'Releases ' + fmtDate(d.releaseDate)].filter(Boolean).join(' · ') })
       ]),
