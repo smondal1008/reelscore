@@ -1455,8 +1455,7 @@
       var tile = function (x) { var b = opt('mood', x[0], MOOD_SHORT[x[0]] || x[1], MOOD_IC[x[0]]); b.classList.add('tnmt'); return b; };
       var res = { where: group('Where?', [opt('where', 'home', 'At home', 'home'), opt('where', 'out', 'Going out', 'ticket')]),
         mood: h('div', { class: 'tnq', role: 'group', 'aria-label': 'What mood?' }, [h('div', { class: 'tnql', text: 'What mood?' }), h('div', { class: 'tnmood' }, TN_MOODS.map(tile))]),
-        rest: [t.where === 'out' ? null : group('Movies or TV shows?', [opt('kind', 'movie', 'Movies', 'screen'), opt('kind', 'tv', 'TV shows', 'tv'), opt('kind', 'any', 'Any')]),
-          tnKind(t) === 'tv' ? null : group('How much time?', [opt('time', 'short', 'Under 2 hrs'), opt('time', 'any', 'Any length')]),
+        rest: [tnKind(t) === 'tv' ? null : group('How much time?', [opt('time', 'short', 'Under 2 hrs'), opt('time', 'any', 'Any length')]),
           t.where === 'out' ? null : group('How new?', TN_ERAS.map(function (x) { return opt('era', x[0], x[1]); }))].filter(Boolean) };
       S.tnChipGo = null;
       return res;
@@ -1490,7 +1489,6 @@
           .concat(langs.map(function (l) { var on = t.langs.indexOf(l) !== -1; return h('button', { type: 'button', class: 'chip tnchip', 'aria-pressed': String(on), text: l, on: { click: function () { set('langs', on ? t.langs.filter(function (y) { return y !== l; }) : t.langs.concat([l])); } } }); }))
           .concat([h('button', { type: 'button', class: 'tndone', text: 'Done', on: { click: function () { t.langOpen = false; onChange(); } } })])) : null]);
     var k = tnKind(t), bits = [];
-    if (t.where !== 'out' && k !== 'any') bits.push(k === 'tv' ? 'TV shows' : 'Movies');
     if (k !== 'tv') bits.push(t.time === 'short' ? 'Under 2 hrs' : 'Any length');
     if (t.where !== 'out') bits.push(t.era === 'recent' ? 'Recent' : t.era === 'old' ? 'Older' : 'Any year');
     var more = h('div', { class: 'tnmore' }, [
@@ -1769,14 +1767,41 @@
   }
   function tnRedraw() { tnStopPlaying = null; var el = $('tonight'); if (el && S.route === 'home') el.replaceWith(tonightSection()); else if (S.route === 'tonight') drawTonight(); }
   // Home: on wide screens the questions and live picks sit side by side; on phones a card opens /tonight.
+  // Movies / Shows / Any, next to "Your 3 for tonight" (not for Going out: theatres only show films).
+  function tnKindToggle(t, onChange) {
+    if (t.where === 'out') return null;
+    var k = t.kind || 'any';
+    return h('div', { class: 'tnseg', role: 'group', 'aria-label': 'Movies or TV shows' }, [['movie', 'Movies'], ['tv', 'Shows'], ['any', 'Any']].map(function (x) {
+      return h('button', { type: 'button', 'aria-pressed': String(k === x[0]), text: x[1], on: { click: function () { if (t.kind === x[0]) return; t.kind = x[0]; t.seen = []; t.rating = null; tnSave(); tnFill(t, false); onChange(); } } });
+    }));
+  }
+  // Returning visitors: the panel starts folded to one line (where · mood · languages) with Change. The first visit
+  // shows it open; it stays as it is for the rest of the visit.
+  function tnFolded(t) {
+    if (t.folded == null) {
+      var back = false; try { back = localStorage.getItem('rs_tn_seen') === '1'; localStorage.setItem('rs_tn_seen', '1'); } catch (e) {}
+      t.folded = back;
+    }
+    return t.folded;
+  }
+  function tnShort(t) {
+    var m = TN_MOODS.filter(function (x) { return x[0] === t.mood; })[0];
+    return [t.where === 'out' ? 'Going out' : 'At home', m ? m[1] : '', t.langs.length ? t.langs.join(', ') : 'Any language'].filter(Boolean).join(' · ');
+  }
   function tonightSection() {
-    var t = tnState(), redraw = function () { tnRedraw(); }, p = tnPicks(t, redraw, true);
-    var sec = h('section', { class: 'sect tonight', id: 'tonight', 'aria-label': 'Tonight' }, [
-      h('div', { class: 'tnwide' }, [
+    var t = tnState(), redraw = function () { tnRedraw(); }, p = tnPicks(t, redraw, true), folded = tnFolded(t);
+    var head = folded
+      ? h('div', { class: 'tnhead tnfold' }, [
+          h('div', { class: 'tnfl' }, [h('span', { class: 'tnkick', text: 'TONIGHT' }), h('h2', { class: 'tnf2', text: 'Your 3 for tonight' }), tnKindToggle(t, redraw),
+            h('span', { class: 'sub', text: tnShort(t) }),
+            h('button', { type: 'button', class: 'tnchange', 'aria-label': 'Change what you’re in the mood for', text: 'Change', on: { click: function () { t.folded = false; tnRedraw(); var q = document.querySelector('#tonight .tnleft button'); if (q) q.focus(); } } })]),
+          p.again])
+      : h('div', { class: 'tnhead' }, [h('div', { class: 'tnfl' }, [h('h3', {}, ['Your 3 for tonight']), tnKindToggle(t, redraw)]), p.again]);
+    var right = h('div', { class: 'tnright' }, [head, p.bar, p.empty || p.list, tnAppsLine()]);
+    var sec = h('section', { class: 'sect tonight' + (folded ? ' folded' : ''), id: 'tonight', 'aria-label': 'Tonight' }, [
+      h('div', { class: 'tnwide' }, folded ? [right] : [
         h('div', { class: 'tnleft' }, [h('div', { class: 'tnkick', text: 'TONIGHT' }), h('h2', { class: 'tnh', text: 'What should I watch?' })].concat(tnPanel(t, redraw))),
-        h('div', { class: 'tnright' }, [
-          h('div', { class: 'tnhead' }, [h('h3', {}, ['Your 3 for tonight ', h('span', { class: 'sub', text: '· ' + tnSummary(t) })]), p.again]),
-          p.bar, p.empty || p.list, tnAppsLine()])
+        right
       ]),
       h('div', { class: 'tnnarrow' }, [
         h('div', { class: 'tnkick', text: 'TONIGHT' }), h('h2', { class: 'tnh', text: 'What should I watch?' }),
