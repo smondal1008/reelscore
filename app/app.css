@@ -358,16 +358,16 @@
   @media (max-width: 760px) { .tcard { width: 260px; } }
   /* Home trailer and song cards: Loved it! · Movie · Watchlist (same icon boxes as the other home rows) */
   .tcard .vidq { margin-top: 6px; }
-  .qv.icons.up.vidq .qb.lv { color: #FF6FA8; }
+  .qv.icons.up.vidq .qb.lv { color: var(--accent); }
   .qv.icons.up.vidq .qb.mv { color: var(--text); }
   .qv.icons.up.vidq .qb.wl { color: var(--accent); }
-  .qv.icons.up.vidq .qb.lv[aria-pressed="true"] { background: rgba(255,111,168,.12); border-color: rgba(255,111,168,.55); color: #FF6FA8; }
+  .qv.icons.up.vidq .qb.lv[aria-pressed="true"] { background: rgba(245,165,36,.12); border-color: rgba(245,165,36,.55); color: var(--accent); }
   .qv.icons.up.vidq .qb.lv[aria-pressed="true"] svg path { fill: currentColor; }
   .qv.icons.up.vidq .qb.wl[aria-pressed="true"] { background: rgba(245,165,36,.12); border-color: rgba(245,165,36,.55); color: var(--accent); }
   .qv.icons.up.vidq .qb.lv .qtip { --tx: 0; left: 0; }
   .qv.icons.up.vidq .qb.wl .qtip { --tx: 0; left: auto; right: 0; }
   .qv.icons.up.vidq .qb.lv.flash[aria-pressed="true"] svg { animation: vlove .7s ease; }
-  .qv.icons.up.vidq .qb.lv.flash[aria-pressed="true"]::after { content: ''; position: absolute; inset: -6px; border-radius: 14px; border: 2px solid #FF6FA8; opacity: 0; animation: vring .6s ease-out; pointer-events: none; }
+  .qv.icons.up.vidq .qb.lv.flash[aria-pressed="true"]::after { content: ''; position: absolute; inset: -6px; border-radius: 14px; border: 2px solid var(--accent); opacity: 0; animation: vring .6s ease-out; pointer-events: none; }
   .qv.icons.up.vidq .qb.mv svg .clap { transform-box: fill-box; transform-origin: 0% 100%; }
   @media (hover: hover) {
     .qv.icons.up.vidq .qb.lv:hover svg { animation: vlove .7s ease; }
