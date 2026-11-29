@@ -1,6 +1,7 @@
 
 window.ReelAdmin = function (env) {
   var SECTIONS = ['In theatres', 'Coming soon', 'On OTT', 'Older releases', 'TV shows'];
+  var RELEASED_IN = ['India only', 'US only', 'Worldwide'];
   var FILTERS = ['All', 'In theatres', 'Coming soon', 'On OTT', 'Older releases', 'TV shows', 'Films not in Google', 'TV not in Google', 'Missing info', 'Missing photos', 'Missing posters', 'Missing trailers', 'Missing songs', 'Missing interviews', 'Missing cast', 'Missing characters', 'Missing synopsis', 'Missing OTT name', 'No OTT link'];
   var VIDEO_KINDS = ['Trailer', 'Teaser', 'Promo', 'Song', 'Soundtrack', 'Episode', 'Clip'];
   var EXTRA_KINDS = ['Announcement', 'Trailer breakdown', 'Post-credit scene breakdown', 'Post-credit scenes compilation'];
@@ -3997,6 +3998,15 @@ window.ReelAdmin = function (env) {
         if (!tvEd && draft.nowPlaying) { var se = f.querySelector('select'); se.disabled = true; f.appendChild(h('span', { class: 'note', text: 'Set by Now playing.' })); }
         return f; })(),
       nowPlayingField(tvEd),
+      // Released in: where the title came out. Blank means not set yet.
+      (function () {
+        var se = h('select', { id: 'f_releasedIn', class: 'in' }, [['', 'Not set']].concat(RELEASED_IN.map(function (o) { return [o, o]; })).map(function (o) {
+          return h('option', { value: o[0], text: o[1], selected: (draft.releasedIn || '') === o[0] });
+        }));
+        se.disabled = !canWrite;
+        se.addEventListener('change', function () { if (se.value) draft.releasedIn = se.value; else delete draft.releasedIn; touch(); });
+        return h('div', { class: 'field' }, [h('label', { class: 'l', for: 'f_releasedIn' }, ['Released in']), se]);
+      })(),
       draft.section === 'On OTT' ? platformField('Streaming platform', false) : draft.section === 'Older releases' ? platformField('Now streaming on', false, 'Leave as “Not known” if you are not sure.') : tvEd ? platformField('Channel or platform', true) : null,
       (function () {
         var f = field('Streaming platform URL', 'platformUrl', { type: 'url', placeholder: 'https://www.netflix.com/title/…',
