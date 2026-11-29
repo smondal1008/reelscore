@@ -146,8 +146,12 @@
   .pubdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); margin-right: 8px; vertical-align: 1px; }
   .pubdot.on { background: var(--ok); }
   tr.unpubrow td { opacity: .55; }
-  tr.unpubrow td:nth-child(2) { opacity: 1; }
-  tr.unpubrow td:nth-child(2) .tt, tr.unpubrow td:nth-child(2) .ts { opacity: .6; }
+  tr.unpubrow td.tc, tr.unpubrow td.selc { opacity: 1; }
+  tr.unpubrow td.tc .tt, tr.unpubrow td.tc .ts { opacity: .6; }
+  /* Admin: multi-select on the Titles list */
+  td.selc, th.selc { width: 34px; padding-right: 0; cursor: default; }
+  td.selc input, th.selc input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  tr.selrow td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
   .unpub { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line2); vertical-align: 2px; }
   .cardtoggle { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: baseline; gap: 12px; cursor: pointer; }
   .cardtoggle h2 { margin: 0; }

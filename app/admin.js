@@ -2328,6 +2328,58 @@ window.ReelAdmin = function (env) {
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     setStatus('Downloaded ' + list.length + ' title' + (list.length === 1 ? '' : 's') + '.');
   }
+  // ---------- multi-select on the Titles list ----------
+  // selIds holds the ticked title ids. It survives paging and filter changes, and is cleared after an action.
+  var selIds = {}, bulkBusy = false;
+  function selectionBar(vis) {
+    var byId = {}; movies.forEach(function (m) { byId[m.id] = m; });
+    var ids = Object.keys(selIds).filter(function (id) { return byId[id]; });
+    selIds = {}; ids.forEach(function (id) { selIds[id] = true; });
+    var visIds = vis.map(function (m) { return m.id; }), allVis = visIds.length && visIds.every(function (id) { return selIds[id]; });
+    var bar = h('div', { class: 'selbar', role: 'region', 'aria-label': 'Selected titles', style: 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px' });
+    if (!ids.length) {
+      bar.appendChild(h('span', { class: 'note', text: 'Tick titles to act on several at once.' }));
+      if (visIds.length) bar.appendChild(h('button', { type: 'button', class: 'btn small', text: 'Select all ' + visIds.length.toLocaleString('en-IN') + ' in this list',
+        on: { click: function () { visIds.forEach(function (id) { selIds[id] = true; }); renderList(); } } }));
+      return bar;
+    }
+    var nUnpub = ids.filter(function (id) { return byId[id].data.published === false; }).length;
+    bar.appendChild(h('b', { text: ids.length.toLocaleString('en-IN') + ' selected' }));
+    bar.appendChild(h('button', { type: 'button', class: 'btn small primary', disabled: bulkBusy || !nUnpub,
+      title: nUnpub ? '' : 'Every selected title is already published',
+      text: nUnpub ? 'Publish ' + nUnpub.toLocaleString('en-IN') + (nUnpub === ids.length ? '' : ' unpublished') : 'All published',
+      on: { click: function () { bulkPublish(ids); } } }));
+    if (!allVis && visIds.length) bar.appendChild(h('button', { type: 'button', class: 'btn small', text: 'Select all ' + visIds.length.toLocaleString('en-IN') + ' in this list',
+      on: { click: function () { visIds.forEach(function (id) { selIds[id] = true; }); renderList(); } } }));
+    bar.appendChild(h('button', { type: 'button', class: 'btn small', disabled: bulkBusy, text: 'Clear selection', on: { click: function () { selIds = {}; renderList(); } } }));
+    return bar;
+  }
+  function bulkPublish(ids) {
+    var byId = {}; movies.forEach(function (m) { byId[m.id] = m; });
+    var todo = ids.map(function (id) { return byId[id]; }).filter(function (m) { return m && m.data.published === false; });
+    if (!todo.length || bulkBusy) return;
+    var names = todo.slice(0, 3).map(function (m) { return '“' + (m.data.title || 'Untitled') + '”'; }).join(', ') + (todo.length > 3 ? ' and ' + (todo.length - 3).toLocaleString('en-IN') + ' more' : '');
+    askConfirm('Publish ' + todo.length.toLocaleString('en-IN') + ' title' + (todo.length === 1 ? '' : 's') + '?', names + ' will show on the site, in lists and in search. Google sees them at the next deploy.', 'Publish').then(function (yes) {
+      if (!yes) return;
+      bulkBusy = true; renderList();
+      var done = 0, failed = [], i = 0;
+      function next() {
+        if (i >= todo.length) {
+          bulkBusy = false;
+          failed.forEach(function (m) { selIds[m.id] = true; });
+          todo.forEach(function (m) { if (failed.indexOf(m) === -1) delete selIds[m.id]; });
+          setStatus('Published ' + done.toLocaleString('en-IN') + ' title' + (done === 1 ? '' : 's') + '.' + (failed.length ? ' ' + failed.length + ' couldn’t be published and are still selected.' : ''));
+          renderList(); return;
+        }
+        var chunk = todo.slice(i, i + 25); i += 25;
+        Promise.all(chunk.map(function (m) {
+          return db.doc('movies/' + m.id).update({ published: true, updatedAt: new Date().toISOString() }).then(function () { done++; }).catch(function () { failed.push(m); });
+        })).then(function () { setStatus('Publishing… ' + done.toLocaleString('en-IN') + ' of ' + todo.length.toLocaleString('en-IN')); next(); });
+      }
+      next();
+    });
+  }
+
   function renderList() {
     if (/not in Google/.test(filter)) loadSeoVotes();
     if (seoF) loadSeoVotes();
@@ -2367,15 +2419,25 @@ window.ReelAdmin = function (env) {
         setList(function () { if (sortKey === key) sortDir = sortDir === 'asc' ? 'desc' : 'asc'; else { sortKey = key; sortDir = defaultDir(key); } pageNo = 1; });
       } } })] : [label ? h('span', { class: 'sr', text: label }) : null]);
     }
+    // Multi-select: tick titles (across pages and filters), then act on all of them at once.
+    if (canWrite) sum.appendChild(selectionBar(vis));
+    var pageIds = slice.map(function (m) { return m.id; }), nOnPage = pageIds.filter(function (id) { return selIds[id]; }).length;
+    var allBox = h('input', { type: 'checkbox', 'aria-label': 'Select all titles on this page', checked: nOnPage === pageIds.length && pageIds.length > 0 });
+    allBox.indeterminate = nOnPage > 0 && nOnPage < pageIds.length;
+    allBox.addEventListener('change', function () { var on = allBox.checked; pageIds.forEach(function (id) { if (on) selIds[id] = true; else delete selIds[id]; }); renderList(); });
     table.appendChild(h('thead', {}, [h('tr', {}, [
+      canWrite ? h('th', { class: 'selc', scope: 'col', style: 'width:34px' }, [allBox]) : null,
       th(null, 'Poster', 'pc'), th('title', 'Title'), th('section', 'Section', 'c-sec'), th('release', 'Release'), h('th', { scope: 'col', class: 'c-lang', text: 'Language' }), th('complete', 'Info filled', 'c-cpl')
     ])]));
     var tb = h('tbody');
     slice.forEach(function (m) {
       var d = m.data, p = pct(d, m.id), href = titleHref(m), poster = safeUrl(d.posterUrl), miss = missing(d, m.id);
-      var tr = h('tr', { class: d.published === false ? 'unpubrow' : '' }, [
+      var box = canWrite ? h('input', { type: 'checkbox', 'aria-label': 'Select ' + (d.title || 'title'), checked: !!selIds[m.id] }) : null;
+      if (box) box.addEventListener('change', function () { if (box.checked) selIds[m.id] = true; else delete selIds[m.id]; renderList(); });
+      var tr = h('tr', { class: (d.published === false ? 'unpubrow' : '') + (selIds[m.id] ? ' selrow' : '') }, [
+        box ? h('td', { class: 'selc', style: 'width:34px' }, [box]) : null,
         h('td', { class: 'pc' }, [poster ? h('img', { src: poster, alt: '', loading: 'lazy', decoding: 'async' }) : h('span')]),
-        h('td', {}, [
+        h('td', { class: 'tc' }, [
           h('a', { class: 'tt', href: href, text: d.title || 'Untitled' }),
           isFeatured(m.id) ? h('span', { class: 'star', title: 'On the home banner', text: ' ★' }) : null,
           d.published === false ? h('span', { class: 'unpub', title: 'Visitors can’t see this title', text: 'Not published' }) : null,
@@ -2389,7 +2451,7 @@ window.ReelAdmin = function (env) {
         h('td', { class: 'c-cpl' }, [h('span', { class: 'cpl', title: miss.length ? 'Missing: ' + miss.map(function (r) { return r[1]; }).join(', ') : 'All key fields filled' }, [
           h('span', { class: 'bar', 'aria-hidden': 'true' }, [h('span', { style: 'width:' + p + '%' })]), p + '%'])])
       ]);
-      tr.addEventListener('click', function (e) { if (e.target.closest('a')) return; go(href); });
+      tr.addEventListener('click', function (e) { if (e.target.closest('a') || e.target.closest('.selc')) return; go(href); });
       tb.appendChild(tr);
     });
     table.appendChild(tb);
