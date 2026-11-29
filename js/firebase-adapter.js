@@ -10,7 +10,7 @@ const cfg = window.REEL_FIREBASE_CONFIG || {};
 const AUTH_FLAG = 'rs_auth';
 const flagged = () => { try { return localStorage.getItem(AUTH_FLAG) === '1'; } catch (e) { return false; } };
 const setFlag = (on) => { try { if (on) localStorage.setItem(AUTH_FLAG, '1'); else localStorage.removeItem(AUTH_FLAG); } catch (e) {} };
-let started = null, signInReady = null;
+let started = null, signInReady = null, authKnown = false;
 const signInWhenReady = new Promise((res) => { signInReady = res; });
 function go() {
   if (started) return started;
@@ -20,7 +20,8 @@ function go() {
     window.__reelProvide({});
     started = Promise.resolve();
   } else {
-    started = start().catch((e) => { console.error('Reelscore: Firebase failed to start', e); window.__reelProvide({}); });
+    // If Firebase can't start, a visitor we thought was signed in still gets a Sign in button to try again.
+    started = start().catch((e) => { console.error('Reelscore: Firebase failed to start', e); window.__reelProvide({}); if (!authKnown) mountAuthUi(true); });
   }
   return started;
 }
@@ -51,7 +52,7 @@ async function start() {
   const user = await new Promise((res) => {
     let first = true;
     A.onAuthStateChanged(auth, (u) => {
-      if (first) { first = false; setFlag(!!u); res(u); return; }
+      if (first) { first = false; authKnown = true; setFlag(!!u); res(u); return; }
       location.reload(); // signed in or out after load: simplest way to resubscribe everything
     });
   });
@@ -205,13 +206,18 @@ async function start() {
 
 // Signed out: a Sign in button, shown at once (it starts Firebase when tapped). Signed in: the profile picture opens a menu
 // with Sign out (app/main.js). Visitors we know are signed in get no button; the menu appears once Firebase is in.
-const mountAuthUi = () => {
+const mountAuthUi = (force) => {
   const navr = document.querySelector('.navr');
-  if (!navr || document.getElementById('authBtn') || flagged()) return;
+  if (!navr || document.getElementById('authBtn') || (flagged() && !force)) return;
+  if (force && document.getElementById('meWrap') && !document.getElementById('meWrap').hidden && getComputedStyle(document.getElementById('meWrap')).display !== 'none') return;
   const b = document.createElement('button');
   b.type = 'button'; b.id = 'authBtn'; b.className = 'authbtn';
   b.textContent = 'Sign in';
   b.addEventListener('click', () => { window.reelSignIn(); });
   navr.appendChild(b);
 };
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountAuthUi); else mountAuthUi();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountAuthUi()); else mountAuthUi();
+// A visitor this browser remembers as signed in gets no button at first (the profile picture follows). If the sign-in check
+// hasn't answered after a few seconds (slow network, blocked storage, a session that ended elsewhere), show Sign in anyway;
+// it goes again if the check then finds them signed in.
+if (flagged()) setTimeout(() => { if (!authKnown) mountAuthUi(true); }, 5000);
