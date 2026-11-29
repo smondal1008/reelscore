@@ -149,6 +149,12 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "reelscore-xi.vercel.app" }],
+      "destination": "https://moodnflix.com/:path*",
+      "permanent": true
+    },
+    {
       "source": "/browse/in-theatres",
       "destination": "/browse/movies-in-theatres",
       "permanent": true
