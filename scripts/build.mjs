@@ -126,11 +126,11 @@ function videoPaths(d) {
 // Same as app/main.js videoTitleTag.
 function videoTitleTag(d, v, tv) {
   const y = /^\d{4}/.test(d.releaseDate || '') ? String(d.releaseDate).slice(0, 4) : '', yy = y && !tv ? ' (' + y + ')' : '';
-  const a = v.seg === 'song' ? v.title + ' – ' + d.title + yy + ' Song | Reelscore' : d.title + yy + ' – ' + v.title + ' | Reelscore';
-  return a.length <= 60 ? a : a.replace(/ \| Reelscore$/, '');
+  const a = v.seg === 'song' ? v.title + ' – ' + d.title + yy + ' Song | MoodnFlix' : d.title + yy + ' – ' + v.title + ' | MoodnFlix';
+  return a.length <= 60 ? a : a.replace(/ \| MoodnFlix$/, '');
 }
 // Words after a title's name in its page title, picked by what the page actually has (seo/README.md and the
-// "Reelscore SEO reference" doc). Kept in step with app/main.js titleTail. o: { tv, upcoming, theatres, platform,
+// "MoodnFlix SEO reference" doc). Kept in step with app/main.js titleTail. o: { tv, upcoming, theatres, platform,
 // verdicts, songs, popular, boxOffice, ottDate, tickets }.
 function titleTail(base, o) {
   const say = ws => base + ' ' + (ws.length === 1 ? ws[0] : ws.slice(0, -1).join(', ') + ' & ' + ws[ws.length - 1]);
@@ -152,7 +152,7 @@ function titleTail(base, o) {
     cands = drops(full, ['Cast', 'Songs', 'Story', 'Verdict', 'Where to Watch', 'OTT']);
   }
   for (const n of [60, 65]) for (const c of cands) { const t = say(c); if (t.length <= n) return t; }
-  return (base + ' | Reelscore').length <= 60 ? base + ' | Reelscore' : base.length <= 65 ? base : clip(base, 65);
+  return (base + ' | MoodnFlix').length <= 60 ? base + ' | MoodnFlix' : base.length <= 65 ? base : clip(base, 65);
 }
 // Box office figures (Admin › Box office), in ₹ crore; null when none are filled in. Same as app/main.js boData.
 function boOf(d) {
@@ -462,13 +462,13 @@ function page(shell, { title, description, canonical, ogPath, ogType, image, wid
     robots ? '<meta name="robots" content="' + robots + '">' : '',
     adsOff ? '<meta name="rs-ads" content="off">' : '',
     canonical ? '<link rel="canonical" href="' + esc(SITE + canonical) + '">' : '',
-    '<meta property="og:site_name" content="Reelscore">',
+    '<meta property="og:site_name" content="MoodnFlix">',
     '<meta property="og:type" content="' + ogType + '">',
     '<meta property="og:title" content="' + esc(title) + '">',
     '<meta property="og:description" content="' + esc(description) + '">',
     '<meta property="og:url" content="' + esc(SITE + (canonical || ogPath || '/')) + '">',
     '<meta property="og:image" content="' + esc(image) + '">',
-    fallback ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Reelscore: verdicts on Indian movies and series">' : '',
+    fallback ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="MoodnFlix: verdicts on Indian movies and series">' : '',
     '<meta name="twitter:card" content="' + (wide ? 'summary_large_image' : 'summary') + '">',
     '<meta name="twitter:title" content="' + esc(title) + '">',
     '<meta name="twitter:description" content="' + esc(description) + '">',
@@ -710,8 +710,8 @@ async function main() {
     return alt.length <= 60 || alt.length < full.length ? alt : full;
   }
   function personTitleTag(name) {
-    const a = name + ' – Movies, TV Shows & Filmography | Reelscore', b = name + ' – Filmography | Reelscore';
-    return a.length <= 60 ? a : b.length <= 60 ? b : name + ' | Reelscore';
+    const a = name + ' – Movies, TV Shows & Filmography | MoodnFlix', b = name + ' – Filmography | MoodnFlix';
+    return a.length <= 60 ? a : b.length <= 60 ? b : name + ' | MoodnFlix';
   }
 
   const sitemap = [{ loc: '/', pri: '1.0' }, { loc: '/browse', pri: '0.6' }, { loc: '/people', pri: '0.6' }];
@@ -772,8 +772,8 @@ async function main() {
     body += '<h1>' + esc(d.title) + '</h1>' + (d.subtitle ? '<div class="pr-sub">' + esc(d.subtitle) + '</div>' : '');
     body += metaLine ? '<div class="pr-meta">' + metaLine + '</div>' : '';
     if (sc.tot >= 3) body += '<div class="pr-score"><b>' + sc.pct + '%</b> positive · ' + sc.tot + ' verdict' + (sc.tot === 1 ? '' : 's') + '<div class="note">' + vs.map(x => esc(x[1]) + ' ' + Math.round(100 * sc.n[x[0]] / sc.tot) + '%').join(' · ') + '</div></div>';
-    // Films in theatres: Reelscore's suggestion from the verdict mix (as theatreCall in app/main.js).
-    if (sc.tot >= 3 && d.section === 'In theatres') { const n = sc.n, k = n.a >= n.b && n.a >= n.c ? 'a' : n.b >= n.c ? 'b' : 'c'; body += '<div class="pr-call">Reelscore says: ' + { a: 'Watch in theatres', b: 'Wait for OTT', c: 'Skip it' }[k] + '</div>'; }
+    // Films in theatres: MoodnFlix's suggestion from the verdict mix (as theatreCall in app/main.js).
+    if (sc.tot >= 3 && d.section === 'In theatres') { const n = sc.n, k = n.a >= n.b && n.a >= n.c ? 'a' : n.b >= n.c ? 'b' : 'c'; body += '<div class="pr-call">MoodnFlix says: ' + { a: 'Watch in theatres', b: 'Wait for OTT', c: 'Skip it' }[k] + '</div>'; }
     // OTT release date and ticket links, in the page's HTML so search engines see what the title promises.
     if (!tv && d.ottReleaseDate && d.ottReleaseDate >= TODAY) body += '<div class="pr-meta">OTT release: ' + esc(fmtDate(d.ottReleaseDate)) + (String(d.platform || '').trim() ? ' on ' + esc(d.platform) : '') + '</div>';
     const tix = !tv && d.section === 'In theatres' && !(data.buttons && data.buttons.title && data.buttons.title.book === false) ? ticketsOf(d) : [];
@@ -854,7 +854,7 @@ async function main() {
       const vurl = url + v.path, song = v.seg === 'song', kindName = song ? 'Song' : v.kind;
       pageWhy.set(vurl, thinTitle ? 'Its title page is kept out of Google' : 'Its title page is in Google');
       const vname = song ? v.title : d.title + ' – ' + v.title, vtitle = videoTitleTag(d, v, tv);
-      const vdesc = clip((song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '. Watch it on Reelscore' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : ''), 158);
+      const vdesc = clip((song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '. Watch it on MoodnFlix' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : ''), 158);
       const others = vpaths.filter(o => o !== v);
       let vb = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › <a href="' + url + '">' + esc(d.title) + '</a> › ' + esc(kindName) + '</nav>';
       vb += '<iframe class="pr-embed" src="https://www.youtube-nocookie.com/embed/' + v.yt + '?rel=0" title="' + esc(vname) + '" width="640" height="360" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
@@ -987,19 +987,19 @@ async function main() {
   console.log(`[seo] catalogue.json: ${cat.movies.length} titles, ${Object.keys(cat.people).length} people, ${(Buffer.byteLength(JSON.stringify(cat)) / 1024).toFixed(0)} KB`);
   // Home page (also the app shell other routes fall back to): share image and WebSite / Organization data.
   const homeLd = [
-    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Reelscore', url: SITE + '/', description: 'Verdicts and reviews for Bollywood and regional Indian movies and series.', inLanguage: 'en-IN' },
-    { '@context': 'https://schema.org', '@type': 'Organization', name: 'Reelscore', url: SITE + '/', logo: SITE + '/icon-512.png', image: SITE + OG_DEFAULT }
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: 'MoodnFlix', url: SITE + '/', description: 'Verdicts and reviews for Bollywood and regional Indian movies and series.', inLanguage: 'en-IN' },
+    { '@context': 'https://schema.org', '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/', logo: SITE + '/icon-512.png', image: SITE + OG_DEFAULT }
   ];
   // ----- hub pages: home, Browse (all + each section), People -----
   // Pre-rendered so every title and person can be reached from the home page through plain links. index.html is also
   // the shell other routes fall back to; it carries no canonical (the app sets it), and its pre-rendered home block
   // only shows on "/" (the app switches views at once elsewhere). Titles match app/main.js BROWSE_TITLES / PEOPLE_TITLE.
   const HUBS = [
-    ['movies', 'All movies', 'All Indian Movies | Reelscore', 'Every Bollywood and regional Indian film on Reelscore, old and new, with cast, crew and verdicts.'],
-    ['movies-in-theatres', 'In theatres', 'Indian Movies in Theatres Now | Reelscore', 'Hindi, Tamil, Telugu, Malayalam and other Indian films in theatres now, with verdicts that tell you whether each is worth the theatre or can wait for OTT.'],
-    ['movies-coming-soon', 'Coming soon', 'Upcoming Indian Movies | Reelscore', 'Upcoming Bollywood and regional Indian films with release dates, cast and directors.'],
-    ['movies-on-ott', 'On OTT', 'Indian Movies on OTT | Reelscore', 'Indian films streaming on OTT platforms, with verdicts on whether they are worth your time.'],
-    ['tv-shows', 'TV shows', 'Indian TV Shows & Series | Reelscore', 'Indian TV shows and web series in Hindi, Tamil, Telugu, Malayalam and more, with cast, trailers and verdicts.']
+    ['movies', 'All movies', 'All Indian Movies | MoodnFlix', 'Every Bollywood and regional Indian film on MoodnFlix, old and new, with cast, crew and verdicts.'],
+    ['movies-in-theatres', 'In theatres', 'Indian Movies in Theatres Now | MoodnFlix', 'Hindi, Tamil, Telugu, Malayalam and other Indian films in theatres now, with verdicts that tell you whether each is worth the theatre or can wait for OTT.'],
+    ['movies-coming-soon', 'Coming soon', 'Upcoming Indian Movies | MoodnFlix', 'Upcoming Bollywood and regional Indian films with release dates, cast and directors.'],
+    ['movies-on-ott', 'On OTT', 'Indian Movies on OTT | MoodnFlix', 'Indian films streaming on OTT platforms, with verdicts on whether they are worth your time.'],
+    ['tv-shows', 'TV shows', 'Indian TV Shows & Series | MoodnFlix', 'Indian TV shows and web series in Hindi, Tamil, Telugu, Malayalam and more, with cast, trailers and verdicts.']
   ];
   const sectionOf = m => m.data.section === 'Releasing this week' ? 'In theatres' : (m.data.section || 'Older releases');
   const today = new Date().toISOString().slice(0, 10);
@@ -1037,7 +1037,7 @@ async function main() {
 
   // Home
   const released = m => isTv(m.data) || !(m.data.releaseDate > today);
-  let homeBody = '<h1>Verdicts on Indian movies and series</h1><p>Reelscore tracks ' + movies.length + ' Bollywood and regional Indian films and shows. ' +
+  let homeBody = '<h1>Verdicts on Indian movies and series</h1><p>MoodnFlix tracks ' + movies.length + ' Bollywood and regional Indian films and shows. ' +
     'For each one, people say Must watch, Liked it or Meh, and the mix tells you whether it’s worth the theatre or can wait for OTT.</p>';
   homeBody += block('In theatres now', bySection['In theatres'].slice(0, 18).map(titleLi), ['/browse/movies-in-theatres', 'All ' + bySection['In theatres'].length + ' in theatres →']);
   // As on the site: the home row lists titles with a release date (TBA ones only when pinned); the link counts them all.
@@ -1050,12 +1050,12 @@ async function main() {
   homeBody += '<h2>Genres</h2><ul>' + genreLinks() + '</ul>';
   { const ny = new Date().getFullYear(), ys = []; for (let k = ny; k > ny - 10; k--) ys.push(k);
     homeBody += '<h2>Movies by year</h2><ul>' + ys.map(k => '<li><a href="/year/' + k + '">' + k + '</a></li>').join('') + '</ul>'; }
-  homeBody += '<p><a href="/about">About Reelscore and how scores work</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a></p>';
+  homeBody += '<p><a href="/about">About MoodnFlix and how scores work</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a></p>';
   // The home page's seed: its featured titles (the hero carousel), so the hero draws before the catalogue arrives.
   const byIdPub = new Map(movies.map(m => [m.id, m]));
   const featured = (data.featured || []).map(id => byIdPub.get(id)).filter(Boolean);
   const homeSeed = featured.length ? { builtAt: data.builtAt, movies: featured.map(o => ({ id: o.id, data: slim(o.data) })), people: {}, verdicts: verdictsFor(featured.map(o => o.id)) } : null;
-  const homeHtml = page(shell, { title: 'Reelscore — Reviews for Indian movies and series', description: 'Verdicts, reviews and trailers for Bollywood and regional Indian films and series, with scores from people you follow.',
+  const homeHtml = page(shell, { title: 'MoodnFlix — Reviews for Indian movies and series', description: 'Verdicts, reviews and trailers for Bollywood and regional Indian films and series, with scores from people you follow.',
     canonical: '/', ogPath: '/', ogType: 'website', image: null, jsonld: homeLd, route: 'home', body: homeBody,
     seed: homeSeed, hero: homeSeed ? { banner: safeUrl(featured[0].data.bannerUrl) } : null,
     heroHtml: homeSeed ? homeHeroMarkup(featured[0], movieUrl(featured[0]), featured.length) : '' });
@@ -1066,7 +1066,7 @@ async function main() {
   HUBS.forEach(h => { browseBody += block(h[1] + ' <span class="note">' + bySection[h[1]].length + '</span>', bySection[h[1]].slice(0, 12).map(titleLi), ['/browse/' + h[0], 'See all ' + bySection[h[1]].length + ' →']); });
   browseBody += '<h2>By genre</h2><ul>' + genreLinks() + '</ul>';
   browseBody += '<h2>By language</h2><ul>' + langList.map(l => '<li><a href="' + langHref(l) + '">' + esc(l) + '</a> <span class="note">' + langs[l] + '</span></li>').join('') + '</ul>';
-  writeHub('browse.html', { title: 'Browse Indian Movies & Series | Reelscore', description: 'Browse ' + movies.length + ' Bollywood and regional Indian movies and series: all movies, in theatres, coming soon, on OTT and TV shows.', canonical: '/browse', ogPath: '/browse', route: 'browse', body: browseBody,
+  writeHub('browse.html', { title: 'Browse Indian Movies & Series | MoodnFlix', description: 'Browse ' + movies.length + ' Bollywood and regional Indian movies and series: all movies, in theatres, coming soon, on OTT and TV shows.', canonical: '/browse', ogPath: '/browse', route: 'browse', body: browseBody,
     jsonld: [crumbLd(['Home', '/'], ['Browse', '/browse']), listLd('Browse sections', HUBS.map(h => '/browse/' + h[0]))] });
   for (const [slug, name, title, desc] of HUBS) {
     const list = bySection[name];
@@ -1089,7 +1089,7 @@ async function main() {
     MOVIE_HUBS.forEach(h => { mBody += block(h[1] + ' <span class="note">' + bySection[h[1]].length + '</span>', bySection[h[1]].slice(0, 12).map(titleLi), ['/browse/' + h[0], 'See all ' + bySection[h[1]].length + ' →']); });
     mBody += block('Recently released', (bySection['Older releases'] || []).filter(released).slice(0, 12).map(titleLi), ['/browse/movies', 'See all ' + films.length + ' movies →']);
     mBody += '<h2>By language</h2><ul>' + langList.map(l => '<li><a href="' + langHref(l) + '">' + esc(l) + ' movies</a></li>').join('') + '</ul>';
-    writeHub('movies.html', { title: 'Indian Movies – Reviews, Verdicts & OTT | Reelscore', description: clip('Browse ' + films.length + ' Bollywood and regional Indian movies: in theatres, coming soon, on OTT and older releases, with verdicts on each.', 158),
+    writeHub('movies.html', { title: 'Indian Movies – Reviews, Verdicts & OTT | MoodnFlix', description: clip('Browse ' + films.length + ' Bollywood and regional Indian movies: in theatres, coming soon, on OTT and older releases, with verdicts on each.', 158),
       canonical: '/movies', ogPath: '/movies', route: 'movies', body: mBody,
       jsonld: [crumbLd(['Home', '/'], ['Movies', '/movies']), listLd('Movie sections', MOVIE_HUBS.map(h => '/browse/' + h[0]))] });
     sitemap.push({ loc: '/movies', pri: '0.7' });
@@ -1107,7 +1107,7 @@ async function main() {
     let tBody = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › TV Shows</nav><h1>Indian TV shows and web series</h1><p>' + shows.length + ' TV shows and web series by streaming service and genre, newest first.</p>';
     tvRows.forEach(([t, list, href]) => { if (list.length >= 4) tBody += block(esc(t), list.slice(0, 20).map(titleLi), href ? [href, 'See all →'] : null); });
     tBody += '<p><a href="/browse/tv-shows">Browse all ' + shows.length + ' TV shows →</a></p>';
-    writeHub('tv-shows.html', { title: 'Indian TV Shows & Web Series | Reelscore', description: clip(shows.length + ' Indian TV shows and web series with cast, trailers, where to watch and verdicts on whether each is worth your time.', 158),
+    writeHub('tv-shows.html', { title: 'Indian TV Shows & Web Series | MoodnFlix', description: clip(shows.length + ' Indian TV shows and web series with cast, trailers, where to watch and verdicts on whether each is worth your time.', 158),
       canonical: '/tv-shows', ogPath: '/tv-shows', route: 'tvshows', body: tBody,
       jsonld: [crumbLd(['Home', '/'], ['TV Shows', '/tv-shows']), listLd('Indian TV shows and web series', shows.map(movieUrl))] });
     sitemap.push({ loc: '/tv-shows', pri: '0.7' });
@@ -1120,7 +1120,7 @@ async function main() {
     let body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/browse">Browse</a> › ' + esc(g) + '</nav><h1>Indian ' + esc(lc) + ' movies and series</h1><p>' + esc(desc) + '</p>';
     body += '<ul>' + list.map(titleLi).join('') + '</ul>';
     body += '<h2>Other genres</h2><ul>' + genreList.filter(x => x !== g).map(x => '<li><a href="/genre/' + genreSlug(x) + '">' + esc(x) + '</a> <span class="note">' + byGenre[x].length + '</span></li>').join('') + '</ul>';
-    writeHub('genre/' + slug + '.html', { title: 'Indian ' + g + ' Movies & Series | Reelscore', description: clip(desc, 158), canonical: '/genre/' + slug, ogPath: '/genre/' + slug, route: 'genre', body,
+    writeHub('genre/' + slug + '.html', { title: 'Indian ' + g + ' Movies & Series | MoodnFlix', description: clip(desc, 158), canonical: '/genre/' + slug, ogPath: '/genre/' + slug, route: 'genre', body,
       jsonld: [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: 'Browse', item: SITE + '/browse' }, { '@type': 'ListItem', position: 3, name: g, item: SITE + '/genre/' + slug }] }] });
     sitemap.push({ loc: '/genre/' + slug, pri: '0.7' });
   }
@@ -1136,7 +1136,7 @@ async function main() {
     const near = []; for (let k = Math.min(thisYear, +y + 3); k >= Math.max(+y - 3, 1950); k--) if (String(k) !== y && byYear[k]) near.push(String(k));
     const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/browse">Browse</a> › ' + y + '</nav><h1>Indian movies of ' + y + '</h1><p>' + esc(desc) + '</p><ul>' + list.map(titleLi).join('') + '</ul>' +
       (near.length ? '<h2>Other years</h2><ul>' + near.map(k => '<li><a href="/year/' + k + '">' + k + '</a> <span class="note">' + byYear[k].length + '</span></li>').join('') + '</ul>' : '');
-    writeHub('year/' + y + '.html', { title: 'Indian Movies of ' + y + ' | Reelscore', description: clip(desc, 158), canonical: '/year/' + y, ogPath: '/year/' + y, route: 'year', body,
+    writeHub('year/' + y + '.html', { title: 'Indian Movies of ' + y + ' | MoodnFlix', description: clip(desc, 158), canonical: '/year/' + y, ogPath: '/year/' + y, route: 'year', body,
       jsonld: [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: 'Browse', item: SITE + '/browse' }, { '@type': 'ListItem', position: 3, name: y, item: SITE + '/year/' + y }] }] });
     sitemap.push({ loc: '/year/' + y, pri: +y >= thisYear - 9 ? '0.7' : '0.5' });
   }
@@ -1160,7 +1160,7 @@ async function main() {
       const all = byLang[l], films = all.filter(m => !isTv(m.data)), series = all.filter(m => isTv(m.data)), s = lslug(l);
       if (films.length >= 5) {
         add(l, { path: '/' + s + '-movies', list: films.slice().sort(newest), h1: l + ' movies', title: l + ' Movies – Reviews, Verdicts & Where to Watch',
-          intro: films.length + ' ' + l + ' films on Reelscore, newest first: what is in theatres, what is streaming and what is coming, with a verdict on whether each is worth watching.' });
+          intro: films.length + ' ' + l + ' films on MoodnFlix, newest first: what is in theatres, what is streaming and what is coming, with a verdict on whether each is worth watching.' });
         const ys = {}; films.forEach(m => { const y = String(m.data.releaseDate || '').slice(0, 4); if (/^\d{4}$/.test(y)) (ys[y] = ys[y] || []).push(m); });
         Object.keys(ys).filter(y => ys[y].length >= 5).sort().reverse().forEach(y => {
           const fut = +y > now.getFullYear();
@@ -1172,11 +1172,11 @@ async function main() {
       if (all.length >= 50) {
         const th = pinFirst(films.filter(m => sectionOf(m) === 'In theatres').sort(newest), data.rows.theatres), ott = pinFirst(films.filter(m => sectionOf(m) === 'On OTT').sort(newest), data.rows.ott), up = pinFirst(films.filter(m => sectionOf(m) === 'Coming soon' && datedSoon(m)).sort(soonest), data.rows.coming);
         add(l, { path: '/' + s + '-movies-in-theatres', list: th, h1: l + ' movies in theatres', title: l + ' Movies in Theatres Now (' + monYr + ')', status: true,
-          intro: th.length ? th.length + ' ' + l + ' film' + (th.length === 1 ? ' is' : 's are') + ' showing in theatres this week. Check the verdict before you book.' : 'No ' + l + ' films are in theatres on Reelscore right now.' });
+          intro: th.length ? th.length + ' ' + l + ' film' + (th.length === 1 ? ' is' : 's are') + ' showing in theatres this week. Check the verdict before you book.' : 'No ' + l + ' films are in theatres on MoodnFlix right now.' });
         add(l, { path: '/new-' + s + '-movies-on-ott', list: ott, h1: 'New ' + l + ' movies on OTT', title: 'New ' + l + ' Movies on OTT (' + monYr + ')', status: true,
-          intro: ott.length ? ott.length + ' recent ' + l + ' film' + (ott.length === 1 ? '' : 's') + ' now streaming, with the platform each one is on and whether it is worth a watch.' : 'No new ' + l + ' films on OTT on Reelscore right now.' });
+          intro: ott.length ? ott.length + ' recent ' + l + ' film' + (ott.length === 1 ? '' : 's') + ' now streaming, with the platform each one is on and whether it is worth a watch.' : 'No new ' + l + ' films on OTT on MoodnFlix right now.' });
         add(l, { path: '/upcoming-' + s + '-movies', list: up, h1: 'Upcoming ' + l + ' movies', title: 'Upcoming ' + l + ' Movies (' + now.getFullYear() + ') – Release Dates', status: true,
-          intro: up.length ? up.length + ' upcoming ' + l + ' film' + (up.length === 1 ? '' : 's') + (data.rows.coming.length ? '' : ', soonest first') + ', with release dates, cast and trailers.' : 'No upcoming ' + l + ' films on Reelscore right now.' });
+          intro: up.length ? up.length + ' upcoming ' + l + ' film' + (up.length === 1 ? '' : 's') + (data.rows.coming.length ? '' : ', soonest first') + ', with release dates, cast and trailers.' : 'No upcoming ' + l + ' films on MoodnFlix right now.' });
       }
       if (series.length >= 5) add(l, { path: '/' + s + '-web-series', list: series.slice().sort(newest), h1: l + ' web series and TV shows', title: l + ' Web Series & TV Shows – Reviews & Where to Watch',
         intro: series.length + ' ' + l + ' web series and TV shows, newest first, with where to watch them and audience verdicts.' });
@@ -1196,7 +1196,7 @@ async function main() {
       if (sibs.length) body += '<h2>More ' + esc(lang) + '</h2><ul>' + sibs.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a></li>').join('') + '</ul>';
       if (years.length) body += '<h2>' + esc(lang) + ' movies by year</h2><ul>' + years.map(x => '<li><a href="' + x.path + '">' + x.year + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
       if (same.length) body += '<h2>Other languages</h2><ul>' + same.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a></li>').join('') + '</ul>';
-      const title = o.title.length <= 60 && (o.title + ' | Reelscore').length > 60 ? o.title : o.title.length <= 48 ? o.title + ' | Reelscore' : o.title;
+      const title = o.title.length <= 60 && (o.title + ' | MoodnFlix').length > 60 ? o.title : o.title.length <= 48 ? o.title + ' | MoodnFlix' : o.title;
       writeHub(o.path.slice(1) + '.html', { title, description: desc, canonical: o.path, ogPath: o.path, route: 'browse', body, robots,
         jsonld: [crumbLd(['Home', '/'], ['Browse', '/browse'], [o.h1, o.path]), listLd(o.h1, o.list.filter(m => !thinT(Object.assign({ __id: m.id }, m.data))).map(movieUrl))] });
       if (!robots) sitemap.push({ loc: o.path, lastmod: pageDate(o.path, title + '\n' + desc + '\n' + body), pri: '0.8' });
@@ -1208,7 +1208,7 @@ async function main() {
   // People
   const peopleBody = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › People</nav><h1>Indian actors and filmmakers</h1><p>' + hubPeople.length +
     ' actors, directors and crew, busiest first.</p><ul>' + hubPeople.map(personLi).join('') + '</ul>';
-  writeHub('people.html', { title: 'Indian Actors & Filmmakers | Reelscore', description: 'Filmographies of ' + hubPeople.length + ' Indian actors, directors and crew, with every movie and show they worked on.', canonical: '/people', ogPath: '/people', route: 'people', body: peopleBody,
+  writeHub('people.html', { title: 'Indian Actors & Filmmakers | MoodnFlix', description: 'Filmographies of ' + hubPeople.length + ' Indian actors, directors and crew, with every movie and show they worked on.', canonical: '/people', ogPath: '/people', route: 'people', body: peopleBody,
     jsonld: [crumbLd(['Home', '/'], ['People', '/people']), listLd('Indian actors and filmmakers', hubPeople.map(k => '/person/' + k))] });
 
   // ----- News (/news) and the product blog (/blog): one page per published story or post, and a hub for each -----
@@ -1217,12 +1217,12 @@ async function main() {
   const postKind = p => p.kind === 'blog' ? 'blog' : 'news';
   {
     const KINDS = {
-      news: { base: '/news', label: 'News', what: 'story', more: 'More news', ld: 'NewsArticle', by: 'By Reelscore', hubTitle: 'Indian Movie & OTT News | Reelscore',
-        hubDesc: 'Release dates, OTT premieres and news on Bollywood and regional Indian films and series, written by the Reelscore team.',
-        lead: 'Release dates, streaming premieres and what’s new in Indian cinema and series, written by the Reelscore team.', none: 'No stories yet. Check back soon.' },
-      blog: { base: '/blog', label: 'Blog', what: 'post', more: 'More from the blog', ld: 'BlogPosting', by: 'By the Reelscore team', hubTitle: 'Reelscore Blog: Product News & Updates',
-        hubDesc: 'What’s new on Reelscore, how verdicts and scores work, and what the team is building next.',
-        lead: 'What’s new on Reelscore, how it works and what we’re building next, from the Reelscore team.', none: 'No posts yet. Check back soon.' }
+      news: { base: '/news', label: 'News', what: 'story', more: 'More news', ld: 'NewsArticle', by: 'By MoodnFlix', hubTitle: 'Indian Movie & OTT News | MoodnFlix',
+        hubDesc: 'Release dates, OTT premieres and news on Bollywood and regional Indian films and series, written by the MoodnFlix team.',
+        lead: 'Release dates, streaming premieres and what’s new in Indian cinema and series, written by the MoodnFlix team.', none: 'No stories yet. Check back soon.' },
+      blog: { base: '/blog', label: 'Blog', what: 'post', more: 'More from the blog', ld: 'BlogPosting', by: 'By the MoodnFlix team', hubTitle: 'MoodnFlix Blog: Product News & Updates',
+        hubDesc: 'What’s new on MoodnFlix, how verdicts and scores work, and what the team is building next.',
+        lead: 'What’s new on MoodnFlix, how it works and what we’re building next, from the MoodnFlix team.', none: 'No posts yet. Check back soon.' }
     };
     const byId = new Map(movies.map(m => [m.id, m]));
     const titlesOf = p => (Array.isArray(p.titles) ? p.titles : []).map(id => byId.get(id)).filter(Boolean);
@@ -1243,9 +1243,9 @@ async function main() {
         const description = clip(p.summary || String(p.body || '').replace(/[#*>\[\]()-]/g, ' '), 158);
         const node = { '@context': 'https://schema.org', '@type': K.ld, headline: clip(p.title, 110), description, url: SITE + url, mainEntityOfPage: SITE + url,
           datePublished: p.publishedAt || undefined, dateModified: p.updatedAt || p.publishedAt || undefined, image: cover ? [cover] : undefined,
-          author: { '@type': 'Organization', name: 'Reelscore', url: SITE + '/' }, publisher: { '@type': 'Organization', name: 'Reelscore', url: SITE + '/', logo: { '@type': 'ImageObject', url: SITE + '/icon-512.png' } },
+          author: { '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/' }, publisher: { '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/', logo: { '@type': 'ImageObject', url: SITE + '/icon-512.png' } },
           about: ts.length ? ts.map(m => ({ '@type': isTv(m.data) ? 'TVSeries' : 'Movie', name: m.data.title, url: SITE + movieUrl(m) })) : undefined };
-        write(url.slice(1) + '.html', page(shell, { title: (p.title + ' | Reelscore').length <= 60 ? p.title + ' | Reelscore' : clip(p.title, 65), description, canonical: url, ogType: 'article', image: cover || null, wide: true, route: 'news', body,
+        write(url.slice(1) + '.html', page(shell, { title: (p.title + ' | MoodnFlix').length <= 60 ? p.title + ' | MoodnFlix' : clip(p.title, 65), description, canonical: url, ogType: 'article', image: cover || null, wide: true, route: 'news', body,
           jsonld: [node, crumbLd(['Home', '/'], [K.label, K.base], [clip(p.title, 60), url])] }));
         sitemap.push({ loc: url, lastmod: day(p.updatedAt) || day(p.publishedAt), pri: kind === 'news' ? '0.7' : '0.5' });
       }
@@ -1253,7 +1253,7 @@ async function main() {
         '<p>' + K.lead + '</p>' + (posts.length ? '<ul class="nwlist">' + posts.map(li).join('') + '</ul>' : '<p class="note">' + K.none + '</p>');
       writeHub(K.base.slice(1) + '.html', { title: K.hubTitle, description: K.hubDesc, canonical: K.base, ogPath: K.base, route: 'news', body,
         robots: posts.length ? undefined : 'noindex,follow',
-        jsonld: [crumbLd(['Home', '/'], [K.label, K.base])].concat(posts.length ? [listLd('Reelscore ' + K.label.toLowerCase(), posts.map(p => K.base + '/' + p.slug))] : []) });
+        jsonld: [crumbLd(['Home', '/'], [K.label, K.base])].concat(posts.length ? [listLd('MoodnFlix ' + K.label.toLowerCase(), posts.map(p => K.base + '/' + p.slug))] : []) });
       if (posts.length) sitemap.push({ loc: K.base, pri: kind === 'news' ? '0.6' : '0.4' });
       console.log(`[seo] ${kind}: ${posts.length} published`);
     }
@@ -1275,14 +1275,14 @@ async function main() {
     };
     const liOf = (x, i) => { const d = x.m.data, sc = score(x.m.id);
       return '<li><h2>' + (i + 1) + '. ' + tLink(x.m) + '</h2><p class="note">' + esc([isTv(d) ? 'TV · ' + tvYears(d) : year(d), String(d.languages || '').split(/[,;]/)[0].trim(), d.genre, whereOf(d)].filter(Boolean).join(' · ')) + '</p>' +
-        (x.note ? '<p>' + newsInlineHtml(x.note) + '</p>' : '') + (sc.tot >= MIN_VERDICTS ? '<p class="note">Reelscore: ' + sc.pct + '% say watch it (' + sc.tot + ' verdicts)</p>' : '') + '</li>'; };
+        (x.note ? '<p>' + newsInlineHtml(x.note) + '</p>' : '') + (sc.tot >= MIN_VERDICTS ? '<p class="note">MoodnFlix: ' + sc.pct + '% say watch it (' + sc.tot + ' verdicts)</p>' : '') + '</li>'; };
     for (const p of lists) {
       const url = '/lists/' + p.slug, items = itemsOf(p);
       const rich = items.filter(x => !thinT(Object.assign({ __id: x.m.id }, x.m.data))).length, indexed = rich >= 5;
       const others = lists.filter(x => x !== p).slice(0, 6);
       const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/lists">Lists</a></nav><h1>' + esc(p.title) + '</h1>' +
         (p.summary ? '<p class="nwdek">' + esc(p.summary) + '</p>' : '') +
-        '<p class="note">By Reelscore' + (day(p.updatedAt || p.publishedAt) ? ' · Updated <time datetime="' + day(p.updatedAt || p.publishedAt) + '">' + fmtDate(day(p.updatedAt || p.publishedAt)) + '</time>' : '') + ' · ' + items.length + ' title' + (items.length === 1 ? '' : 's') + '</p>' +
+        '<p class="note">By MoodnFlix' + (day(p.updatedAt || p.publishedAt) ? ' · Updated <time datetime="' + day(p.updatedAt || p.publishedAt) + '">' + fmtDate(day(p.updatedAt || p.publishedAt)) + '</time>' : '') + ' · ' + items.length + ' title' + (items.length === 1 ? '' : 's') + '</p>' +
         (p.body ? '<div class="nwbody">' + newsHtml(p.body) + '</div>' : '') +
         '<ol class="lsl">' + items.map(liOf).join('') + '</ol>' +
         (others.length ? '<h2>More lists</h2><ul class="nwlist">' + others.map(x => '<li><a href="/lists/' + esc(x.slug) + '">' + esc(x.title) + '</a></li>').join('') + '</ul>' : '');
@@ -1290,16 +1290,16 @@ async function main() {
       const node = { '@context': 'https://schema.org', '@type': 'ItemList', name: p.title, description, url: SITE + url, numberOfItems: items.length,
         itemListOrder: 'https://schema.org/ItemListOrderAscending',
         itemListElement: items.map((x, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + movieUrl(x.m), name: x.m.data.title })) };
-      write(url.slice(1) + '.html', page(shell, { title: (p.title + ' | Reelscore').length <= 60 ? p.title + ' | Reelscore' : clip(p.title, 65), description, canonical: url, ogType: 'article', image: null, wide: true, route: 'lists', body,
+      write(url.slice(1) + '.html', page(shell, { title: (p.title + ' | MoodnFlix').length <= 60 ? p.title + ' | MoodnFlix' : clip(p.title, 65), description, canonical: url, ogType: 'article', image: null, wide: true, route: 'lists', body,
         robots: indexed ? undefined : 'noindex,follow', jsonld: [node, crumbLd(['Home', '/'], ['Lists', '/lists'], [clip(p.title, 60), url])] }));
       if (indexed) sitemap.push({ loc: url, lastmod: day(p.updatedAt) || day(p.publishedAt), pri: '0.7' });
     }
     const hubBody = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Lists</nav><h1>Lists</h1>' +
-      '<p>Hand-picked lists of Indian films and series: what to stream by language, genre and platform, written by the Reelscore team.</p>' +
+      '<p>Hand-picked lists of Indian films and series: what to stream by language, genre and platform, written by the MoodnFlix team.</p>' +
       (lists.length ? '<ul class="nwlist">' + lists.map(p => '<li><a href="/lists/' + esc(p.slug) + '">' + esc(p.title) + '</a> <span class="note">· ' + itemsOf(p).length + ' titles</span>' + (p.summary ? '<br><span class="note">' + esc(p.summary) + '</span>' : '') + '</li>').join('') + '</ul>' : '<p class="note">No lists yet. Check back soon.</p>');
-    writeHub('lists.html', { title: 'Movie Lists: What to Watch by Language & OTT | Reelscore', description: 'Hand-picked lists of Indian films and series to stream, by language, genre and platform, from the Reelscore team.',
+    writeHub('lists.html', { title: 'Movie Lists: What to Watch by Language & OTT | MoodnFlix', description: 'Hand-picked lists of Indian films and series to stream, by language, genre and platform, from the MoodnFlix team.',
       canonical: '/lists', ogPath: '/lists', route: 'lists', body: hubBody, robots: lists.length ? undefined : 'noindex,follow',
-      jsonld: [crumbLd(['Home', '/'], ['Lists', '/lists'])].concat(lists.length ? [listLd('Reelscore lists', lists.map(p => '/lists/' + p.slug))] : []) });
+      jsonld: [crumbLd(['Home', '/'], ['Lists', '/lists'])].concat(lists.length ? [listLd('MoodnFlix lists', lists.map(p => '/lists/' + p.slug))] : []) });
     if (lists.length) sitemap.push({ loc: '/lists', pri: '0.6' });
     write('lists-data.json', JSON.stringify(lists));
     console.log(`[seo] lists: ${lists.length} published`);
@@ -1309,25 +1309,25 @@ async function main() {
   {
     const t = VERD.theatre, o = VERD.ott;
     const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › About</nav>' +
-      '<h1>About Reelscore and how scores work</h1>' +
-      '<p>Reelscore is an independent site, built in India, for people who watch films and series in more than one Indian language. It answers one practical question about every title: is it worth the trip to the theatre, worth streaming at home, or worth skipping? The catalogue covers ' + movies.length + ' Bollywood and regional titles in Hindi, Tamil, Telugu, Malayalam, Kannada, Bengali, Marathi and more, with pages for ' + nPeople + ' actors and filmmakers.</p>' +
+      '<h1>About MoodnFlix and how scores work</h1>' +
+      '<p>MoodnFlix is an independent site, built in India, for people who watch films and series in more than one Indian language. It answers one practical question about every title: is it worth the trip to the theatre, worth streaming at home, or worth skipping? The catalogue covers ' + movies.length + ' Bollywood and regional titles in Hindi, Tamil, Telugu, Malayalam, Kannada, Bengali, Marathi and more, with pages for ' + nPeople + ' actors and filmmakers.</p>' +
       '<h2>Verdicts</h2>' +
       '<p>Anyone signed in with a Google account can give a verdict once a title is out. Each person has one verdict per title and can change or remove it at any time. There are three choices for every title: <b>' + esc(t[0][1]) + '</b>, <b>' + esc(t[1][1]) + '</b> or <b>' + esc(t[2][1]) + '</b> (' + esc(t[2][2].toLowerCase()) + ').</p>' +
       '<p>For a film in theatres, the mix also gives a suggestion: mostly ' + esc(t[0][1]) + ' means watch it in theatres, mostly ' + esc(t[1][1]) + ' means wait for OTT, mostly ' + esc(t[2][1]) + ' means skip it.</p>' +
       '<p>Verdicts for upcoming films open on their release date, so a score only reflects people who could have seen the film.</p>' +
       '<h2>How the score is worked out</h2>' +
       '<p>A title’s score is the share of its verdicts that recommend watching it at all: the first two choices count as positive, Meh counts as negative. If 80 people give a verdict and 60 of them pick ' + esc(t[0][1]) + ' or ' + esc(t[1][1]) + ', the score is 75%. Below the score you can see how the verdicts split across all three choices, so a 75% made mostly of “' + esc(t[1][1]) + '” reads differently from one made mostly of “' + esc(t[0][1]) + '”.</p>' +
-      '<p>Every verdict counts the same. There are no critic weightings, no paid placements and no hidden adjustments, and nobody at Reelscore edits or removes verdicts to change a score. A score appears in search results only once a title has at least ' + MIN_VERDICTS + ' verdicts.</p>' +
+      '<p>Every verdict counts the same. There are no critic weightings, no paid placements and no hidden adjustments, and nobody at MoodnFlix edits or removes verdicts to change a score. A score appears in search results only once a title has at least ' + MIN_VERDICTS + ' verdicts.</p>' +
       '<h2>Peer Score</h2>' +
       '<p>You can follow people whose taste you trust. On every title, the Peer Score shows the same percentage worked out only from the people you follow. It appears once at least three of them have given a verdict.</p>' +
       '<h2>Reviews</h2>' +
       '<p>Alongside a verdict, anyone signed in can write a review of up to 2,000 characters, and mark it as containing spoilers so it stays hidden until a reader chooses to open it. Reviews are public and shown with the writer’s name. You can edit or delete your own review at any time.</p>' +
       '<p>Reviews must be about the title. Reviews that are abusive, hateful, spam, copied from elsewhere or that reveal spoilers without the spoiler mark are removed.</p>' +
       '<h2>Where the information comes from</h2>' +
-      '<p>Titles, release dates, cast and crew are compiled by the Reelscore team from public release information, with many older film facts (release dates, languages, cast, crew and IMDb links) drawn from <a href="https://www.wikidata.org/" rel="noopener">Wikidata</a>, which is free to reuse (CC0). Story summaries are written by the team in our own words. TV show details and images marked as coming from TVmaze are from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener license">CC BY-SA 4.0</a>. Posters are shown only with the permission of the film’s producer or distributor, or under a licence that allows it. Trailers, teasers and songs are linked only from the official channels of the studios, music labels and streaming services that published them, and play on Reelscore without leaving the site.</p>' +
+      '<p>Titles, release dates, cast and crew are compiled by the MoodnFlix team from public release information, with many older film facts (release dates, languages, cast, crew and IMDb links) drawn from <a href="https://www.wikidata.org/" rel="noopener">Wikidata</a>, which is free to reuse (CC0). Story summaries are written by the team in our own words. TV show details and images marked as coming from TVmaze are from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener license">CC BY-SA 4.0</a>. Posters are shown only with the permission of the film’s producer or distributor, or under a licence that allows it. Trailers, teasers and songs are linked only from the official channels of the studios, music labels and streaming services that published them, and play on MoodnFlix without leaving the site.</p>' +
       '<p><a href="/browse">Browse all titles</a> · <a href="/people">Actors and filmmakers</a> · <a href="/trailers">Latest trailers</a></p>';
-    writeHub('about.html', { title: 'About Reelscore & How Scores Work', description: 'How Reelscore verdicts become a score: one verdict per person, the share that say watch it, Peer Score from people you follow, and the rules for reviews.', canonical: '/about', ogPath: '/about', route: 'about', body,
-      jsonld: [{ '@context': 'https://schema.org', '@type': 'AboutPage', name: 'About Reelscore and how scores work', url: SITE + '/about', about: { '@type': 'Organization', name: 'Reelscore', url: SITE + '/' } },
+    writeHub('about.html', { title: 'About MoodnFlix & How Scores Work', description: 'How MoodnFlix verdicts become a score: one verdict per person, the share that say watch it, Peer Score from people you follow, and the rules for reviews.', canonical: '/about', ogPath: '/about', route: 'about', body,
+      jsonld: [{ '@context': 'https://schema.org', '@type': 'AboutPage', name: 'About MoodnFlix and how scores work', url: SITE + '/about', about: { '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/' } },
         { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: 'About', item: SITE + '/about' }] }] });
     sitemap.push({ loc: '/about', pri: '0.5' });
   }
@@ -1337,7 +1337,7 @@ async function main() {
     const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Privacy</nav>' +
       '<h1>Privacy policy</h1>' +
       '<p class="note">Last updated ' + PRIVACY_UPDATED + '.</p>' +
-      '<p>This page explains what Reelscore collects, why, who else is involved and what you can ask us to do. Reelscore is a small independent site. If anything here is unclear, <a href="/contact">contact us</a>.</p>' +
+      '<p>This page explains what MoodnFlix collects, why, who else is involved and what you can ask us to do. MoodnFlix is a small independent site. If anything here is unclear, <a href="/contact">contact us</a>.</p>' +
       '<h2>Browsing without signing in</h2>' +
       '<p>You can read every page without an account. We don’t use analytics or tracking tools, and we don’t set advertising cookies. Your browser keeps a few of your choices on your own device (local storage) so the site remembers them next time: your language and city, your streaming apps, your Tonight answers, and the titles you marked “Not for me”. These never leave your device unless you sign in, and you can clear them by clearing your browser’s site data.</p>' +
       '<h2>Signing in</h2>' +
@@ -1346,7 +1346,7 @@ async function main() {
       '<ul><li><b>Public:</b> your name and profile photo, your verdicts and your reviews. Anyone can see these, which is how scores and Peer Scores work.</li>' +
       '<li><b>Private, only you can see them:</b> your watchlist, the people you follow, your release reminders, your streaming apps and your “Not for me” list.</li></ul>' +
       '<h2>Messages you send us</h2>' +
-      '<p>If you use the <a href="/contact">contact form</a>, we keep what you write, the email address you give and, if you’re signed in, your account ID, so we can reply and find your data if you ask about it. Only the Reelscore team can read messages.</p>' +
+      '<p>If you use the <a href="/contact">contact form</a>, we keep what you write, the email address you give and, if you’re signed in, your account ID, so we can reply and find your data if you ask about it. Only the MoodnFlix team can read messages.</p>' +
       '<h2>Who else is involved</h2>' +
       '<ul><li><b>Google Firebase</b> stores accounts, verdicts, reviews, lists and messages, and handles sign-in.</li>' +
       '<li><b>Vercel</b> hosts the site. Like any web host, its servers see your IP address and the pages you request.</li>' +
@@ -1354,7 +1354,7 @@ async function main() {
       '<li><b>YouTube</b> plays trailers and songs. The YouTube player loads only when you press play or open a video’s own page, using YouTube’s privacy-enhanced mode; from then on, YouTube’s own privacy policy applies.</li></ul>' +
       '<p>We don’t sell your information, and we don’t share it with anyone other than the services above, which handle it to run the site.</p>' +
       '<h2>Advertising</h2>' +
-      '<p>Reelscore shows no ads today. If we add them, we will update this page before they appear, explaining which ad provider is used and the choices you have. Ads would only appear on pages with full title information, not on video pages.</p>' +
+      '<p>MoodnFlix shows no ads today. If we add them, we will update this page before they appear, explaining which ad provider is used and the choices you have. Ads would only appear on pages with full title information, not on video pages.</p>' +
       '<h2>Your choices</h2>' +
       '<ul><li>Change or remove any verdict or review at any time on the title’s page.</li>' +
       '<li>Remove titles from your watchlist, reminders and follows at any time.</li>' +
@@ -1363,7 +1363,7 @@ async function main() {
       '<p>Your account data stays until you delete it or ask us to. Messages are kept until the matter is dealt with, and no longer than a year.</p>' +
       '<h2>Changes</h2>' +
       '<p>When this policy changes, the date at the top changes too. For significant changes, we’ll say so on the home page.</p>';
-    writeHub('privacy.html', { title: 'Privacy Policy | Reelscore', description: 'What Reelscore collects, why, who else is involved, and how to see, change or delete your information.', canonical: '/privacy', ogPath: '/privacy', route: 'privacy', body,
+    writeHub('privacy.html', { title: 'Privacy Policy | MoodnFlix', description: 'What MoodnFlix collects, why, who else is involved, and how to see, change or delete your information.', canonical: '/privacy', ogPath: '/privacy', route: 'privacy', body,
       jsonld: [crumbLd(['Home', '/'], ['Privacy', '/privacy'])] });
     sitemap.push({ loc: '/privacy', pri: '0.2' });
   }
@@ -1371,11 +1371,11 @@ async function main() {
   // ----- Contact: the text is static; app/main.js adds the form (messages go to Firestore "contact", read in the admin panel) -----
   {
     const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Contact</nav>' +
-      '<h1>Contact Reelscore</h1>' +
+      '<h1>Contact MoodnFlix</h1>' +
       '<p>Spotted a wrong release date, cast name or streaming link? Want a title added, or something taken down? Have a question about your data, or want to work with us? Send us a message and we’ll reply by email.</p>' +
       '<div id="contactForm"><p class="note">The form needs JavaScript. If it doesn’t appear, reload the page.</p></div>' +
       '<p class="note">We read every message. What you send is handled as our <a href="/privacy">privacy policy</a> describes.</p>';
-    writeHub('contact.html', { title: 'Contact | Reelscore', description: 'Send Reelscore a correction, a takedown request, a question about your data or a partnership idea.', canonical: '/contact', ogPath: '/contact', route: 'contact', body,
+    writeHub('contact.html', { title: 'Contact | MoodnFlix', description: 'Send MoodnFlix a correction, a takedown request, a question about your data or a partnership idea.', canonical: '/contact', ogPath: '/contact', route: 'contact', body,
       jsonld: [crumbLd(['Home', '/'], ['Contact', '/contact'])] });
     sitemap.push({ loc: '/contact', pri: '0.2' });
   }
@@ -1384,21 +1384,21 @@ async function main() {
   // These exist so real links never hit the 404 page; none are in the sitemap and none are indexed.
   for (const [au, to] of aliases) {
     if (seen.has(au)) continue;
-    write(au.slice(1) + '.html', '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Moved | Reelscore</title><meta name="robots" content="noindex,follow"><link rel="canonical" href="' + esc(SITE + to) + '"><meta http-equiv="refresh" content="0; url=' + esc(to) + '"></head><body><p><a href="' + esc(to) + '">Continue to the page</a></p></body></html>');
+    write(au.slice(1) + '.html', '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Moved | MoodnFlix</title><meta name="robots" content="noindex,follow"><link rel="canonical" href="' + esc(SITE + to) + '"><meta http-equiv="refresh" content="0; url=' + esc(to) + '"></head><body><p><a href="' + esc(to) + '">Continue to the page</a></p></body></html>');
   }
   for (const slug of thinPeople) {
     const name = personName(slug), titles = [...new Map(credits[slug].map(c => [c.m.id, c.m])).values()];
     const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/people">People</a> › ' + esc(name) + '</nav><h1>' + esc(name) + '</h1><ul>' + titles.map(t => '<li>' + tLink(t) + '</li>').join('') + '</ul>';
-    write('person/' + slug + '.html', page(shell, { title: personTitleTag(name), description: clip(name + ' on Reelscore: ' + list(titles.slice(0, 3).map(t => t.data.title)) + '.', 158), canonical: '/person/' + slug, ogType: 'profile', image: null, wide: false, jsonld: [], route: 'person', body, robots: 'noindex,follow' }));
+    write('person/' + slug + '.html', page(shell, { title: personTitleTag(name), description: clip(name + ' on MoodnFlix: ' + list(titles.slice(0, 3).map(t => t.data.title)) + '.', 158), canonical: '/person/' + slug, ogType: 'profile', image: null, wide: false, jsonld: [], route: 'person', body, robots: 'noindex,follow' }));
   }
-  write('404.html', page(shell, { title: 'Page not found | Reelscore', description: 'This page doesn’t exist on Reelscore.', canonical: null, ogPath: '/', ogType: 'website', image: null, jsonld: [], route: 'home', robots: 'noindex',
+  write('404.html', page(shell, { title: 'Page not found | MoodnFlix', description: 'This page doesn’t exist on MoodnFlix.', canonical: null, ogPath: '/', ogType: 'website', image: null, jsonld: [], route: 'home', robots: 'noindex',
     body: '<h1>Page not found</h1><p>This page doesn’t exist, or the title has moved.</p><p><a href="/">Go to the home page</a> · <a href="/browse">Browse all titles</a></p>' }).replace('<head>', '<head>\n<meta name="rs-404" content="1">'));
 
   // ----- all trailers, songs and TV promotionals: /trailers, /songs, /tv-promos (same lists as app/main.js) -----
   const vidHubs = [
-    ['trailers', 'All trailers', 'Latest Movie Trailers | Reelscore', 'Official trailers and teasers of new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'trailers', true],
-    ['songs', 'All video songs', 'Latest Video Songs | Reelscore', 'Official video and lyric songs from new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'songs', false],
-    ['tv-promos', 'All TV promotionals', 'TV Show Trailers, Promos & Episodes | Reelscore', 'Official trailers, promos and full episodes of Indian TV shows and web series.', m => isTv(m.data), () => true, false]
+    ['trailers', 'All trailers', 'Latest Movie Trailers | MoodnFlix', 'Official trailers and teasers of new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'trailers', true],
+    ['songs', 'All video songs', 'Latest Video Songs | MoodnFlix', 'Official video and lyric songs from new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'songs', false],
+    ['tv-promos', 'All TV promotionals', 'TV Show Trailers, Promos & Episodes | MoodnFlix', 'Official trailers, promos and full episodes of Indian TV shows and web series.', m => isTv(m.data), () => true, false]
   ];
   const VID_PINS = { trailers: data.rows.trailers, songs: data.rows.songs, 'tv-promos': data.rows.tvpromos };
   for (const [slug, h1, title, desc, pickM, pickV, onePer] of vidHubs) {
@@ -1465,7 +1465,7 @@ async function main() {
       (tba.length ? '<h2>Out of theatres: OTT date not announced</h2><ul>' + tba.slice(0, 24).map(m => '<li>' + tLink(m) + ' <span class="note">' + esc([lang(m.data), 'released ' + fmtDate(m.data.releaseDate)].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ul>' : '') +
       '<h2>OTT release dates: common questions</h2>' + faqs.map(([q, a]) => '<h3>' + esc(q) + '</h3><p>' + esc(a) + '</p>').join('');
     const n = all.length + tba.length;
-    writeHub('ott-release-dates.html', { title: 'OTT Release Dates This Week: New Movies & Series | Reelscore',
+    writeHub('ott-release-dates.html', { title: 'OTT Release Dates This Week: New Movies & Series | MoodnFlix',
       description: clip('OTT release dates for new movies and series on Netflix, Prime Video, JioHotstar, ZEE5, SonyLIV and more: what streams this week, what’s coming next, and films waiting for an OTT date.', 158),
       canonical: '/ott-release-dates', ogPath: '/ott-release-dates', route: 'ottdates', body, robots: n ? undefined : 'noindex,follow',
       jsonld: [crumbLd(['Home', '/'], ['OTT release dates', '/ott-release-dates']),
@@ -1485,7 +1485,7 @@ async function main() {
     const cutoff = new Date(Date.now() - 2 * 864e5).toISOString();
     const fresh = newsSorted.filter(p => postKind(p) === 'news' && /^\d{4}-\d{2}-\d{2}T/.test(p.publishedAt || '') && p.publishedAt >= cutoff).slice(0, 1000);
     write('news-sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n' +
-      fresh.map(p => '<url><loc>' + esc(SITE + '/news/' + p.slug) + '</loc><news:news><news:publication><news:name>Reelscore</news:name><news:language>en</news:language></news:publication>' +
+      fresh.map(p => '<url><loc>' + esc(SITE + '/news/' + p.slug) + '</loc><news:news><news:publication><news:name>MoodnFlix</news:name><news:language>en</news:language></news:publication>' +
         '<news:publication_date>' + esc(p.publishedAt) + '</news:publication_date><news:title>' + esc(p.title) + '</news:title></news:news></url>').join('\n') + '\n</urlset>\n');
     console.log(`[seo] news sitemap: ${fresh.length} stories from the last 2 days`);
   }
@@ -1496,8 +1496,8 @@ async function main() {
   const recent = movies.filter(m => isTv(m.data) || (m.data.releaseDate || '') <= new Date().toISOString().slice(0, 10)).sort((a, b) => String(b.data.releaseDate || '').localeCompare(String(a.data.releaseDate || ''))).slice(0, 25);
   const busiest = Object.keys(credits).filter(indexedPerson).sort((a, b) => titleCount(b) - titleCount(a)).slice(0, 25);
   write('llms.txt', [
-    '# Reelscore', '',
-    '> Reelscore collects verdicts and reviews for Bollywood and regional Indian movies and series. Each title page shows cast, crew and release details; people say Must watch, Liked it or Meh, and for films in theatres whether it’s worth the theatre or can wait for OTT. A title shows a score once it has ' + MIN_VERDICTS + ' or more verdicts.', '',
+    '# MoodnFlix', '',
+    '> MoodnFlix collects verdicts and reviews for Bollywood and regional Indian movies and series. Each title page shows cast, crew and release details; people say Must watch, Liked it or Meh, and for films in theatres whether it’s worth the theatre or can wait for OTT. A title shows a score once it has ' + MIN_VERDICTS + ' or more verdicts.', '',
     `The catalogue has ${movies.length} titles in Hindi, Tamil, Telugu, Malayalam, Kannada, Bengali and other languages, and pages for ${nPeople} actors and filmmakers.`, '',
     '## Browse', '', '- [All titles](' + SITE + '/browse)', ...sections.map(([n, u]) => '- [' + n + '](' + SITE + u + ')'), '- [People](' + SITE + '/people): actors and filmmakers', '- [About and how scores work](' + SITE + '/about)', '- [Latest trailers](' + SITE + '/trailers)', '- [Video songs](' + SITE + '/songs)', '',
     '## Recent titles', '', ...recent.map(m => '- [' + m.data.title + ' (' + (isTv(m.data) ? 'TV' : year(m.data)) + ')](' + SITE + movieUrl(m) + ')'), '',
@@ -1516,7 +1516,7 @@ async function main() {
       const rel = '/' + path.relative(OUT, f).replace(/\\/g, '/').replace(/\.html$/, '').replace(/(^|\/)index$/, '');
       if (rel === '/404' || /^\/(setup|admin|my-list|tonight)(\/|$)/.test(rel)) continue;
       const html = fs.readFileSync(f, 'utf8');
-      if (/<title>Moved \| Reelscore<\/title>/.test(html)) continue; // old addresses that point to a page
+      if (/<title>Moved \| (?:MoodnFlix|Reelscore)<\/title>/.test(html)) continue; // old addresses that point to a page
       const url = rel || '/', open = !/<meta name="robots" content="[^"]*noindex/.test(html);
       const type = /^\/movie\/[^/]+\/./.test(url) || /^\/tv\/[^/]+\/./.test(url) ? 'Video' : /^\/movie\//.test(url) ? 'Film' : /^\/tv\//.test(url) ? 'TV show'
         : /^\/person\//.test(url) ? 'Person' : pageWhy.has(url) ? 'Language page' : 'Hub page';

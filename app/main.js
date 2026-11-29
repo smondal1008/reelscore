@@ -221,7 +221,7 @@
   // A score is shown only once a title has this many verdicts; until then posters say "New".
   var MIN_SHOW = 3;
   function shownPct(sc) { return sc.tot >= MIN_SHOW ? sc.pct : null; }
-  // Films in theatres with a score: Reelscore's suggestion from the verdict mix. The biggest share decides (ties go to the
+  // Films in theatres with a score: MoodnFlix's suggestion from the verdict mix. The biggest share decides (ties go to the
   // better one): mostly Must watch → Watch in theatres, mostly Liked it → Wait for OTT, mostly Meh → Skip it.
   function theatreCall(m) {
     if (m.data.section !== 'In theatres' || !released(m)) return null;
@@ -229,7 +229,7 @@
     var n = sc.n, k = n.a >= n.b && n.a >= n.c ? 'a' : n.b >= n.c ? 'b' : 'c';
     return { k: k, text: { a: 'Watch in theatres', b: 'Wait for OTT', c: 'Skip it' }[k], icon: { a: 'screen', b: 'tv', c: 'thumbdown' }[k] };
   }
-  // Poster badge: the Reelscore % once a title has MIN_SHOW verdicts; before release, the release date; "New" for the first
+  // Poster badge: the MoodnFlix % once a title has MIN_SHOW verdicts; before release, the release date; "New" for the first
   // NEW_DAYS days after release (release day is day 1); after that, with no score yet, no badge. Null means no badge.
   var NEW_DAYS = 14;
   // On streaming rows and pages (ott), a theatre film that came to OTT later counts its days from the streaming date.
@@ -622,11 +622,11 @@
     }
     var lims = [60, 65];
     for (j = 0; j < lims.length; j++) for (i = 0; i < cands.length; i++) { var t = say(cands[i]); if (t.length <= lims[j]) return t; }
-    return (base + ' | Reelscore').length <= 60 ? base + ' | Reelscore' : base;
+    return (base + ' | MoodnFlix').length <= 60 ? base + ' | MoodnFlix' : base;
   }
   function personTitleTag(name) {
-    var a = name + ' – Movies, TV Shows & Filmography | Reelscore', b = name + ' – Filmography | Reelscore';
-    return a.length <= 60 ? a : b.length <= 60 ? b : name + ' | Reelscore';
+    var a = name + ' – Movies, TV Shows & Filmography | MoodnFlix', b = name + ' – Filmography | MoodnFlix';
+    return a.length <= 60 ? a : b.length <= 60 ? b : name + ' | MoodnFlix';
   }
   // noindex on "not found" screens, so unknown URLs (which the server answers with the app) are not indexed.
   function setNoindex(on) {
@@ -700,22 +700,22 @@
     return null;
   }
   // Hub page titles, the same as the pre-rendered hub pages (scripts/build.mjs HUBS).
-  var BROWSE_TITLES = { All: 'Browse Indian Movies & Series | Reelscore', 'In theatres': 'Indian Movies in Theatres Now | Reelscore', 'Coming soon': 'Upcoming Indian Movies | Reelscore',
-    'On OTT': 'Indian Movies on OTT | Reelscore', 'All movies': 'All Indian Movies | Reelscore', 'TV shows': 'Indian TV Shows & Series | Reelscore' };
+  var BROWSE_TITLES = { All: 'Browse Indian Movies & Series | MoodnFlix', 'In theatres': 'Indian Movies in Theatres Now | MoodnFlix', 'Coming soon': 'Upcoming Indian Movies | MoodnFlix',
+    'On OTT': 'Indian Movies on OTT | MoodnFlix', 'All movies': 'All Indian Movies | MoodnFlix', 'TV shows': 'Indian TV Shows & Series | MoodnFlix' };
   // Browse tab labels where the status value differs ("All" is every title, films and series).
   var BROWSE_TAB = { All: 'Movies & TV' };
-  var PEOPLE_TITLE = 'Indian Actors & Filmmakers | Reelscore';
-  var NEWS_TITLE = 'Indian Movie & OTT News | Reelscore';
+  var PEOPLE_TITLE = 'Indian Actors & Filmmakers | MoodnFlix';
+  var NEWS_TITLE = 'Indian Movie & OTT News | MoodnFlix';
   // News and the product blog share one database collection ("news"; kind "blog" for blog posts) and one page view.
   var POSTS = {
-    news: { base: '/news', label: 'News', title: NEWS_TITLE, h1: 'News', lead: 'Release dates, streaming premieres and what’s new in Indian cinema and series, written by the Reelscore team.',
-      what: 'story', all: 'See all news', more: 'More news', none: 'No stories yet. Check back soon.', back: 'Back to News', tag: 'Reelscore' },
-    blog: { base: '/blog', label: 'Blog', title: 'Reelscore Blog: Product News & Updates', h1: 'Blog', lead: 'What’s new on Reelscore, how it works and what we’re building next, from the Reelscore team.',
+    news: { base: '/news', label: 'News', title: NEWS_TITLE, h1: 'News', lead: 'Release dates, streaming premieres and what’s new in Indian cinema and series, written by the MoodnFlix team.',
+      what: 'story', all: 'See all news', more: 'More news', none: 'No stories yet. Check back soon.', back: 'Back to News', tag: 'MoodnFlix' },
+    blog: { base: '/blog', label: 'Blog', title: 'MoodnFlix Blog: Product News & Updates', h1: 'Blog', lead: 'What’s new on MoodnFlix, how it works and what we’re building next, from the MoodnFlix team.',
       what: 'post', all: 'See all posts', more: 'More from the blog', none: 'No posts yet. Check back soon.', back: 'Back to the Blog', tag: 'Blog' }
   };
   function postKind(p) { return p && p.kind === 'blog' ? 'blog' : p && p.kind === 'list' ? 'list' : 'news'; }
   // Movies (/movies, /movies/<section>) and TV Shows (/tv-shows): Browse split by kind. Titles match scripts/build.mjs.
-  var MOVIES_TITLE = 'Indian Movies – Reviews, Verdicts & OTT | Reelscore', TV_TITLE = 'Indian TV Shows & Web Series | Reelscore';
+  var MOVIES_TITLE = 'Indian Movies – Reviews, Verdicts & OTT | MoodnFlix', TV_TITLE = 'Indian TV Shows & Web Series | MoodnFlix';
   // Section slugs (same as scripts/build.mjs HUBS). The old slugs and /movies/<section> paths are 301s in vercel.json;
   // OLD_SECTIONS maps them for in-app navigation too.
   // Browse > All movies (/browse/movies) is every film; the "Older releases" section has no tab of its own.
@@ -812,15 +812,15 @@
     else if (S.route === 'genre') document.title = genreTitle(genreBySlug(S.param));
     else if (S.route === 'year') document.title = yearTitle(S.param);
     else if (S.route === 'vids') document.title = VID_PAGES[S.param].t;
-    else if (S.route === 'notfound') document.title = 'Page not found | Reelscore';
-    else if (S.route === 'about') document.title = 'About Reelscore & How Scores Work';
+    else if (S.route === 'notfound') document.title = 'Page not found | MoodnFlix';
+    else if (S.route === 'about') document.title = 'About MoodnFlix & How Scores Work';
     else if (S.route === 'news') { if (!S.param) document.title = POSTS[S.newsKind].title; }
     else if (S.route === 'lists') { if (!S.param) document.title = LISTS_TITLE; } // a story's page keeps its own title until drawNews sets it
-    else if (S.route === 'privacy') document.title = 'Privacy Policy | Reelscore';
-    else if (S.route === 'contact') document.title = 'Contact | Reelscore';
-    else if (S.route === 'tonight') document.title = 'Tonight: what to watch now | Reelscore';
+    else if (S.route === 'privacy') document.title = 'Privacy Policy | MoodnFlix';
+    else if (S.route === 'contact') document.title = 'Contact | MoodnFlix';
+    else if (S.route === 'tonight') document.title = 'Tonight: what to watch now | MoodnFlix';
     else if (S.route === 'ottdates') document.title = OTTD_TITLE;
-    else if (S.route !== 'title' && S.route !== 'person' && S.route !== 'video') document.title = 'Reelscore — Reviews for Indian movies and series';
+    else if (S.route !== 'title' && S.route !== 'person' && S.route !== 'video') document.title = 'MoodnFlix — Reviews for Indian movies and series';
     if (S.route === 'news' || S.route === 'lists') loadNews();
     if (S.route === 'admin') startAdmin();
     S.restoreHome = S.route === 'home' && S.prevRoute === 'title' && !!S.homeSpot;
@@ -1923,7 +1923,7 @@
   function genreBySlug(sl) { sl = String(sl || '').toLowerCase(); for (var i = 0; i < GENRES.length; i++) if (genreSlug(GENRES[i]) === sl) return GENRES[i]; return ''; }
   function genreUrl(g) { return '/genre/' + genreSlug(g); }
   // Same as the pre-rendered genre pages (scripts/build.mjs GENRE_PAGES).
-  function genreTitle(g) { return 'Indian ' + g + ' Movies & Series | Reelscore'; }
+  function genreTitle(g) { return 'Indian ' + g + ' Movies & Series | MoodnFlix'; }
   function genreHref(G, page) {
     var q = []; if (G.lang) q.push('lang=' + encodeURIComponent(G.lang)); if (page > 1) q.push('page=' + page);
     return '/genre/' + G.genre + (q.length ? '?' + q.join('&') : '');
@@ -1937,7 +1937,7 @@
     v.appendChild(h('section', { class: 'ghero', style: '--g1:' + c[0] + ';--g2:' + c[1] }, [
       h('nav', { class: 'gcrumbs', 'aria-label': 'Breadcrumb' }, [h('a', { href: '/', text: 'Home' }), ' › ', h('a', { href: '/browse', text: 'Browse' }), ' › ', g]),
       h('h1', { class: 'display', text: g }),
-      h('p', { text: S.loaded ? all.length.toLocaleString('en-IN') + ' ' + g.toLowerCase() + ' movies and series on Reelscore, with verdicts on whether each is a must watch, worth a watch or not worth it.' : 'Loading…' })
+      h('p', { text: S.loaded ? all.length.toLocaleString('en-IN') + ' ' + g.toLowerCase() + ' movies and series on MoodnFlix, with verdicts on whether each is a must watch, worth a watch or not worth it.' : 'Loading…' })
     ]));
     v.appendChild(h('nav', { class: 'gnav', 'aria-label': 'Other genres' }, GENRES.map(function (x) {
       return h('a', { class: 'chip', href: genreUrl(x), 'aria-current': x === g ? 'page' : null, 'aria-pressed': String(x === g), text: x });
@@ -2618,10 +2618,10 @@
   }
 
   // ---------- /trailers and /songs: every trailer or video song, newest first, filterable by language ----------
-  var VID_PAGES = { trailers: { h: 'All trailers', t: 'Latest Movie Trailers | Reelscore', what: 'trailers', picks: trailerPicks, card: trailerCard },
-                    'tv-promos': { h: 'All TV promotionals', t: 'TV Show Trailers, Promos & Episodes | Reelscore', what: 'TV promotionals', picks: tvPromoPicks, card: tvPromoCard },
-                    songs: { h: 'All video songs', t: 'Latest Video Songs | Reelscore', what: 'video songs', picks: songPicks, card: songCard } };
-  // ---------- Reelscore News: our own stories (Firestore "news", status "published") at /news and /news/<slug> ----------
+  var VID_PAGES = { trailers: { h: 'All trailers', t: 'Latest Movie Trailers | MoodnFlix', what: 'trailers', picks: trailerPicks, card: trailerCard },
+                    'tv-promos': { h: 'All TV promotionals', t: 'TV Show Trailers, Promos & Episodes | MoodnFlix', what: 'TV promotionals', picks: tvPromoPicks, card: tvPromoCard },
+                    songs: { h: 'All video songs', t: 'Latest Video Songs | MoodnFlix', what: 'video songs', picks: songPicks, card: songCard } };
+  // ---------- MoodnFlix News: our own stories (Firestore "news", status "published") at /news and /news/<slug> ----------
   // Each build writes the story pages for search engines and lists every story in window.RS_NEWS (no body), which the
   // title pages use. /news pages also read Firestore, so a story shows as soon as it's published, before the next build.
   function newsList(kind) { var all = S.newsLive || (Array.isArray(window.RS_NEWS) ? window.RS_NEWS : []); return all.filter(function (p) { return postKind(p) === (kind || 'news'); }); }
@@ -2708,15 +2708,15 @@
     if (S.param) {
       if (!p || !p.body && !S.newsLive) {
         if (!S.newsLive && !loadNews.failed) { w.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
-        document.title = 'Not found | Reelscore'; setNoindex(true); setCanonical(null);
+        document.title = 'Not found | MoodnFlix'; setNoindex(true); setCanonical(null);
         w.appendChild(h('div', { class: 'empty' }, ['We couldn’t find this ' + K.what + '. ', h('a', { href: K.base, text: K.all })])); w.appendChild(footer()); return;
       }
-      setNoindex(false); setCanonical(newsUrl(p)); document.title = (p.title + ' | Reelscore').length <= 60 ? p.title + ' | Reelscore' : p.title.length <= 65 ? p.title : p.title.slice(0, 64).replace(/\s+\S*$/, '') + '…'; // same as scripts/build.mjs
+      setNoindex(false); setCanonical(newsUrl(p)); document.title = (p.title + ' | MoodnFlix').length <= 60 ? p.title + ' | MoodnFlix' : p.title.length <= 65 ? p.title : p.title.slice(0, 64).replace(/\s+\S*$/, '') + '…'; // same as scripts/build.mjs
       var cover = newsCover(p, 1280), linked = newsTitles(p), more = list.filter(function (x) { return x.slug !== p.slug; }).slice(0, 4);
       w.appendChild(h('article', { class: 'nwart' }, [
         h('h1', { class: 'nwh', text: p.title }),
         p.summary ? h('p', { class: 'nwdek', text: p.summary }) : null,
-        h('div', { class: 'note nwmeta', text: [S.newsKind === 'blog' ? 'By the Reelscore team' : 'By Reelscore', newsDate(p)].filter(Boolean).join(' · ') }),
+        h('div', { class: 'note nwmeta', text: [S.newsKind === 'blog' ? 'By the MoodnFlix team' : 'By MoodnFlix', newsDate(p)].filter(Boolean).join(' · ') }),
         cover ? h('img', { class: 'nwcover', src: cover, alt: p.coverAlt || '', width: 1280, height: 720 }) : null,
         h('div', { class: 'nwbody' }, newsBody(newsAutoLink(p.body, linked)))
       ]));
@@ -2735,7 +2735,7 @@
   // ---------- Lists (/lists, /lists/<slug>): hand-picked titles with a note each, written in Admin > Lists ----------
   // Stored in Firestore "news" with kind "list". Each build writes the pages for search engines; the app redraws them
   // from the database (with posters and where to watch), so a list shows as soon as it is published.
-  var LISTS_TITLE = 'Movie Lists: What to Watch by Language & OTT | Reelscore';
+  var LISTS_TITLE = 'Movie Lists: What to Watch by Language & OTT | MoodnFlix';
   function listsLive() { return (S.newsLive || []).filter(function (p) { return postKind(p) === 'list'; }); }
   function listItems(p) { return (Array.isArray(p.items) ? p.items : []).map(function (x) { return { m: x && S.byId[x.id], note: String((x && x.note) || '').trim() }; }).filter(function (x) { return x.m; }); }
   function listWhere(m) {
@@ -2758,16 +2758,16 @@
     if (S.param) {
       var p = lists.filter(function (x) { return x.slug === S.param; })[0];
       if (!p) {
-        document.title = 'Not found | Reelscore'; setNoindex(true); setCanonical(null);
+        document.title = 'Not found | MoodnFlix'; setNoindex(true); setCanonical(null);
         w.appendChild(h('div', { class: 'empty' }, ['We couldn’t find this list. ', h('a', { href: '/lists', text: 'See all lists' })])); w.appendChild(footer()); return;
       }
       var items = listItems(p), up = String(p.updatedAt || p.publishedAt || '').slice(0, 10);
       setNoindex(items.filter(function (x) { return titleHasSubstance(x.m); }).length < 5); setCanonical('/lists/' + p.slug);
-      document.title = (p.title + ' | Reelscore').length <= 60 ? p.title + ' | Reelscore' : p.title.length <= 65 ? p.title : p.title.slice(0, 64).replace(/\s+\S*$/, '') + '…'; // same as scripts/build.mjs
+      document.title = (p.title + ' | MoodnFlix').length <= 60 ? p.title + ' | MoodnFlix' : p.title.length <= 65 ? p.title : p.title.slice(0, 64).replace(/\s+\S*$/, '') + '…'; // same as scripts/build.mjs
       var box = h('div', { class: 'lsw' }); w.appendChild(box);
       box.appendChild(h('h1', { class: 'nwh', style: 'font-family:Anton, "Anton Fallback", Impact, sans-serif;font-weight:400;font-size:clamp(34px,4.4vw,52px);letter-spacing:.5px;line-height:1.08;margin:0 0 10px', text: p.title }));
       if (p.summary) box.appendChild(h('p', { class: 'nwdek', text: p.summary }));
-      box.appendChild(h('div', { class: 'note', style: 'margin-bottom:8px', text: ['By Reelscore', /^\d{4}-\d{2}-\d{2}$/.test(up) ? 'Updated ' + fmtDate(up, true) : '', items.length + (items.length === 1 ? ' title' : ' titles')].filter(Boolean).join(' · ') }));
+      box.appendChild(h('div', { class: 'note', style: 'margin-bottom:8px', text: ['By MoodnFlix', /^\d{4}-\d{2}-\d{2}$/.test(up) ? 'Updated ' + fmtDate(up, true) : '', items.length + (items.length === 1 ? ' title' : ' titles')].filter(Boolean).join(' · ') }));
       if (p.body) box.appendChild(h('div', { class: 'nwbody' }, newsBody(p.body)));
       var ol = h('ol', { style: 'list-style:none;padding:0;margin:8px 0 0' });
       items.forEach(function (x, i) {
@@ -2780,7 +2780,7 @@
             h('span', { class: 'lsm', text: [isTv(m) ? 'TV' : '', (d.releaseDate || '').slice(0, 4), langOf(d), d.genre, d.runtime].filter(Boolean).join(' · ') }),
             wh ? h('span', { class: 'lsv' }, [/^On /.test(wh) ? platLogo(d.platform) : null, h('span', { text: wh })]) : null,
             x.note ? h('p', { class: 'lsnote' }, newsInline(x.note)) : null,
-            shownPct(sc) != null ? h('span', { class: 'note', text: shownPct(sc) + '% of ' + sc.tot + ' Reelscore verdicts say watch it' }) : null
+            shownPct(sc) != null ? h('span', { class: 'note', text: shownPct(sc) + '% of ' + sc.tot + ' MoodnFlix verdicts say watch it' }) : null
           ])
         ]));
       });
@@ -2792,7 +2792,7 @@
     }
     setNoindex(!lists.length); setCanonical('/lists'); document.title = LISTS_TITLE;
     w.appendChild(h('h1', { class: 'display', style: 'margin:0 0 6px', text: 'Lists' }));
-    w.appendChild(h('p', { class: 'note', style: 'margin:0 0 18px', text: 'Hand-picked lists of Indian films and series: what to stream by language, genre and platform, written by the Reelscore team.' }));
+    w.appendChild(h('p', { class: 'note', style: 'margin:0 0 18px', text: 'Hand-picked lists of Indian films and series: what to stream by language, genre and platform, written by the MoodnFlix team.' }));
     w.appendChild(lists.length ? h('div', { class: 'lshub' }, lists.map(listCard)) : h('div', { class: 'empty', text: 'No lists yet. Check back soon.' }));
     w.appendChild(footer());
   }
@@ -2899,7 +2899,7 @@
   // One entry per title with a known streaming start: a theatre film's OTT date (ottReleaseDate), a straight-to-OTT
   // film's release date, or a series premiere on a streaming service. "Expected" dates (Admin > Coming to OTT) give a
   // month and early / mid / late instead of a day. Same rules as scripts/build.mjs (ottEntry).
-  var OTTD_TITLE = 'OTT Release Dates This Week: New Movies & Series | Reelscore';
+  var OTTD_TITLE = 'OTT Release Dates This Week: New Movies & Series | MoodnFlix';
   var OTT_SVC_RE = /netflix|prime video|amazon|hotstar|jiocinema|zee5|sony ?liv|\baha\b|sun ?nxt|mx player|hoichoi|\baltt\b|apple tv|manorama|lionsgate|chaupal|etv win|tentkotta|addatimes|klikk|tvf ?play|eros now|shemaroo|planet marathi|ultra jhakaas|koode|simply south|youtube/i;
   var OTT_COL = { netflix: '#E50914', 'prime-video': '#00A8E1', jiohotstar: '#1F80E0', zee5: '#8230C6', sonyliv: '#E8B10B', aha: '#FF6A00', 'sun-nxt': '#F2A900', 'mx-player': '#2A9DF4', hoichoi: '#E2231A', altt: '#C2185B', 'eros-now': '#D23B3B', youtube: '#FF0033', tvfplay: '#E53935' };
   var EXP_DAY = { early: '05', mid: '15', late: '25' };
@@ -3081,7 +3081,7 @@
           h('div', { class: 'odpm' }, [plat.cloneNode(true), h('span', { class: 'odst ' + status[0], text: status[1] })])
         ]),
         h('div', { class: 'odpc' }, [plat, h('span', { class: 'odst ' + status[0], text: status[1] })]),
-        h('div', { class: 'odact' }, [pct !== null ? h('span', { class: 'odsc', title: 'Reelscore', text: pct + '%' }) : null, otB, trB, bell])
+        h('div', { class: 'odact' }, [pct !== null ? h('span', { class: 'odsc', title: 'MoodnFlix', text: pct + '%' }) : null, otB, trB, bell])
       ]);
     };
     var dayHead = function (iso) {
@@ -3248,7 +3248,7 @@
 
   // ---------- year landing pages: /year/<yyyy> ----------
   // Same as the pre-rendered year pages (scripts/build.mjs).
-  function yearTitle(y) { return 'Indian Movies of ' + y + ' | Reelscore'; }
+  function yearTitle(y) { return 'Indian Movies of ' + y + ' | MoodnFlix'; }
   var YEAR_COL = [['#1F5F86', '#2E86AB'], ['#5B2A86', '#7B3FB0'], ['#8A2650', '#B3406E'], ['#2F6B3A', '#4C8F45'], ['#7A4A12', '#A8661E'], ['#1F6E6A', '#2E918B'], ['#22306E', '#3A4BA0'], ['#5A1A1F', '#8A2A30'], ['#3D4A2A', '#5B6B3C'], ['#2B2F3D', '#4A5068']];
   function yearCol(y) { return YEAR_COL[((+y % 10) + 10) % 10]; }
   // Popularity: verdicts first, then how established the lead cast is (titles they appear in across the catalogue).
@@ -3639,7 +3639,7 @@
     o = o || {};
     var me = S.uid && S.user ? S.user : null, type = o.type || '';
     var path = o.path || (o.m ? movieUrl(o.m) : o.q ? '' : location.pathname + location.search);
-    var about = o.m ? o.m.data.title : o.person ? o.person : o.filters ? 'Browse: ' + o.filters : o.q ? 'Searched: \u201c' + o.q + '\u201d' : (path && path !== '/' ? document.title.replace(/\s*\|\s*Reelscore$/, '') : '');
+    var about = o.m ? o.m.data.title : o.person ? o.person : o.filters ? 'Browse: ' + o.filters : o.q ? 'Searched: \u201c' + o.q + '\u201d' : (path && path !== '/' ? document.title.replace(/\s*\|\s*MoodnFlix$/, '') : '');
     var keepCtx = !!about;
     modal('Send feedback', function (close) {
       var chips = h('div', { class: 'fbchips', role: 'group', 'aria-label': 'What\u2019s it about?' });
@@ -3712,7 +3712,7 @@
     openFeedback({ type: el.getAttribute('data-feedback') || '' });
   }, true);
   function footer() {
-    return h('footer', { class: 'ft' }, [h('span', { text: 'Reelscore · Verdicts and reviews are public.' }), h('a', { href: '/about', text: 'About & how scores work' }), h('a', { href: '/news', text: 'News' }), h('a', { href: '/lists', text: 'Lists' }), h('a', { href: '/blog', text: 'Blog' }), h('a', { href: '/privacy', text: 'Privacy' }), h('a', { href: '/contact', text: 'Contact' }), h('a', { href: '/contact', 'data-feedback': '', text: 'Send feedback' }), h('span', { class: 'note', text: 'Some data: Wikidata (CC0) and TVmaze (CC BY-SA 4.0)' })]);
+    return h('footer', { class: 'ft' }, [h('span', { text: 'MoodnFlix · Verdicts and reviews are public.' }), h('a', { href: '/about', text: 'About & how scores work' }), h('a', { href: '/news', text: 'News' }), h('a', { href: '/lists', text: 'Lists' }), h('a', { href: '/blog', text: 'Blog' }), h('a', { href: '/privacy', text: 'Privacy' }), h('a', { href: '/contact', text: 'Contact' }), h('a', { href: '/contact', 'data-feedback': '', text: 'Send feedback' }), h('span', { class: 'note', text: 'Some data: Wikidata (CC0) and TVmaze (CC BY-SA 4.0)' })]);
   }
 
   // ---------- title ----------
@@ -4038,11 +4038,11 @@
   // Same as the pre-rendered page's <title> (scripts/build.mjs videoTitleTag).
   function videoTitleTag(m, v) {
     var d = m.data, y = String(d.releaseDate || '').slice(0, 4), yy = y && !isTv(m) ? ' (' + y + ')' : '';
-    var a = v.seg === 'song' ? (v.x.title || 'Song') + ' – ' + d.title + yy + ' Song | Reelscore' : d.title + yy + ' – ' + (v.x.title || v.x.kind || 'Video') + ' | Reelscore';
-    return a.length <= 60 ? a : a.replace(/ \| Reelscore$/, '');
+    var a = v.seg === 'song' ? (v.x.title || 'Song') + ' – ' + d.title + yy + ' Song | MoodnFlix' : d.title + yy + ' – ' + (v.x.title || v.x.kind || 'Video') + ' | MoodnFlix';
+    return a.length <= 60 ? a : a.replace(/ \| MoodnFlix$/, '');
   }
   function shareVideo(m, v, url) {
-    var full = location.origin + url, text = videoName(m, v) + (v.seg === 'song' ? ' · ' + m.data.title : '') + ' on Reelscore';
+    var full = location.origin + url, text = videoName(m, v) + (v.seg === 'song' ? ' · ' + m.data.title : '') + ' on MoodnFlix';
     if (navigator.share) { try { navigator.share({ title: text, text: text, url: full }).catch(function () {}); return; } catch (e) {} }
     copyText(full, 'Link copied');
   }
@@ -4059,8 +4059,8 @@
     if (m && m.data._part && S.loadFull) { S.loadFull(m); S.vpKey = null; w.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
     var all = m ? videoPaths(m.data) : [], cur = all.filter(function (p) { return p.path === S.vpath; })[0];
     if (!m || !cur) {
-      document.title = 'Video not found | Reelscore'; setCanonical(null); setNoindex(true);
-      w.appendChild(h('div', { class: 'empty' }, ['This video isn’t on Reelscore any more. ', m ? h('a', { href: movieUrl(m), text: 'See ' + m.data.title }) : h('a', { href: '/trailers', text: 'See the latest trailers' })]));
+      document.title = 'Video not found | MoodnFlix'; setCanonical(null); setNoindex(true);
+      w.appendChild(h('div', { class: 'empty' }, ['This video isn’t on MoodnFlix any more. ', m ? h('a', { href: movieUrl(m), text: 'See ' + m.data.title }) : h('a', { href: '/trailers', text: 'See the latest trailers' })]));
       return;
     }
     var d = m.data, here = movieUrl(m) + cur.path, x = cur.x, tv = isTv(m);
@@ -4253,7 +4253,7 @@
     var end = new Date(t.getTime()); end.setDate(end.getDate() + 1);
     var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     var where = streamFirst(m) ? 'Streams on ' + (m.data.platform || 'OTT') : 'In theatres';
-    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Reelscore//EN', 'BEGIN:VEVENT', 'UID:' + m.id + '-release@reelscore', 'DTSTAMP:' + stamp,
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MoodnFlix//EN', 'BEGIN:VEVENT', 'UID:' + m.id + '-release@moodnflix.com', 'DTSTAMP:' + stamp,
       'DTSTART;VALUE=DATE:' + ymd(t), 'DTEND;VALUE=DATE:' + ymd(end), 'SUMMARY:' + icsEsc(m.data.title + ' · ' + where), 'URL:' + location.origin + movieUrl(m), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = slugify(m.data.title) + '-release.ics';
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -4309,7 +4309,7 @@
     ]);
     var shown = pc.tot >= MIN_PLANS, rk = shown ? buzzRank(m) : null, pctOf = function (k) { return Math.round(100 * pc[k] / pc.tot); };
     var right = h('div', { class: 'vs-peer pre-buzz' }, [
-      h('div', { class: 'kicker', text: 'Buzz on Reelscore' }),
+      h('div', { class: 'kicker', text: 'Buzz on MoodnFlix' }),
       shown ? h('div', { class: 'vs-big' }, rk ? [h('span', { class: 'big rank', text: '#' + rk.n }), h('span', { class: 'vs-cap', text: 'most awaited in ' + rk.when })]
           : [h('span', { class: 'big', text: pctOf('a') + '%' }), h('span', { class: 'vs-cap', text: 'plan to watch it ' + (o ? 'day one' : 'first weekend') })])
         : h('div', { class: 'vs-big' }, [h('span', { class: 'big', style: 'font-size:30px;color:var(--text)', text: 'Be one of the first' })]),
@@ -4329,13 +4329,13 @@
     if (!rel) return preStrip(m);
     var d = m.data, sc = score(m.id), vs = vset(m), my = myVerdict(m.id), pct = shownPct(sc);
     var left = h('div', { class: 'vs-score' }, [
-      h('div', { class: 'kicker', text: 'Reelscore verdict' }),
+      h('div', { class: 'kicker', text: 'MoodnFlix verdict' }),
       h('div', { class: 'vs-big' }, [
         h('span', { class: 'big', style: pct === null ? 'font-size:30px' : '', text: pct === null ? (rel ? 'Verdicts open' : 'Opens on release') : pct + '%' }),
         pct !== null ? h('span', { class: 'vs-cap', text: 'say it’s worth watching' }) : null,
         // Films in theatres: the Theatre-or-OTT suggestion, on its own line under the score (same grid row).
         theatreCall(m) ? h('span', { class: 'brk', 'aria-hidden': 'true' }) : null,
-        (function () { var tc = theatreCall(m); return tc ? h('div', { class: 'thcall tp ' + tc.k }, [icon(tc.icon, 15), 'Reelscore says: ' + tc.text]) : null; })()
+        (function () { var tc = theatreCall(m); return tc ? h('div', { class: 'thcall tp ' + tc.k }, [icon(tc.icon, 15), 'MoodnFlix says: ' + tc.text]) : null; })()
       ]),
       pct !== null ? h('div', { class: 'vs-bar', role: 'img', 'aria-label': vs.map(function (x) { return x[1] + ' ' + Math.round(100 * sc.n[x[0]] / sc.tot) + '%'; }).join(', ') },
         vs.map(function (x) { return h('span', { style: 'width:' + (100 * sc.n[x[0]] / sc.tot) + '%;background:' + SPLITCOL[x[0]] }); })) : null,
@@ -4831,7 +4831,7 @@
             h('div', { text: 'Official poster' + (p.credit ? ' · ' + p.credit : '') }),
             h('div', { class: 'pv-ok', text: '✓ ' + perm })]),
           h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [h('button', { type: 'button', class: 'btn primary', text: navigator.share ? 'Share' : 'Copy link', on: { click: function () {
-            var full = location.origin + movieUrl(m) + '#posters', text = d.title + ' – ' + name + ' on Reelscore';
+            var full = location.origin + movieUrl(m) + '#posters', text = d.title + ' – ' + name + ' on MoodnFlix';
             if (navigator.share) { try { navigator.share({ title: text, text: text, url: full }).catch(function () {}); return; } catch (e) {} }
             copyText(full, 'Link copied');
           } } })])
@@ -4923,7 +4923,7 @@
   // News: headline, publisher and date only; each item links out to the publisher.
   function newsBlock(m) {
     var items = (m.data.news || []).filter(function (n) { return n && n.title && safeUrl(n.url); }).slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
-    // Our own stories about this title come first and open on Reelscore; publishers' headlines follow.
+    // Our own stories about this title come first and open on MoodnFlix; publishers' headlines follow.
     var own = newsList().filter(function (p) { return (p.titles || []).indexOf(m.id) !== -1; }).slice(0, 3);
     if (!items.length && !own.length) return null;
     S.newsAll = S.newsAll || {};
@@ -5077,7 +5077,7 @@
       : 'Movie plan: ' + d.title + (released(m) ? ' is in theatres.' : ' releases ' + fmtDate(d.releaseDate, true) + '.') + ' Want to go? Reply with a day and I’ll book.';
   }
   function planTextWithLink(m) { return planText(m) + ' ' + location.origin + movieUrl(m); }
-  function shareText(m) { var s = score(m.id); return m.data.title + (s.pct !== null ? ' — ' + s.pct + '% on Reelscore (' + s.tot + ' verdicts)' : ' on Reelscore') + ' ' + location.origin + movieUrl(m); }
+  function shareText(m) { var s = score(m.id); return m.data.title + (s.pct !== null ? ' — ' + s.pct + '% on MoodnFlix (' + s.tot + ' verdicts)' : ' on MoodnFlix') + ' ' + location.origin + movieUrl(m); }
   function copyText(t, ok) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast(ok); }, function () { toast('Copy isn’t allowed here. Message: ' + t); });
     else toast(t);
@@ -5174,8 +5174,8 @@
     var slug = S.param, credits = creditsOf(slug);
     var stored = S.people[slug];
     if (!credits.length && !stored) {
-      v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty' }, [S.loaded ? 'We couldn’t find this person on Reelscore. ' : 'Loading… ', h('a', { href: '/', text: 'Back to home' })])]));
-      document.title = 'Reelscore'; setNoindex(S.loaded); return;
+      v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty' }, [S.loaded ? 'We couldn’t find this person on MoodnFlix. ' : 'Loading… ', h('a', { href: '/', text: 'Back to home' })])]));
+      document.title = 'MoodnFlix'; setNoindex(S.loaded); return;
     }
     setNoindex(false);
     var name = (credits[0] && credits[0].name) || (stored && stored.name) || slug;
@@ -5242,7 +5242,7 @@
         stored && stored.bio ? h('p', { class: 'lede', style: 'margin:10px 0 0;max-width:720px', text: stored.bio }) : null,
         personFacts(stored),
         h('div', { class: 'pstats' }, [
-          stat(titles.length, titles.length === 1 ? 'title on Reelscore' : 'titles on Reelscore'),
+          stat(titles.length, titles.length === 1 ? 'title on MoodnFlix' : 'titles on MoodnFlix'),
           years.length ? stat(years[0] === years[years.length - 1] ? years[0] : years[0] + '–' + years[years.length - 1], 'years listed') : null,
           langList.length > 1 ? stat(langList.length, 'languages') : null,
           upcoming ? stat(upcoming, 'upcoming') : null,
@@ -5432,7 +5432,7 @@
     var P = S.ppl, w = h('div', { class: 'wrapx' }); v.appendChild(w);
     document.title = PEOPLE_TITLE;
     w.appendChild(h('h1', { class: 'display', style: 'font-size:44px;margin-bottom:6px', text: 'People' }));
-    w.appendChild(h('div', { class: 'sub', style: 'margin-bottom:18px', text: 'Actors, directors and crew across every title on Reelscore.' }));
+    w.appendChild(h('div', { class: 'sub', style: 'margin-bottom:18px', text: 'Actors, directors and crew across every title on MoodnFlix.' }));
     if (!S.loaded) { w.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
     var all = peopleDirectory().filter(function (p) { return p.titles.length; });
     var langs = {}; all.forEach(function (p) { Object.keys(p.langs).forEach(function (l) { langs[l] = 1; }); });
@@ -5579,7 +5579,7 @@
     var all = S.loaded ? S.movies.filter(function (m) { return pass(m); }) : [];
     var head = h('div', { class: 'bhead' }, [
       h('div', {}, [h('h1', { class: 'display', style: 'font-size:44px;margin:0', text: LP ? LP.h1 : 'Browse' }),
-        h('p', { class: 'sub', style: 'margin:8px 0 0', text: LP ? 'Newest first, with where to watch and whether each is worth it. Change the filters to see more.' : 'Every film and series on Reelscore, from classics to what’s coming next.' })])
+        h('p', { class: 'sub', style: 'margin:8px 0 0', text: LP ? 'Newest first, with where to watch and whether each is worth it. Change the filters to see more.' : 'Every film and series on MoodnFlix, from classics to what’s coming next.' })])
     ]);
     var qIn = h('input', { class: 'in', id: 'bQ', type: 'search', placeholder: 'Titles, cast or directors', autocomplete: 'off' }); qIn.value = B.q;
     var qt = null;
@@ -5771,7 +5771,7 @@
     var C = S.cat[kind];
     document.title = tv ? TV_TITLE : C.status === 'All' ? MOVIES_TITLE : (BROWSE_TITLES[C.status] || MOVIES_TITLE);
     w.appendChild(h('h1', { class: 'display', style: 'font-size:44px;margin-bottom:6px', text: tv ? 'TV Shows' : 'Movies' }));
-    w.appendChild(h('div', { class: 'sub', style: 'margin-bottom:18px', text: tv ? 'Every TV show and web series on Reelscore, with where to watch and whether each is worth it.' : 'Every film on Reelscore, from classics to what’s coming next.' }));
+    w.appendChild(h('div', { class: 'sub', style: 'margin-bottom:18px', text: tv ? 'Every TV show and web series on MoodnFlix, with where to watch and whether each is worth it.' : 'Every film on MoodnFlix, from classics to what’s coming next.' }));
     if (!tv) {
       var statuses = ['All', 'In theatres', 'Coming soon', 'On OTT', 'Older releases'];
       w.appendChild(h('div', { class: 'chips', role: 'group', 'aria-label': 'Status', style: 'margin-bottom:14px' }, statuses.map(function (st) {

@@ -6,7 +6,7 @@ const dns = require('dns').promises;
 const net = require('net');
 
 const MAX_BYTES = 600 * 1024, TIMEOUT_MS = 7000, MAX_HOPS = 4;
-const UA = 'Mozilla/5.0 (compatible; ReelscoreBot/1.0; +https://moodnflix.com/about)';
+const UA = 'Mozilla/5.0 (compatible; MoodnFlixBot/1.0; +https://moodnflix.com/about)';
 
 function privateIp(ip) {
   if (net.isIPv4(ip)) {

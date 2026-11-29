@@ -134,7 +134,7 @@ window.ReelAdmin = function (env) {
       var k = personKey(addIn.value); addMsg.hidden = true;
       if (!k) { addMsg.hidden = false; addMsg.textContent = 'Type a name first.'; return; }
       var known = people[k] || byKey[k] || allPeople().some(function (p) { return p.key === k; });
-      if (!known) { addMsg.hidden = false; addMsg.textContent = 'No one called “' + addIn.value.trim() + '” on Reelscore yet. Pick a name from the list.'; return; }
+      if (!known) { addMsg.hidden = false; addMsg.textContent = 'No one called “' + addIn.value.trim() + '” on MoodnFlix yet. Pick a name from the list.'; return; }
       if (pins.indexOf(k) !== -1) { addMsg.hidden = false; addMsg.textContent = nameOf(k) + ' is already in the list.'; return; }
       setPopular(k, nameOf(k), 'pin'); addIn.value = '';
     }
@@ -727,7 +727,7 @@ window.ReelAdmin = function (env) {
           if (pe.dirty) { setStatus('Save or discard your changes first.'); return; }
           var tk = personKey(mIn.value), to = allPeople().filter(function (p) { return p.key === tk; })[0];
           if (!tk || tk === key) { setStatus('Type the other person’s name.'); mIn.focus(); return; }
-          if (!to) { setStatus('No one called “' + mIn.value.trim() + '” on Reelscore.'); mIn.focus(); return; }
+          if (!to) { setStatus('No one called “' + mIn.value.trim() + '” on MoodnFlix.'); mIn.focus(); return; }
           var from = { key: key, name: d.name || key }, done = false;
           mergeInto(from, to); var t0 = Date.now(), iv = setInterval(function () { if (!done && personCredits(key).length === 0 && !people[key]) { done = true; clearInterval(iv); pe = null; history.pushState(null, '', '/admin/people/' + to.key); window.dispatchEvent(new PopStateEvent('popstate')); } if (Date.now() - t0 > 20000) clearInterval(iv); }, 500);
         } } })]),
@@ -883,7 +883,7 @@ window.ReelAdmin = function (env) {
     var tN = h('span', { class: 'note' }), sN = h('span', { class: 'note' });
     var gt = h('span', { class: 'pe-gt' }), gd = h('span', { class: 'pe-gd' });
     function google() {
-      var t = d.title || 'Untitled list'; gt.textContent = (t + ' | Reelscore').length <= 60 ? t + ' | Reelscore' : t; gd.textContent = d.summary || '—';
+      var t = d.title || 'Untitled list'; gt.textContent = (t + ' | MoodnFlix').length <= 60 ? t + ' | MoodnFlix' : t; gd.textContent = d.summary || '—';
       tN.textContent = (d.title || '').length + ' characters' + ((d.title || '').length > 60 ? ': Google may cut it' : '');
       sN.textContent = (d.summary || '').length + ' / 158';
     }
@@ -1304,7 +1304,7 @@ window.ReelAdmin = function (env) {
         h('span', { text: 'Show done messages' })]) : null
     ]));
     list.forEach(function (m) {
-      var d = m.data, reply = 'mailto:' + encodeURIComponent(d.email || '') + '?subject=' + encodeURIComponent('Re: your message to Reelscore');
+      var d = m.data, reply = 'mailto:' + encodeURIComponent(d.email || '') + '?subject=' + encodeURIComponent('Re: your message to MoodnFlix');
       var acts = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' }, [
         h('a', { class: 'btn', href: reply, text: 'Reply by email', style: 'text-decoration:none' }),
         h('button', { type: 'button', class: 'btn', disabled: !canWrite, text: d.done ? 'Mark not done' : 'Mark done', on: { click: function () {
@@ -2382,7 +2382,7 @@ window.ReelAdmin = function (env) {
     }));
     var csv = '\ufeff' + rows.map(function (r) { return r.map(q).join(','); }).join('\r\n') + '\r\n';
     var parts = [filter !== 'All' ? SEC_SLUG[filter] : (missF.length ? '' : 'all-titles')].concat(missF.map(function (f) { return SEC_SLUG[f]; }), fieldF.length && missF.indexOf('Missing info') !== -1 ? ['no-' + fieldF.join('-')] : [], [statusF !== 'published' ? statusF : '', langF, yearF, seoF, starF ? 'star-' + starF : '', query ? 'search' : '']).filter(Boolean).map(function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]+/g, '-'); });
-    var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'reelscore-' + parts.join('-') + '-' + new Date().toISOString().slice(0, 10) + '.csv' });
+    var a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'moodnflix-' + parts.join('-') + '-' + new Date().toISOString().slice(0, 10) + '.csv' });
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     setStatus('Downloaded ' + list.length + ' title' + (list.length === 1 ? '' : 's') + '.');
   }
@@ -2586,7 +2586,7 @@ window.ReelAdmin = function (env) {
     var asub = $('asub'); if (asub) asub.hidden = !document.querySelector('#asub .asubg:not([hidden])');
     document.querySelectorAll('#asub a[data-p]').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('data-p') === sub ? 'page' : 'false'); });
     var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Home rows', buttons: 'Buttons', messages: 'Messages', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
-    document.title = names[page] + ' · Admin · Reelscore';
+    document.title = names[page] + ' · Admin · MoodnFlix';
   }
   function resolveTitle() {
     if (page !== 'title' || !wantSlug) return;

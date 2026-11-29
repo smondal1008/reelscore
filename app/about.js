@@ -44,10 +44,10 @@
       s.push((actors.length === 1 ? 'It stars ' : 'The cast is led by ') + list(lead) + (more.length ? ', with ' + list(more) + ' also in the cast' : '') + '.');
     }
     if (crew.length) s.push('The crew includes ' + list(crew.slice(0, 4).map(function (c) { return c.name + ' (' + String(c.role).toLowerCase() + ')'; })) + '.');
-    if (t.platform) s.push(t.released ? 'Reelscore lists it on ' + t.platform + '.' : 'It is set to come to ' + t.platform + '.');
+    if (t.platform) s.push(t.released ? 'MoodnFlix lists it on ' + t.platform + '.' : 'It is set to come to ' + t.platform + '.');
     var v = t.verdicts || {};
-    if (v.tot >= 3) s.push('On Reelscore, ' + v.pct + '% of ' + v.tot + ' viewer verdict' + (v.tot === 1 ? ' is' : 's are') + ' positive.');
-    else s.push(t.released || t.tv ? 'No one has given it a verdict on Reelscore yet.' : 'Verdicts open on Reelscore once it is out.');
+    if (v.tot >= 3) s.push('On MoodnFlix, ' + v.pct + '% of ' + v.tot + ' viewer verdict' + (v.tot === 1 ? ' is' : 's are') + ' positive.');
+    else s.push(t.released || t.tv ? 'No one has given it a verdict on MoodnFlix yet.' : 'Verdicts open on MoodnFlix once it is out.');
     return s.join(' ');
   }
 
@@ -68,7 +68,7 @@
   function person(p) {
     var s = [], N = p.name, ts = p.titles || [], n = ts.length;
     var years = ts.map(function (t) { return String(t.year || ''); }).filter(function (y) { return /^\d{4}$/.test(y); }).sort();
-    s.push(N + ' has ' + n + ' title' + (n === 1 ? '' : 's') + ' on Reelscore' + (years.length && years[0] !== years[years.length - 1] ? ', from ' + years[0] + ' to ' + years[years.length - 1] : years.length ? ', from ' + years[0] : '') + '.');
+    s.push(N + ' has ' + n + ' title' + (n === 1 ? '' : 's') + ' on MoodnFlix' + (years.length && years[0] !== years[years.length - 1] ? ', from ' + years[0] + ' to ' + years[years.length - 1] : years.length ? ', from ' + years[0] : '') + '.');
     var out = ts.filter(function (t) { return !t.upcoming && t.year; });
     if (out.length > 1) {
       var first = out[out.length - 1], last = out[0];
@@ -104,7 +104,7 @@
   }
 
 
-  // Search title and description for a person page, shared by the build and the app (seo/README.md, "Reelscore SEO
+  // Search title and description for a person page, shared by the build and the app (seo/README.md, "MoodnFlix SEO
   // reference" section 4). Only words the page can back up: "Upcoming" with a published coming-soon title, "Where to
   // Watch" when a title has a platform on file. Facts first in the description; the bio only if a sentence of it fits.
   // p: { name, gender, bio, total, tvOnly, upcoming: [{title, date}], latest: {title, year, theatres, platform},
@@ -142,7 +142,7 @@
     // No facts to lead with: the bio, cut at the end of a sentence where it can be.
     var bt = '';
     for (var k = 0; k < bs.length; k += 2) { var nx = (bt ? bt + ' ' : '') + bs[k] + (bs[k + 1] || ''); if (nx.length > 158) break; bt = nx; }
-    if (!desc) desc = bt.trim() || bio || N + ' filmography: ' + T + ' title' + (T === 1 ? '' : 's') + ' on Reelscore.';
+    if (!desc) desc = bt.trim() || bio || N + ' filmography: ' + T + ' title' + (T === 1 ? '' : 's') + ' on MoodnFlix.';
     else if (first && (desc + ' ' + first).length <= 158) desc += ' ' + first;
     // Short on facts: add a few of the latest titles, so the description says what the page lists.
     var fm = (p.famous || []).filter(function (x) { return desc.indexOf(x) === -1; }).slice(0, 3);

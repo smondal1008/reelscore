@@ -166,7 +166,7 @@ function main() {
   const noStory = titles.filter(p => !/<h2>Story<\/h2>/.test(p.pr || ''));
   if (noStory.length) add('Content Quality', noStory.length > titles.length / 2 ? 'High' : 'Medium', 'no-synopsis', noStory.length + ' of ' + titles.length + ' title pages have no synopsis', 'A short original synopsis is the single biggest content gain per page.', sample(noStory));
   const unrated = titles.filter(p => !/class="pr-score"/.test(p.pr || ''));
-  if (unrated.length === titles.length) add('Content Quality', 'Medium', 'no-verdicts', 'No title has any verdicts yet', 'User verdicts and reviews are Reelscore’s unique content; until they exist, pages repeat facts found on many other sites.');
+  if (unrated.length === titles.length) add('Content Quality', 'Medium', 'no-verdicts', 'No title has any verdicts yet', 'User verdicts and reviews are MoodnFlix’s unique content; until they exist, pages repeat facts found on many other sites.');
   if (!pages.has('/about') && !fs.existsSync(path.join(DIST, 'about.html'))) add('Content Quality', 'Medium', 'no-about', 'No About or “How scores work” page', 'Trust signals (E-E-A-T): who runs the site, how verdicts become a score, and how reviews are moderated.');
 
   // ---------- Schema ----------
@@ -223,7 +223,7 @@ function main() {
   for (const f of findings) console.log(`[seo-audit]   ${f.sev.padEnd(8)} ${f.title}${f.pages.length ? '  e.g. ' + f.pages.slice(0, 2).join(', ') : ''}`);
 
   if (mdOut) {
-    const lines = ['# Reelscore SEO audit (build-time checks)', '', `Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC from \`dist/\` by \`scripts/seo-audit.mjs\` (checks follow the claude-seo toolkit).`, '',
+    const lines = ['# MoodnFlix SEO audit (build-time checks)', '', `Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC from \`dist/\` by \`scripts/seo-audit.mjs\` (checks follow the claude-seo toolkit).`, '',
       `**Score: ${total}/100.** Content pages: ${content.length}. Sitemap URLs: ${smUrls.length}.`, '', '| Category | Weight | Score |', '|---|---|---|',
       ...cats.map(c => `| ${c} | ${WEIGHTS[c]}% | ${score[c]} |`), '', 'Performance (Core Web Vitals) needs the live site and is not scored here.', ''];
     for (const s of Object.keys(SEV)) {

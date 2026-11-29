@@ -1,4 +1,4 @@
-# SEO audits for Reelscore
+# SEO audits for MoodnFlix
 
 Audits follow the [claude-seo](https://github.com/AgriciDaniel/claude-seo) toolkit (v2.6.2): its full-site audit
 process, category weights and checklists (technical, content, on-page, schema, performance, images, AI search

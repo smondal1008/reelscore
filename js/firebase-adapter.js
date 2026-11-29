@@ -16,12 +16,12 @@ function go() {
   if (started) return started;
   if (window.__reelFailOpen) window.__reelFailOpen();
   if (!cfg.apiKey || /PASTE/.test(cfg.apiKey)) {
-    console.error('Reelscore: fill in firebase-config.js');
+    console.error('MoodnFlix: fill in firebase-config.js');
     window.__reelProvide({});
     started = Promise.resolve();
   } else {
     // If Firebase can't start, a visitor we thought was signed in still gets a Sign in button to try again.
-    started = start().catch((e) => { console.error('Reelscore: Firebase failed to start', e); window.__reelProvide({}); if (!authKnown) mountAuthUi(true); });
+    started = start().catch((e) => { console.error('MoodnFlix: Firebase failed to start', e); window.__reelProvide({}); if (!authKnown) mountAuthUi(true); });
   }
   return started;
 }

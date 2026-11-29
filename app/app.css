@@ -22,6 +22,7 @@
   a { color: var(--accent); }
   .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 28px; border-bottom: 1px solid var(--line); }
   .brand { display: flex; align-items: center; gap: 10px; font-family: Anton, "Anton Fallback", Impact, sans-serif; font-size: 24px; letter-spacing: .5px; }
+  .brand img { display: block; height: 30px; width: auto; }
   .brand .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); }
   .brand small { font-family: Inter, "Inter Fallback", sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .8px; color: var(--muted); padding: 4px 8px; border: 1px solid var(--line2); border-radius: 4px; }
   .status { font-size: 13px; color: var(--muted); }
@@ -1601,6 +1602,7 @@ body.r-lists .pr .crumbs { display: block; }
   .nav { flex-wrap: nowrap; gap: 8px; padding: 10px 8px 10px 16px; }
   .nav > .links { flex: 1 1 auto; min-width: 0; }
   .nav .brand { font-size: 22px; }
+  .nav .brand img { height: 26px; }
   .nav .navr { gap: 4px; flex: none; }
   .nav nav.links { display: none; }
   .nav .navr .navsel { display: none; }
@@ -1866,7 +1868,7 @@ textarea.fbin { resize: vertical; min-height: 96px; }
 .qv.icons.up.seenrow.tnq .qb.nt .qtip { --tx: -50%; left: 50%; right: auto; }
 @media (hover: hover) { .qv.icons.up.seenrow.tnq .qb.nt:hover svg { animation: tnmoon .5s ease; } }
 
-/* Films in theatres: Reelscore's Theatre-or-OTT suggestion from the verdicts (title page, and small on cards) */
+/* Films in theatres: MoodnFlix's Theatre-or-OTT suggestion from the verdicts (title page, and small on cards) */
 .thcall { display: flex; width: fit-content; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 16px; border: 1px solid; font-size: 13px; font-weight: 800; margin: 4px 0 10px; }
 .thcall .ic { display: flex; }
 .thcall.a { color: var(--accent); border-color: var(--accent); background: rgba(245,165,36,.12); }
