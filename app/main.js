@@ -2648,11 +2648,26 @@
   }
   // Story text: blank lines between paragraphs; "## " and "### " headings; lines starting "- " make a list; "> " a quote;
   // **bold**; [words](https://… or /movie/…) links. Same rules as scripts/build.mjs newsHtml.
+  // Links the first plain mention of each title a story is about to that title's page. Same rule as scripts/build.mjs newsAutoLink.
+  function newsAutoLink(text, ms) {
+    var t = String(text || '');
+    (ms || []).map(function (m) { return { name: m.data.title, url: movieUrl(m) }; }).sort(function (a, b) { return b.name.length - a.name.length; }).forEach(function (it) {
+      if (!it.name || it.name.length < 3) return;
+      var re = new RegExp('(^|[^\\w])(' + it.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?!\\w)', 'g'), m;
+      while ((m = re.exec(t))) {
+        var at = m.index + m[1].length, ls = t.lastIndexOf('\n', at - 1) + 1, le = t.indexOf('\n', at), line = t.slice(ls, le < 0 ? t.length : le), before = t.slice(ls, at);
+        if (/^#{2,3}\s/.test(line) || before.lastIndexOf('[') > before.lastIndexOf(']') || before.lastIndexOf('](') > before.lastIndexOf(')')) continue;
+        t = t.slice(0, at) + '[' + m[2] + '](' + it.url + ')' + t.slice(at + m[2].length);
+        break;
+      }
+    });
+    return t;
+  }
   function newsInline(s) {
     var out = [], re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(((?:https:\/\/|\/)[^\s)]+)\)/g, last = 0, mm;
     while ((mm = re.exec(s))) {
       if (mm.index > last) out.push(s.slice(last, mm.index));
-      if (mm[1]) out.push(h('strong', { text: mm[1] }));
+      if (mm[1]) out.push(h('strong', {}, newsInline(mm[1])));
       else { var ext = /^https:/.test(mm[3]); out.push(h('a', { href: mm[3], target: ext ? '_blank' : null, rel: ext ? 'noopener' : null, text: mm[2] })); }
       last = re.lastIndex;
     }
@@ -2703,7 +2718,7 @@
         p.summary ? h('p', { class: 'nwdek', text: p.summary }) : null,
         h('div', { class: 'note nwmeta', text: [S.newsKind === 'blog' ? 'By the Reelscore team' : 'By Reelscore', newsDate(p)].filter(Boolean).join(' · ') }),
         cover ? h('img', { class: 'nwcover', src: cover, alt: p.coverAlt || '', width: 1280, height: 720 }) : null,
-        h('div', { class: 'nwbody' }, newsBody(p.body))
+        h('div', { class: 'nwbody' }, newsBody(newsAutoLink(p.body, linked)))
       ]));
       var rs = linked.length ? rowSection(linked.length === 1 ? 'In this ' + K.what : 'Titles in this ' + K.what, linked, null) : null;
       if (rs) w.appendChild(rs);

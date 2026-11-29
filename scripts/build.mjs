@@ -506,11 +506,28 @@ async function loadNewsPosts() {
 }
 // Story text to HTML. Same rules as app/main.js newsBody: blank line = new paragraph; "## " / "### " headings; "- " list;
 // "> " quote; **bold**; [words](https://… or /…) links.
+// Links the first plain mention of each title a story is about to that title's page, so stories pass readers and
+// search engines on to the film pages. Skips headings and text that is already a link. Same rule as app/main.js newsAutoLink.
+function newsAutoLink(text, items) {
+  let t = String(text || '');
+  for (const it of (items || []).slice().sort((a, b) => b.name.length - a.name.length)) {
+    if (!it.name || it.name.length < 3 || !it.url) continue;
+    const re = new RegExp('(^|[^\\w])(' + it.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?!\\w)', 'g');
+    let m;
+    while ((m = re.exec(t))) {
+      const at = m.index + m[1].length, ls = t.lastIndexOf('\n', at - 1) + 1, le = t.indexOf('\n', at), line = t.slice(ls, le < 0 ? t.length : le), before = t.slice(ls, at);
+      if (/^#{2,3}\s/.test(line) || before.lastIndexOf('[') > before.lastIndexOf(']') || before.lastIndexOf('](') > before.lastIndexOf(')')) continue;
+      t = t.slice(0, at) + '[' + m[2] + '](' + it.url + ')' + t.slice(at + m[2].length);
+      break;
+    }
+  }
+  return t;
+}
 function newsInlineHtml(s) {
   let out = '', last = 0, m; const re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(((?:https:\/\/|\/)[^\s)]+)\)/g;
   while ((m = re.exec(s))) {
     out += esc(s.slice(last, m.index));
-    out += m[1] ? '<strong>' + esc(m[1]) + '</strong>' : '<a href="' + esc(m[3]) + '"' + (/^https:/.test(m[3]) ? ' rel="noopener"' : '') + '>' + esc(m[2]) + '</a>';
+    out += m[1] ? '<strong>' + newsInlineHtml(m[1]) + '</strong>' : '<a href="' + esc(m[3]) + '"' + (/^https:/.test(m[3]) ? ' rel="noopener"' : '') + '>' + esc(m[2]) + '</a>';
     last = re.lastIndex;
   }
   return out + esc(s.slice(last));
@@ -1220,7 +1237,7 @@ async function main() {
           '<h1>' + esc(p.title) + '</h1>' + (p.summary ? '<p class="nwdek">' + esc(p.summary) + '</p>' : '') +
           '<p class="note">' + K.by + (day(p.publishedAt) ? ' · <time datetime="' + day(p.publishedAt) + '">' + fmtDate(day(p.publishedAt)) + '</time>' : '') + '</p>' +
           (cover ? '<img class="nwcover" src="' + esc(cover) + '" alt="' + esc(p.coverAlt || '') + '" width="1280" height="720" fetchpriority="high">' : '') +
-          '<div class="nwbody">' + newsHtml(p.body) + '</div>' +
+          '<div class="nwbody">' + newsHtml(newsAutoLink(p.body, ts.map(m => ({ name: m.data.title, url: movieUrl(m) })))) + '</div>' +
           (ts.length ? '<h2>' + (ts.length === 1 ? 'In this ' : 'Titles in this ') + K.what + '</h2><ul>' + ts.map(m => '<li><a href="' + movieUrl(m) + '">' + esc(m.data.title) + '</a>' + (year(m.data) ? ' (' + year(m.data) + ')' : '') + '</li>').join('') + '</ul>' : '') +
           (more.length ? '<h2>' + K.more + '</h2><ul class="nwlist">' + more.map(li).join('') + '</ul>' : '');
         const description = clip(p.summary || String(p.body || '').replace(/[#*>\[\]()-]/g, ' '), 158);
@@ -1463,6 +1480,15 @@ async function main() {
     sitemap.map(u => '<url><loc>' + esc(SITE + u.loc) + '</loc>' + (/^\d{4}-\d{2}-\d{2}$/.test(u.lastmod || '') ? '<lastmod>' + u.lastmod + '</lastmod>' : '') + '<priority>' + u.pri + '</priority></url>').join('\n') + '\n</urlset>\n';
   if (sitemap.length > 50000) throw new Error('Sitemap over 50,000 URLs: split it into a sitemap index');
   write('sitemap.xml', xml);
+  // Google News sitemap: stories published in the last two days (Google reads only those), so new stories are found fast.
+  {
+    const cutoff = new Date(Date.now() - 2 * 864e5).toISOString();
+    const fresh = newsSorted.filter(p => postKind(p) === 'news' && /^\d{4}-\d{2}-\d{2}T/.test(p.publishedAt || '') && p.publishedAt >= cutoff).slice(0, 1000);
+    write('news-sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n' +
+      fresh.map(p => '<url><loc>' + esc(SITE + '/news/' + p.slug) + '</loc><news:news><news:publication><news:name>Reelscore</news:name><news:language>en</news:language></news:publication>' +
+        '<news:publication_date>' + esc(p.publishedAt) + '</news:publication_date><news:title>' + esc(p.title) + '</news:title></news:news></url>').join('\n') + '\n</urlset>\n');
+    console.log(`[seo] news sitemap: ${fresh.length} stories from the last 2 days`);
+  }
   write('page-dates.json', JSON.stringify(PAGE_DATES));
 
   // /llms.txt: a short Markdown guide to the site for AI tools (llmstxt.org format).
@@ -1479,7 +1505,7 @@ async function main() {
     '## Optional', '', '- [Sitemap](' + SITE + '/sitemap.xml): every title and person page', ''
   ].join('\n'));
 
-  write('robots.txt', ['User-agent: *', 'Disallow: /admin', 'Disallow: /my-list', 'Disallow: /tonight', 'Disallow: /setup', 'Disallow: /data/', '', 'Sitemap: ' + SITE + '/sitemap.xml', ''].join('\n'));
+  write('robots.txt', ['User-agent: *', 'Disallow: /admin', 'Disallow: /my-list', 'Disallow: /tonight', 'Disallow: /setup', 'Disallow: /data/', '', 'Sitemap: ' + SITE + '/sitemap.xml', 'Sitemap: ' + SITE + '/news-sitemap.xml', ''].join('\n'));
 
   // ----- page report: every page, open to Google or kept out, and why (/seo-pages.csv, linked from the admin panel) -----
   {

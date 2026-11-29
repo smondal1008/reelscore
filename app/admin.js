@@ -915,7 +915,9 @@ window.ReelAdmin = function (env) {
       setStatus('Saving…');
       db.doc('news/' + id).set(body).then(function () {
         E.id = id; E.d = JSON.parse(JSON.stringify(body)); lsDirty = false;
-        setStatus(publishing ? (old.status === 'published' ? 'Saved. The change shows on /lists/' + body.slug + ' now.' : 'Published at /lists/' + body.slug + '. Its page reaches Google after the next deploy.') : 'Draft saved.');
+        var msg = publishing ? (old.status === 'published' ? 'Saved. The change shows on /lists/' + body.slug + ' now.' : 'Published at /lists/' + body.slug + '.') : 'Draft saved.';
+        setStatus(msg);
+        if (publishing || old.status === 'published') requestRebuild(function (t) { setStatus(msg + ' ' + t); });
         if (location.pathname !== '/admin/lists/' + id) history.replaceState(null, '', '/admin/lists/' + id);
         lsWant = id; renderLists();
       }).catch(function (e) { setStatus('Couldn’t save' + (e && e.message ? ': ' + e.message : '') + '.'); });
@@ -1452,7 +1454,9 @@ window.ReelAdmin = function (env) {
       setStatus('Saving…');
       db.doc('news/' + id).set(body).then(function () {
         E.id = id; E.d = JSON.parse(JSON.stringify(body)); newsDirty = false;
-        setStatus(publishing ? (old.status === 'published' ? 'Saved. The change shows on ' + K.base + ' now.' : 'Published. It’s on ' + K.base + ' now; its page reaches Google after the next deploy.') : status === 'draft' && old.status === 'published' ? 'Unpublished. It’s back to a draft.' : 'Draft saved.');
+        var msg = publishing ? (old.status === 'published' ? 'Saved. The change shows on ' + K.base + ' now.' : 'Published. It’s on ' + K.base + ' now.') : status === 'draft' && old.status === 'published' ? 'Unpublished. It’s back to a draft.' : 'Draft saved.';
+        setStatus(msg);
+        if (publishing || old.status === 'published') requestRebuild(function (t) { setStatus(msg + ' ' + t); });
         if (location.pathname !== '/admin/' + newsKind + '/' + id) history.replaceState(null, '', '/admin/' + newsKind + '/' + id);
         newsWant = id; renderNews();
       }).catch(function (e) { setStatus('Couldn’t save' + (e && e.message ? ': ' + e.message : '') + '.'); });
@@ -1983,6 +1987,20 @@ window.ReelAdmin = function (env) {
   }
   function clone(o) { return JSON.parse(JSON.stringify(o || {})); }
   function setStatus(t) { $('status').textContent = t; }
+  // After a story or list is published or a published one is edited: rebuild the site so its own page and the
+  // sitemaps reach Google in a few minutes (api/rebuild.js). Calls close together share one build.
+  var rebuildTimer = null;
+  function requestRebuild(done) {
+    clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(function () {
+      (window.reelIdToken ? window.reelIdToken() : Promise.resolve(null)).then(function (tok) {
+        if (!tok) throw new Error('signed out');
+        return fetch('/api/rebuild', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); });
+      }).then(function (x) {
+        done(x.ok ? 'Its page reaches Google in about 5 minutes (site rebuild started).' : x.j && x.j.setup ? 'Its page reaches Google after the next deploy (automatic rebuilds aren’t set up yet).' : 'Its page reaches Google after the next deploy (the automatic rebuild didn’t start' + (x.j && x.j.error ? ': ' + x.j.error : '') + ').');
+      }).catch(function () { done('Its page reaches Google after the next deploy (the automatic rebuild didn’t start).'); });
+    }, 1500);
+  }
   function safeUrl(u) { return (typeof u === 'string' && (/^\/_blob\//.test(u) || /^https:\/\//.test(u))) ? u : ''; }
   // The article's own link-preview image (og:image), via /api/og. Resolves to '' when there is none or the site can't be reached.
   function ogImage(u) {

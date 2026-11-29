@@ -56,6 +56,8 @@ async function start() {
       location.reload(); // signed in or out after load: simplest way to resubscribe everything
     });
   });
+  // The signed-in user's ID token, for the site's own API routes (e.g. /api/rebuild). Never stored anywhere.
+  window.reelIdToken = () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
 
   // ---- error codes the app understands ----
   const mapErr = (e) => {
