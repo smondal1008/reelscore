@@ -32,8 +32,18 @@ const TODAY = new Date().toISOString().slice(0, 10);
 // and app/admin.js. TV shows keep their section; for them it is a label only.
 const NP_LABEL = { theatres: 'Theatres only', out: 'Out of theatres', ott: 'Now on OTT', direct: 'Direct to OTT' };
 function npToday() { const t = new Date(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+// A film marked theatres counts as out of theatres a set time after release: 8 weeks for big films
+// (box office of ₹50 crore or more India nett), 4 weeks for the rest. Same rule in scripts/build.mjs, app/main.js
+// and app/admin.js.
+function theatreRunOver(d, today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.releaseDate || '')) return false;
+  var big = parseFloat(d.boNett) >= 50, t = new Date(d.releaseDate + 'T00:00:00Z');
+  t.setUTCDate(t.getUTCDate() + (big ? 56 : 28));
+  return t.toISOString().slice(0, 10) <= today;
+}
 function nowPlayingOf(d, today) {
   let np = d.nowPlaying || ''; today = today || npToday();
+  if (np === 'theatres' && theatreRunOver(d, today)) np = 'out';
   if ((np === 'theatres' || np === 'out') && d.ottReleaseDate && d.ottReleaseDate <= today) np = 'ott';
   return NP_LABEL[np] ? np : '';
 }
