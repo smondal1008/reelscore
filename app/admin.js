@@ -2142,6 +2142,38 @@ window.ReelAdmin = function (env) {
   var needsOpen = false;
   // Close the Needs work dropdown on a click outside it.
   document.addEventListener('click', function (e) { if (needsOpen && !(e.target.closest && e.target.closest('.needs')) && document.body.contains(e.target)) { needsOpen = false; renderFilters(); } });
+  // Language filter: pick one or more languages. langF keeps them joined by commas (also the ?lang= value).
+  var langOpen = false, langFocus = null;
+  function langList() { return langF ? langF.split(',').filter(Boolean) : []; }
+  function renderLangMulti(langs, counts) {
+    var sel = $('langSel'); if (!sel) return;
+    sel.hidden = true; var lab = document.querySelector('label[for="langSel"]'); if (lab) lab.setAttribute('for', 'langBtn');
+    var wrap = $('langMulti');
+    if (!wrap) { wrap = h('div', { id: 'langMulti', class: 'lmulti' }); sel.parentNode.insertBefore(wrap, sel.nextSibling); }
+    wrap.innerHTML = '';
+    var picked = langList();
+    var label = !picked.length ? 'All languages' : picked.length <= 2 ? picked.join(', ') : picked[0] + ' + ' + (picked.length - 1) + ' more';
+    var btn = h('button', { type: 'button', id: 'langBtn', class: 'in tsel lbtn' + (picked.length ? ' on' : ''), 'aria-haspopup': 'true', 'aria-expanded': String(langOpen), text: label });
+    btn.addEventListener('click', function () { langOpen = !langOpen; langFocus = null; renderLangMulti(langs, counts); if (langOpen) { var f = wrap.querySelector('input'); if (f) f.focus(); } else btn.focus(); });
+    wrap.appendChild(btn);
+    if (!langOpen) return;
+    var set = function (list) { langFocus = document.activeElement && document.activeElement.getAttribute('data-l'); setList(function () { langF = list.join(','); pageNo = 1; }); };
+    var pop = h('div', { class: 'lpop', role: 'group', 'aria-label': 'Languages' });
+    var all = h('input', { type: 'checkbox', 'data-l': '*', checked: !picked.length });
+    all.addEventListener('change', function () { set([]); });
+    pop.appendChild(h('label', { class: 'lopt' }, [all, h('span', { text: 'All languages' })]));
+    langs.forEach(function (l) {
+      var cb = h('input', { type: 'checkbox', 'data-l': l, checked: picked.indexOf(l) !== -1 });
+      cb.addEventListener('change', function () { set(cb.checked ? picked.concat(l) : picked.filter(function (x) { return x !== l; })); });
+      pop.appendChild(h('label', { class: 'lopt' }, [cb, h('span', { text: l }), h('span', { class: 'note', text: String(counts[l] || 0) })]));
+    });
+    if (picked.length) pop.appendChild(h('button', { type: 'button', class: 'btn small', style: 'margin:6px 8px 4px', text: 'Clear', on: { click: function () { set([]); } } }));
+    wrap.appendChild(pop);
+    if (langFocus) { var keep = pop.querySelector('input[data-l="' + langFocus.replace(/"/g, '') + '"]'); if (keep) keep.focus(); }
+  }
+  document.addEventListener('click', function (e) { if (langOpen && document.body.contains(e.target) && !(e.target.closest && e.target.closest('#langMulti'))) { langOpen = false; renderFilters(); } });
+  document.addEventListener('keydown', function (e) { if (langOpen && e.key === 'Escape') { langOpen = false; renderFilters(); var b = $('langBtn'); if (b) b.focus(); } });
+
   function renderFilters() {
     var box = $('filters'); box.innerHTML = '';
     var base = movies.filter(function (m) { return passQL(m.data, m.id); });
@@ -2211,13 +2243,11 @@ window.ReelAdmin = function (env) {
       });
       box.appendChild(fr);
     }
-    var ls = $('langSel'), counts = {};
+    var counts = {};
     movies.forEach(function (m) { if (pubOk(m.data, statusF)) langsOf(m.data).forEach(function (l) { counts[l] = (counts[l] || 0) + 1; }); });
     var langs = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
-    if (langF && langs.indexOf(langF) === -1) langs.unshift(langF);
-    ls.innerHTML = '';
-    ls.appendChild(h('option', { value: '', text: 'All languages' }));
-    langs.forEach(function (l) { ls.appendChild(h('option', { value: l, text: l + ' (' + (counts[l] || 0) + ')', selected: l === langF })); });
+    langList().slice().reverse().forEach(function (l) { if (langs.indexOf(l) === -1) langs.unshift(l); });
+    renderLangMulti(langs, counts);
     var ys = $('yearSel'), yc = {};
     movies.forEach(function (m) { if (!pubOk(m.data, statusF)) return; var y = yearOf(m.data); yc[y] = (yc[y] || 0) + 1; });
     var years = Object.keys(yc).filter(function (y) { return y !== 'none'; }).sort().reverse();
@@ -2279,7 +2309,7 @@ window.ReelAdmin = function (env) {
     if (!skipType && !typeOk(d, typeF)) return false;
     if (seoF && !skipSeo && seoTier(d, id) !== seoF) return false;
     if (starF && !skipStar && starTier(id) !== starF) return false;
-    if (langF && langsOf(d).indexOf(langF) === -1) return false;
+    if (langF) { var lw = langList(); if (!langsOf(d).some(function (l) { return lw.indexOf(l) !== -1; })) return false; }
     if (yearF && yearOf(d) !== yearF) return false;
     var q = query.trim().toLowerCase(); if (!q) return true;
     var hay = [d.title, d.subtitle, d.director, d.platform, slugOf({ data: d, id: '' }), (d.cast || []).map(function (c) { return c.name; }).join(' ')].join(' ').toLowerCase();
