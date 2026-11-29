@@ -6,7 +6,7 @@
 //   FIXTURE=file.json node scripts/build.mjs   uses {movies, people, verdicts} from a local file (tests)
 //
 // Settings (Vercel environment variables, all optional):
-//   SITE_URL            canonical origin, e.g. https://reelscore.in (default: the production domain)
+//   SITE_URL            canonical origin (default: https://moodnflix.com)
 //   SEO_MIN_VERDICTS    verdicts a title needs before its score goes into search markup (default 10)
 //   SEO_PERSON_TITLES   titles a person needs for an indexed page with no bio or photo (default 8)
 //   SEO_PERSON_PHOTO    titles a person with a photo (and no bio) needs for an indexed page (default 4)
@@ -58,8 +58,8 @@ function npSection(d, today) {
   return !from || from >= ago.toISOString().slice(0, 10) ? 'On OTT' : 'Older releases';
 }
 
-const SITE = (process.env.SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : 'https://reelscore-xi.vercel.app')).replace(/\/+$/, '');
+// The site's own address (canonicals, sitemap, Open Graph). SITE_URL overrides it, e.g. for a local test build.
+const SITE = (process.env.SITE_URL || 'https://moodnflix.com').replace(/\/+$/, '');
 const MIN_VERDICTS = Math.max(1, parseInt(process.env.SEO_MIN_VERDICTS, 10) || 10);
 // Person pages open to search engines (the rest are kept for visitors with noindex,follow and left out of the sitemap):
 // a bio, or a photo and PERSON_PHOTO titles, or PERSON_TITLES titles. Titles count only if they have real content (richTitle).

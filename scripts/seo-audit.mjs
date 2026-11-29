@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
-const SITE = (process.env.SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : 'https://reelscore-xi.vercel.app')).replace(/\/+$/, '');
+// The site's own address (canonicals, sitemap, Open Graph). SITE_URL overrides it, e.g. for a local test build.
+const SITE = (process.env.SITE_URL || 'https://moodnflix.com').replace(/\/+$/, '');
 const MIN_VERDICTS = Math.max(1, parseInt(process.env.SEO_MIN_VERDICTS, 10) || 10);
 const args = process.argv.slice(2);
 const mdOut = args.includes('--md') ? args[args.indexOf('--md') + 1] : null;

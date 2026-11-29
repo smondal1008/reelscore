@@ -2832,7 +2832,7 @@
     var topic = h('select', { id: 'cTopic', required: true }, [h('option', { value: '', text: 'Choose one' })].concat(CONTACT_TOPICS.map(function (t) { return h('option', { value: t[0], text: t[1] }); })));
     var name = h('input', { id: 'cName', type: 'text', maxlength: '80', autocomplete: 'name' });
     var email = h('input', { id: 'cEmail', type: 'email', required: true, maxlength: '120', autocomplete: 'email' });
-    var page = h('input', { id: 'cPage', type: 'url', maxlength: '300', placeholder: 'https://reelscore-xi.vercel.app/movie/…' });
+    var page = h('input', { id: 'cPage', type: 'url', maxlength: '300', placeholder: 'https://moodnflix.com/movie/…' });
     var msg = h('textarea', { id: 'cMsg', required: true, maxlength: '2000', rows: '7' });
     var trap = h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true', class: 'ctrap' });
     var count = h('span', { class: 'note', text: '0 / 2,000' });
