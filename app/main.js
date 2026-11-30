@@ -5223,13 +5223,10 @@
   }
 
   // ---------- browse ----------
-  var GENRES = ['Action', 'Comedy', 'Drama', 'Thriller', 'Horror', 'Romance', 'Family', 'Animated', 'Biopic', 'Mythological', 'War', 'Sci-fi'];
-  function genreTags(d) {
-    var g = (d.genre || '').toLowerCase(), out = [];
-    var map = { Action: /action|spy|superhero|heist/, Comedy: /comed|rom-com/, Drama: /drama/, Thriller: /thriller|mystery|crime/, Horror: /horror/, Romance: /roman|rom-com/, Family: /family/, Animated: /animat/, Biopic: /biograph|biopic/, Mythological: /myth|epic/, War: /war/, 'Sci-fi': /science|sci-fi/ };
-    GENRES.forEach(function (k) { if (map[k].test(g)) out.push(k); });
-    return out;
-  }
+  // Visitors browse by top genre only; finer genres ("Heist", "Legal") count towards their top genres. Table: js/genres.js.
+  var GEN = window.MNF_GENRES || { TOP: [], tops: function () { return []; } };
+  var GENRES = GEN.TOP;
+  function genreTags(d) { return GEN.tops(d.genre); }
   function langOf(d) { return ((d.languages || '').split(/[,;]/)[0] || '').trim(); }
   // "Streaming on" filter: where a title streams, by service. TV channels count under the service that streams them now.
   var OTTS = [['netflix', 'Netflix', /netflix/i], ['prime-video', 'Prime Video', /prime video|amazon prime/i],

@@ -2363,19 +2363,31 @@ window.ReelAdmin = function (env) {
     db.collection('verdicts').get().then(function (snap) { var c = {}; snap.docs.forEach(function (x) { var v = (x.data() || {}).v || {}; Object.keys(v).forEach(function (k) { c[k] = (c[k] || 0) + 1; }); }); seoVotes = c; if (seoF || /not in Google/.test(filter)) renderList(); }).catch(function () {});
   }
   function yearOf(d) { var y = (d.releaseDate || '').slice(0, 4); return /^\d{4}$/.test(y) ? y : 'none'; }
-  // Genre filter (Titles list). A title's genre is free text ("Action, Drama", "Animated musical comedy"), so each
-  // option matches words in it; a title can sit under several. 'none' = no genre yet.
-  var ADMIN_GENRES = [['Action', /action/], ['Adventure', /adventure/], ['Animated', /animat|anime/], ['Biopic', /biograph|biopic/],
-    ['Christmas', /christmas/], ['Comedy', /comed|rom-?com|sitcom/], ['Crime', /crime|gangster|heist/], ['Documentary', /documentar/],
-    ['Drama', /drama/], ['Family', /family|children/], ['Fantasy', /fantasy/], ['Historical', /histor|period/], ['Horror', /horror|slasher/],
-    ['Musical', /musical/], ['Mystery', /mystery|whodunit/], ['Mythological', /myth|devotional/], ['Political', /politic/],
-    ['Reality & TV', /reality|talk show|quiz show|game show/], ['Romance', /roman|rom-?com/], ['Satire', /satir|parody/], ['Sci-fi', /sci-?fi|science[- ]fiction|science fantasy/], ['Sports', /sport/], ['Spy', /\bspy\b|espionage/],
-    ['Superhero', /superhero/], ['Supernatural', /supernatural/], ['Teen', /\bteen|coming-of-age/], ['Thriller', /thriller/], ['War', /\bwar\b/], ['Western', /western/]];
+  // Genre filter (Titles list): every top and finer genre in js/genres.js. A top genre matches titles under it in any way
+  // (picked directly, through a finer genre, or old free text such as "Romantic drama"); a finer genre matches titles that
+  // carry it. 'none' = no genre yet.
+  var GEN = window.MNF_GENRES;
   function genreOk(d, g) {
-    var t = String(d.genre || '').toLowerCase().trim();
+    var t = String(d.genre || '').trim();
     if (g === 'none') return !t;
-    var r = ADMIN_GENRES.filter(function (x) { return x[0] === g; })[0];
-    return !!(r && r[1].test(t));
+    if (GEN.isTop(g)) return GEN.tops(t).indexOf(g) !== -1;
+    return genreParts(t).indexOf(g) !== -1;
+  }
+  // Grouped menu of every genre: each top genre, then its finer genres. A finer genre under two top genres is listed under
+  // the first and says where else it counts. label(g) gives the option text (e.g. with a count); skip(g) leaves one out.
+  function genreGroups(label, skip, selected) {
+    var groups = GEN.TOP.map(function (t) {
+      var opts = [t].concat(GEN.FINE.filter(function (f) { return f[1][0] === t; }).map(function (f) { return f[0]; }));
+      return [t, opts];
+    }).concat([['Other (not on genre pages)', GEN.orphans()]]);
+    return groups.map(function (gr) {
+      var opts = gr[1].filter(function (g) { return !skip || !skip(g); }).map(function (g) {
+        var fine = !GEN.isTop(g), also = GEN.parents(g).slice(1);
+        var text = (fine ? '\u2003' : '') + label(g) + (also.length ? ' · also ' + also.join(', ') : '');
+        return h('option', { value: g, text: text, selected: g === selected });
+      });
+      return opts.length ? h('optgroup', { label: gr[0] }, opts) : null;
+    }).filter(Boolean);
   }
   function langsOf(d) { return (d.languages || '').split(/[,;/]| dubbed in | and /i).map(function (x) { return x.trim(); }).filter(Boolean); }
   function readListState() {
@@ -2543,12 +2555,16 @@ window.ReelAdmin = function (env) {
     if (yc.none) ys.appendChild(h('option', { value: 'none', text: 'No release date (' + yc.none + ')', selected: yearF === 'none' }));
     var gs = $('genreSel');
     if (gs) {
-      var gc = {}, gnone = 0;
-      movies.forEach(function (m) { if (!pubOk(m.data, statusF)) return; if (!String(m.data.genre || '').trim()) { gnone++; return; } ADMIN_GENRES.forEach(function (g) { if (genreOk(m.data, g[0])) gc[g[0]] = (gc[g[0]] || 0) + 1; }); });
+      var gc = {}, gnone = 0, bump = function (g) { gc[g] = (gc[g] || 0) + 1; };
+      movies.forEach(function (m) {
+        if (!pubOk(m.data, statusF)) return;
+        var t = String(m.data.genre || '').trim(); if (!t) { gnone++; return; }
+        GEN.tops(t).forEach(bump); genreParts(t).forEach(function (g) { if (!GEN.isTop(g)) bump(g); });
+      });
       gs.innerHTML = '';
       gs.appendChild(h('option', { value: '', text: 'All genres' }));
-      ADMIN_GENRES.forEach(function (g) { if (gc[g[0]] || genreF === g[0]) gs.appendChild(h('option', { value: g[0], text: g[0] + ' (' + (gc[g[0]] || 0) + ')', selected: genreF === g[0] })); });
       if (gnone || genreF === 'none') gs.appendChild(h('option', { value: 'none', text: 'No genre (' + gnone + ')', selected: genreF === 'none' }));
+      genreGroups(function (g) { return g + ' (' + (gc[g] || 0).toLocaleString('en-IN') + ')'; }, function (g) { return !gc[g] && genreF !== g && !GEN.isTop(g); }, genreF).forEach(function (o) { gs.appendChild(o); });
     }
     var es = $('seoSel'), ec = {};
     movies.forEach(function (m) { if (chipOk(m.data, m.id) && passQL(m.data, m.id, true)) { var t = seoTier(m.data, m.id); ec[t] = (ec[t] || 0) + 1; } });
@@ -2682,6 +2698,11 @@ window.ReelAdmin = function (env) {
       [h('option', { value: '', text: 'Set Released in…' })].concat(RELEASED_IN.map(function (o) { return h('option', { value: o, text: o }); })));
     riSel.addEventListener('change', function () { var v = riSel.value; riSel.value = ''; if (v) bulkReleasedIn(ids, v); });
     bar.appendChild(riSel);
+    // 2b. Add a genre (top or finer) to every selected title
+    var gnSel = h('select', { class: 'in', 'aria-label': 'Add a genre to the selected titles', style: 'width:auto;padding:4px 8px', disabled: bulkBusy },
+      [h('option', { value: '', text: 'Add genre…' })].concat(genreGroups(function (g) { return g; })));
+    gnSel.addEventListener('change', function () { var v = gnSel.value; gnSel.value = ''; if (v) bulkGenre(ids, v); });
+    bar.appendChild(gnSel);
     // 3. Find trailers / songs for the selection only
     bar.appendChild(h('button', { type: 'button', class: 'btn small', disabled: bulkBusy, title: 'Search YouTube for an official trailer for selected titles that have none', text: '🔎 Find trailers', on: { click: function () { findTrailers(sel); } } }));
     bar.appendChild(h('button', { type: 'button', class: 'btn small', disabled: bulkBusy, title: 'Find songs on official music-label channels for selected films that have none', text: '♪ Find songs', on: { click: function () { findSongs(sel); } } }));
@@ -2704,7 +2725,7 @@ window.ReelAdmin = function (env) {
       }
       var chunk = list.slice(i, i + 25); i += 25;
       Promise.all(chunk.map(function (m) {
-        return db.doc('movies/' + m.id).update(up()).then(function () { done++; }).catch(function () { failed.push(m); });
+        return db.doc('movies/' + m.id).update(up(m)).then(function () { done++; }).catch(function () { failed.push(m); });
       })).then(function () { setStatus(verb + '… ' + n(done) + ' of ' + n(list.length)); next(); });
     })();
   }
@@ -2720,6 +2741,23 @@ window.ReelAdmin = function (env) {
     askConfirm((on ? 'Publish ' : 'Unpublish ') + cnt + '?', namesOf(todo) + (on ? ' will show on the site, in lists and in search. Google sees them at the next deploy.' : ' will be hidden from visitors. Their pages leave Google at the next deploy.'),
       on ? 'Publish' : 'Unpublish', !on).then(function (yes) {
       if (yes) bulkWrite(todo, function () { return { published: on, updatedAt: new Date().toISOString() }; }, on ? 'Published' : 'Unpublished');
+    });
+  }
+  // Adds genre g to each selected title that doesn't have it, after its current genres (so the main genre stays first).
+  // Not a content change, so updatedAt is left alone.
+  function bulkGenre(ids, g) {
+    if (bulkBusy) return;
+    var byId = {}; movies.forEach(function (m) { byId[m.id] = m; });
+    var sel = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+    var todo = sel.filter(function (m) { return genreParts(m.data.genre).indexOf(g) === -1 && GEN.parts(m.data.genre).map(function (p) { return p.toLowerCase(); }).indexOf(g.toLowerCase()) === -1; });
+    if (!todo.length) { setStatus('Every selected title already has ' + g + '.'); return; }
+    var full = todo.filter(function (m) { return GEN.parts(m.data.genre).length >= GENRE_MAX; });
+    var top = GEN.isTop(g) ? '' : (GEN.parents(g).length ? ' They’ll also show in Browse under ' + GEN.parents(g).join(' and ') + '.' : ' It isn’t under a top genre, so it won’t put them on a genre page.');
+    var skipped = sel.length - todo.length;
+    askConfirm('Add ' + g + ' to ' + todo.length.toLocaleString('en-IN') + ' title' + (todo.length === 1 ? '' : 's') + '?',
+      namesOf(todo) + ' get “' + g + '” after their current genres.' + top + (skipped ? ' ' + skipped.toLocaleString('en-IN') + ' already have it.' : '') +
+      (full.length ? ' ' + full.length.toLocaleString('en-IN') + ' will have more than ' + GENRE_MAX + ' genres.' : ''), 'Add ' + g).then(function (yes) {
+      if (yes) bulkWrite(todo, function (m) { var cur = String(m.data.genre || '').trim(); return { genre: cur ? cur + ', ' + g : g }; }, 'Added ' + g + ' to');
     });
   }
   function bulkReleasedIn(ids, v) {
@@ -2952,12 +2990,8 @@ window.ReelAdmin = function (env) {
   // ---------- genre picker ----------
   // A fixed list so a typo can't create a new genre. Stored as "Crime, Thriller" (main genre first), which the
   // site's genre pages already read (app/main.js genreTags, scripts/build.mjs GENRE_RULES).
-  var GENRE_LIST = ['Action', 'Adventure', 'Animated', 'Anthology', 'Biopic', 'Black comedy', "Children's", 'Comedy', 'Coming-of-age',
-    'Crime', 'Devotional', 'Disaster', 'Documentary', 'Drama', 'Erotic', 'Family', 'Fantasy', 'Game show', 'Gangster', 'Heist', 'Historical',
-    'Horror', 'Horror comedy', 'Legal', 'Masala', 'Medical', 'Melodrama', 'Musical', 'Mystery', 'Mythological', 'Period', 'Political',
-    'Psychological', 'Quiz show', 'Reality', 'Romance', 'Romantic comedy', 'Satire', 'Sci-fi', 'Sitcom', 'Soap opera', 'Social', 'Sports',
-    'Spy', 'Superhero', 'Supernatural', 'Survival', 'Talk show', 'Teen', 'Thriller', 'War', 'Western'];
-  var GENRE_MAX = 3;
+  var GENRE_LIST = GEN.ALL;
+  var GENRE_MAX = 6;
   // Old free-text labels → list entries ("Romantic drama" → Romance, Drama). Used only to pre-select the picker.
   var GENRE_WORDS = [[/^rom-?com|^romantic comedy/, 'Romantic comedy'], [/^black comedy|^dark comedy/, 'Black comedy'], [/^horror comedy|^comedy horror/, 'Horror comedy'],
     [/coming-of-age/, 'Coming-of-age'], [/roman/, 'Romance'], [/biograph|biopic/, 'Biopic'], [/science|sci-fi/, 'Sci-fi'], [/sport/, 'Sports'], [/histor/, 'Historical'],
@@ -2978,10 +3012,8 @@ window.ReelAdmin = function (env) {
     });
     return out;
   }
-  // The site's browse genres a value appears under (same rules as app/main.js genreTags).
-  var BROWSE_RULES = [['Action', /action|spy|superhero|heist/], ['Comedy', /comed|rom-com/], ['Drama', /drama/], ['Thriller', /thriller|mystery|crime/], ['Horror', /horror/],
-    ['Romance', /roman|rom-com/], ['Family', /family/], ['Animated', /animat/], ['Biopic', /biograph|biopic/], ['Mythological', /myth|epic/], ['War', /war/], ['Sci-fi', /science|sci-fi/]];
-  function browseGenres(s) { s = String(s || '').toLowerCase(); return BROWSE_RULES.filter(function (r) { return r[1].test(s); }).map(function (r) { return r[0]; }); }
+  // The site's browse (top) genres a value appears under.
+  function browseGenres(s) { return GEN.tops(s); }
   function genreField() {
     var original = draft.genre || '';
     var picked = genreParts(original);
@@ -3001,14 +3033,14 @@ window.ReelAdmin = function (env) {
       if (picked.length < GENRE_MAX) {
         var sel = h('select', { class: 'in', 'aria-label': 'Add a genre', disabled: !canWrite },
           [h('option', { value: '', text: picked.length ? 'Add another genre…' : 'Choose a genre…' })].concat(
-            GENRE_LIST.filter(function (g) { return picked.indexOf(g) === -1; }).map(function (g) { return h('option', { value: g, text: g }); })));
+            genreGroups(function (g) { return g; }, function (g) { return picked.indexOf(g) !== -1; })));
         sel.addEventListener('change', function () { if (sel.value) { picked.push(sel.value); changed(); } });
         box.appendChild(sel);
       }
       var under = browseGenres(picked.join(', '));
       var oldNote = original && !exactOld && draft.genre === original ? 'Saved as “' + original + '”, which stays as it is unless you change the genres here. ' : '';
-      note.textContent = oldNote + 'Pick up to ' + GENRE_MAX + ', main genre first. ' +
-        (picked.length ? (under.length ? 'Listed under the site’s genre pages: ' + under.join(', ') + '.' : 'Not listed under any of the site’s genre pages.') : '');
+      note.textContent = oldNote + 'Pick up to ' + GENRE_MAX + ', main genre first: top genres or finer ones (indented). Visitors browse by top genre only. ' +
+        (picked.length ? (under.length ? 'Shows in Browse under: ' + under.join(', ') + '.' : 'Not under any top genre, so it won’t show on a genre page.') : '');
       pill.hidden = !!picked.length;
     }
     function changed() { draft.genre = picked.join(', '); touch(); draw(); }
