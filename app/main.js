@@ -778,6 +778,7 @@
       var gq = new URLSearchParams(location.search);
       S.gen.genre = S.param; S.gen.lang = gq.get('lang') || ''; S.gen.page = qPage();
     }
+    else if ((mm = path.match(/^\/category\/([a-z0-9-]+)$/))) { S.route = 'category'; S.param = mm[1]; }
     else if ((mm = path.match(/^\/year\/(\d{4})$/)) && +mm[1] >= 1900 && +mm[1] <= new Date().getFullYear() + 2) {
       S.route = 'year'; S.param = mm[1];
       S.yr.year = mm[1]; S.yr.lang = new URLSearchParams(location.search).get('lang') || ''; S.yr.page = qPage();
@@ -811,6 +812,7 @@
     else if (S.route === 'people') document.title = PEOPLE_TITLE;
     else if (S.route === 'genre') document.title = genreTitle(genreBySlug(S.param));
     else if (S.route === 'year') document.title = yearTitle(S.param);
+    else if (S.route === 'category') document.title = catPageTitle(homeLayout().bySlug[S.param]);
     else if (S.route === 'vids') document.title = VID_PAGES[S.param].t;
     else if (S.route === 'notfound') document.title = 'Page not found | MoodnFlix';
     else if (S.route === 'about') document.title = 'About MoodnFlix & How Scores Work';
@@ -957,6 +959,7 @@
     else if (S.route === 'people') drawPeople();
     else if (S.route === 'genre') drawGenre();
     else if (S.route === 'year') drawYear();
+    else if (S.route === 'category') drawCategory();
     else if (S.route === 'vids') drawVids();
     else if (S.route === 'video') drawVideo();
     else if (S.route === 'notfound') drawNotFound();
@@ -1836,7 +1839,7 @@
   function maxOpts(n) { var f = function (m) { return actOpts(m); }; f.max = n; return f; }
   function sectionOf(name) { return S.movies.filter(function (m) { return m.data.section === name; }); }
   function homeSection(name) { return sectionOf(name); }
-  // Titles the admin pins to the front of a homescreen row (Admin > Home rows); the rest keep their usual order after them.
+  // Titles the admin pins to the front of a homescreen row (Admin > Home page > Categories); the rest keep their usual order after them.
   // Keys: theatres, coming, ott (by section name too), trailers, songs, tvpromos.
   var ROW_KEYS = ['theatres', 'coming', 'ott', 'trailers', 'songs', 'tvpromos'], ROW_KEY = { 'In theatres': 'theatres', 'Coming soon': 'coming', 'On OTT': 'ott' };
   function rowPins(sec) {
@@ -1851,7 +1854,7 @@
     return a.sort(function (x, y) { return pos[x.m.id] - pos[y.m.id]; }).concat(b);
   }
   // Coming soon rows show titles with a release date; ones still TBA stay on Browse > Coming soon (last), unless pinned in Admin.
-  // A Coming soon title with no full release date (TBA) and not pinned in Admin > Home rows: left out of Coming soon lists.
+  // A Coming soon title with no full release date (TBA) and not pinned in Admin > Home page > Categories: left out of Coming soon lists.
   function soonTba(m) { return m.data.section === 'Coming soon' && !/^\d{4}-\d{2}-\d{2}$/.test(m.data.releaseDate || '') && rowPins('Coming soon').indexOf(m.id) === -1; }
   function withDate(list, sec) { var pins = rowPins(sec); return list.filter(function (m) { return /^\d{4}-\d{2}-\d{2}$/.test(m.data.releaseDate || '') || pins.indexOf(m.id) !== -1; }); }
   function pinFirst(list, ids) {
@@ -1909,29 +1912,89 @@
     var mine = myListRow();
     // Rows below the first screen are built as they come near it (lazySection): the home page holds thousands of
     // elements, and building them all at once kept phones busy just after the hero appeared.
-    [
-      tonightSection(),
-      lazySection(function () { return mine.length ? rowSection('My Watchlist', mine, { max: HOME_MAX, wlVerdict: true, upRowOnly: true }, h('span', { class: 'sub' }, [h('a', { href: '/my-list', text: 'See all' })])) : null; }, 0),
-      lazySection(function () { return trailerSection(); }, 2),
-      lazySection(function () { return rowSection('In theatres', pinFirst(homeSection('In theatres').slice().sort(function (a, b) {
+    // Every row by its key; Admin › Home page › Categories sets their order and hides rows (homeLayout).
+    var HOME_ROWS = {
+      'watchlist': function () { return lazySection(function () { return mine.length ? rowSection('My Watchlist', mine, { max: HOME_MAX, wlVerdict: true, upRowOnly: true }, h('span', { class: 'sub' }, [h('a', { href: '/my-list', text: 'See all' })])) : null; }, 0); },
+      'trailers': function () { return lazySection(function () { return trailerSection(); }, 2); },
+      'theatres': function () { return lazySection(function () { return rowSection('In theatres', pinFirst(homeSection('In theatres').slice().sort(function (a, b) {
         var ra = released(a), rb = released(b);
         if (ra !== rb) return ra ? -1 : 1;
         return ra ? (b.data.releaseDate || '').localeCompare(a.data.releaseDate || '') : (a.data.releaseDate || '').localeCompare(b.data.releaseDate || '');
-      }), rowPins('In theatres')), { book: true, max: 24, inTheatresList: true, seen3: true }, h('span', { class: 'sub' }, ['Now showing, plus this week’s releases · ', h('a', { href: '/browse/movies-in-theatres', text: 'All films in theatres' })])); }, 3),
-      lazySection(function () { return becauseListSection(); }, 1),
-      lazySection(function () { return songSection(); }, 7),
-      lazySection(function () { return rateSection(); }, 4),
-      lazySection(function () { return friendPicks.length ? rowSection('Rated by people you follow', friendPicks, actOpts) : null; }, 5),
-      lazySection(function () { return rowSection('Coming soon', pinFirst(withDate(homeSection('Coming soon'), 'Coming soon').sort(function (a, b) { return (a.data.releaseDate || '9999').localeCompare(b.data.releaseDate || '9999'); }), rowPins('Coming soon')), { dateBadge: true, upIcons: true, max: 24 }, seeAll('/browse/movies-coming-soon')); }, 6),
-      lazySection(function () { return recentOttSection(); }, 15),
-      lazySection(function () { return genreSection(); }, 8),
-      lazySection(function () { return rowSection('Streaming this year', streamingYearList(), { max: HOME_MAX, ottNew: true, ottMeta: streamingYearMeta, stream: true, seen3: true }, allStreamingLink()); }, 9),
-      lazySection(function () { return rowSection('TV shows', homeSection('TV shows'), maxOpts(HOME_MAX), seeAll('/browse/tv-shows')); }, 10),
-      lazySection(function () { return tvPromoSection(); }, 11),
-      lazySection(function () { return yearSection(); }, 12),
-      lazySection(function () { return rowSection('Catch up on 2025–26 releases', homeSection('Older releases').filter(function (m) { return (m.data.releaseDate || '') >= '2025' && nowPlayingOf(m.data) !== 'out'; }).sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || ''); }).slice(0, 30), { stream: true, seen3: true }, h('span', { class: 'sub' }, [h('a', { href: '/browse/movies', text: 'Browse all' })])); }, 13),
-      lazySection(function () { return langSection(); }, 14)
-    ].forEach(function (s) { if (s) v.appendChild(s); });
+      }), rowPins('In theatres')), { book: true, max: 24, inTheatresList: true, seen3: true }, h('span', { class: 'sub' }, ['Now showing, plus this week’s releases · ', h('a', { href: '/browse/movies-in-theatres', text: 'All films in theatres' })])); }, 3); },
+      'because': function () { return lazySection(function () { return becauseListSection(); }, 1); },
+      'songs': function () { return lazySection(function () { return songSection(); }, 7); },
+      'rate': function () { return lazySection(function () { return rateSection(); }, 4); },
+      'friends': function () { return lazySection(function () { return friendPicks.length ? rowSection('Rated by people you follow', friendPicks, actOpts) : null; }, 5); },
+      'coming': function () { return lazySection(function () { return rowSection('Coming soon', pinFirst(withDate(homeSection('Coming soon'), 'Coming soon').sort(function (a, b) { return (a.data.releaseDate || '9999').localeCompare(b.data.releaseDate || '9999'); }), rowPins('Coming soon')), { dateBadge: true, upIcons: true, max: 24 }, seeAll('/browse/movies-coming-soon')); }, 6); },
+      'recentott': function () { return lazySection(function () { return recentOttSection(); }, 15); },
+      'genres': function () { return lazySection(function () { return genreSection(); }, 8); },
+      'streaming': function () { return lazySection(function () { return rowSection('Streaming this year', streamingYearList(), { max: HOME_MAX, ottNew: true, ottMeta: streamingYearMeta, stream: true, seen3: true }, allStreamingLink()); }, 9); },
+      'tv': function () { return lazySection(function () { return rowSection('TV shows', homeSection('TV shows'), maxOpts(HOME_MAX), seeAll('/browse/tv-shows')); }, 10); },
+      'tvpromos': function () { return lazySection(function () { return tvPromoSection(); }, 11); },
+      'years': function () { return lazySection(function () { return yearSection(); }, 12); },
+      'catchup': function () { return lazySection(function () { return rowSection('Catch up on 2025–26 releases', homeSection('Older releases').filter(function (m) { return (m.data.releaseDate || '') >= '2025' && nowPlayingOf(m.data) !== 'out'; }).sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || ''); }).slice(0, 30), { stream: true, seen3: true }, h('span', { class: 'sub' }, [h('a', { href: '/browse/movies', text: 'Browse all' })])); }, 13); },
+      'languages': function () { return lazySection(function () { return langSection(); }, 14); }
+    };
+    var lay = homeLayout(), rows = [tonightSection()];
+    lay.order.forEach(function (k) {
+      if (lay.hidden[k]) return;
+      if (HOME_ROWS[k]) rows.push(HOME_ROWS[k]());
+      else if (lay.cats[k]) { var c = lay.cats[k]; rows.push(lazySection(function () { return catRow(c); }, k)); }
+    });
+    rows.forEach(function (s) { if (s) v.appendChild(s); });
+    v.appendChild(footer());
+  }
+  // ---------- home page layout and the admin's own categories (settings/layout, Admin › Home page › Categories) ----------
+  // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
+  // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
+  // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
+  var HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'because', 'songs', 'rate', 'friends', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
+  function cleanLayout(d) {
+    d = d || {};
+    var cats = {}, bySlug = {}, raw = d.cats && typeof d.cats === 'object' ? d.cats : {};
+    Object.keys(raw).forEach(function (id) {
+      var c = raw[id] || {}, name = typeof c.name === 'string' ? c.name.trim() : '', slug = catSlug(c.slug || name);
+      if (!name || !slug || bySlug[slug]) return;
+      var x = { key: 'c:' + id, id: id, name: name, slug: slug, intro: typeof c.intro === 'string' ? c.intro.trim() : '',
+        titles: Array.isArray(c.titles) ? c.titles.filter(function (t, i, a) { return typeof t === 'string' && a.indexOf(t) === i; }) : [] };
+      cats[x.key] = x; bySlug[slug] = x;
+    });
+    var known = function (k) { return HOME_DEFAULT.indexOf(k) !== -1 || !!cats[k]; }, order = [];
+    (Array.isArray(d.order) ? d.order : []).forEach(function (k) { if (typeof k === 'string' && known(k) && order.indexOf(k) === -1) order.push(k); });
+    HOME_DEFAULT.concat(Object.keys(cats)).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
+    var hidden = {}; (Array.isArray(d.hidden) ? d.hidden : []).forEach(function (k) { if (typeof k === 'string') hidden[k] = 1; });
+    return { order: order, hidden: hidden, cats: cats, bySlug: bySlug };
+  }
+  function homeLayout() { return S.layout || (S.layout = cleanLayout(window.RS_LAYOUT)); }
+  function catUrl(c) { return '/category/' + c.slug; }
+  function catTitles(c) { return c.titles.map(function (id) { return S.byId[id]; }).filter(Boolean); }
+  function catRow(c) {
+    var list = catTitles(c);
+    return list.length ? rowSection(c.name, list, maxOpts(HOME_MAX), seeAll(catUrl(c))) : null;
+  }
+  function catPageTitle(c) { return c ? c.name + ' | MoodnFlix' : 'MoodnFlix'; }
+  function drawCategory() {
+    var v = $('view-category');
+    if (!S.loaded && v.querySelector('[data-prerendered]')) return;
+    v.innerHTML = '';
+    var c = homeLayout().bySlug[S.param], col = yearCol(String((S.param || '').length));
+    if (!c) {
+      v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty', text: S.layoutLive ? 'This category isn’t on MoodnFlix any more.' : 'Loading…' })]));
+      if (S.layoutLive) setNoindex(true);
+      v.appendChild(footer()); return;
+    }
+    document.title = catPageTitle(c);
+    var list = catTitles(c);
+    v.appendChild(h('section', { class: 'ghero', style: '--g1:' + col[0] + ';--g2:' + col[1] }, [
+      h('nav', { class: 'gcrumbs', 'aria-label': 'Breadcrumb' }, [h('a', { href: '/', text: 'Home' }), ' › ', c.name]),
+      h('h1', { class: 'display', text: c.name }),
+      h('p', { text: c.intro || (S.loaded ? list.length + (list.length === 1 ? ' title' : ' titles') + ', picked by MoodnFlix.' : 'Loading…') })
+    ]));
+    if (!S.loaded) return;
+    var w = h('section', { class: 'wrapx', style: 'padding-top:18px', 'aria-label': c.name }); v.appendChild(w);
+    if (!list.length) w.appendChild(h('div', { class: 'empty', text: 'No titles here yet.' }));
+    else w.appendChild(h('div', { class: 'grid-posters' }, list.map(function (m) { return posterCard(m, actOpts(m)); })));
     v.appendChild(footer());
   }
   // ---------- genre landing pages: /genre/<slug> ----------
@@ -3506,7 +3569,7 @@
     if (x.cat === 'songs') return /soundtrack|score|bgm|\bost\b|theme/.test(k) ? 'Soundtrack' : 'Song';
     return /teaser/.test(k) ? 'Teaser' : /trailer/.test(k) ? 'Trailer' : /promo|precap|glimpse/.test(k) ? 'Promo' : /episode/.test(k) ? 'Episode' : /clip/.test(k) ? 'Clip' : x.cat === 'trailers' ? 'Trailer' : 'Play video';
   }
-  // TV Shows banner: shows with a banner image and a video. Pinned TV promotionals (Admin > Home rows) first, then shows
+  // TV Shows banner: shows with a banner image and a video. Pinned TV promotionals (Admin > Home page > Categories) first, then shows
   // still running, then those whose newest video is most recent. At most 8.
   function tvHeroPicks() {
     // Shows chosen in Admin > TV Shows banner, in that order; with none, the automatic pick below.
@@ -3551,7 +3614,7 @@
     return best;
   }
   // Movies page banner: movies chosen in Admin > Movies banner, in that order; with none, movies with a banner image and
-  // a song: pinned New songs (Admin > Home rows) first, then the newest songs. At most 8.
+  // a song: pinned New songs (Admin > Home page > Categories) first, then the newest songs. At most 8.
   function movieHeroPicks() {
     var chosen = (S.movFeatured || []).map(function (id) { return S.byId[id]; }).filter(function (m) { return m && !isTv(m); });
     if (chosen.length) return chosen;
@@ -6627,6 +6690,11 @@
       ROW_KEYS.forEach(function (k) { next[k] = ids(d[k]); was[k] = ids(prev[k]); });
       S.rowPins = next;
       if (JSON.stringify(next) !== JSON.stringify(was) && /^(home|browse|movies|title|vids)$/.test(S.route)) render();
+    }, function () {});
+    db.doc('settings/layout').onSnapshot(function (snap) {
+      var was = JSON.stringify(homeLayout()), next = cleanLayout(snap.exists ? snap.data() : {}), first = !S.layoutLive;
+      S.layout = next; S.layoutLive = true;
+      if ((JSON.stringify(next) !== was && S.route === 'home') || (S.route === 'category' && (first || JSON.stringify(next) !== was))) render();
     }, function () {});
     db.doc('settings/popular').onSnapshot(function (snap) {
       var d = snap.exists ? snap.data() : {};

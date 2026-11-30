@@ -296,11 +296,30 @@ function pinFirst(list, ids) {
   return list.filter(m => pos.has(m.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id)).concat(list.filter(m => !pos.has(m.id)));
 }
 
+// The home page's row order, hidden rows and the admin's own categories (settings/layout, Admin › Home page › Categories).
+// Same rules as app/main.js cleanLayout: built-in rows keep their keys, a category is 'c:<id>' and gets a page at /category/<slug>.
+const HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'because', 'songs', 'rate', 'friends', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+const catSlug = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+function cleanLayout(d) {
+  d = d || {};
+  const cats = {}, seen = new Set(), raw = d.cats && typeof d.cats === 'object' ? d.cats : {};
+  for (const id of Object.keys(raw)) {
+    const c = raw[id] || {}, name = typeof c.name === 'string' ? c.name.trim().slice(0, 80) : '', slug = catSlug(c.slug || name);
+    if (!name || !slug || seen.has(slug)) continue;
+    seen.add(slug);
+    cats[id] = { name, slug, intro: typeof c.intro === 'string' ? c.intro.trim().slice(0, 300) : '', titles: Array.isArray(c.titles) ? [...new Set(c.titles.filter(t => typeof t === 'string'))] : [] };
+  }
+  const known = k => HOME_DEFAULT.includes(k) || (k.startsWith('c:') && cats[k.slice(2)]), order = [];
+  (Array.isArray(d.order) ? d.order : []).forEach(k => { if (typeof k === 'string' && known(k) && !order.includes(k)) order.push(k); });
+  HOME_DEFAULT.concat(Object.keys(cats).map(id => 'c:' + id)).forEach(k => { if (!order.includes(k)) order.push(k); });
+  return { order, hidden: (Array.isArray(d.hidden) ? d.hidden : []).filter(k => typeof k === 'string' && known(k)), cats };
+}
+
 // The home page's featured titles (settings/home, set in the admin panel), so the hero is right before Firestore loads.
 const cleanIds = a => Array.isArray(a) ? a.filter(x => typeof x === 'string' && x).slice(0, 50) : [];
 // Returns { movies, people, verdicts, rows, buttons, featured, builtAt, fullAt, source }.
 async function loadData() {
-  if (process.env.FIXTURE) { const f = loadFixture(process.env.FIXTURE); return { ...f, rows: cleanRows(f.rows), buttons: cleanBtns(f.buttons), featured: cleanIds(f.featured), builtAt: new Date().toISOString(), fullAt: new Date().toISOString(), source: 'fixture' }; }
+  if (process.env.FIXTURE) { const f = loadFixture(process.env.FIXTURE); return { ...f, rows: cleanRows(f.rows), layout: cleanLayout(f.layout), buttons: cleanBtns(f.buttons), featured: cleanIds(f.featured), builtAt: new Date().toISOString(), fullAt: new Date().toISOString(), source: 'fixture' }; }
   // scripts/catalogue-seed.json (if present) stands in for the live file on the very first deploy.
   let prev = await previousCatalogue();
   const seedFile = path.join(ROOT, 'scripts', 'catalogue-seed.json');
@@ -311,7 +330,7 @@ async function loadData() {
   try {
     if (fresh) {
       const since = new Date(Date.parse(prev.builtAt) - 3600 * 1000).toISOString();
-      const [dm, dp, del, verdicts, rows, btns, home] = await Promise.all([db.changedSince('movies', since), db.changedSince('people', since), db.get('settings/deleted'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null)]);
+      const [dm, dp, del, verdicts, rows, btns, home, lay] = await Promise.all([db.changedSince('movies', since), db.changedSince('people', since), db.get('settings/deleted'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null), db.get('settings/layout').catch(() => null)]);
       const tomb = { movies: {}, people: {} }; ((del && del.data) || {}).movies?.forEach(x => x && x.id && (tomb.movies[x.id] = x.at || ''));
       ((del && del.data) || {}).people?.forEach(x => x && x.id && (tomb.people[x.id] = x.at || ''));
       const merge = (baseList, delta, t) => {
@@ -320,23 +339,23 @@ async function loadData() {
       };
       const p = fromPrev();
       console.log(`[seo] incremental: ${dm.length} titles and ${dp.length} people changed since ${since}; ${db.reads} reads`);
-      return { movies: merge(p.movies, dm, tomb.movies), people: merge(p.people, dp, tomb.people), verdicts, rows: cleanRows(rows && rows.data), buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: prev.fullAt, source: 'incremental' };
+      return { movies: merge(p.movies, dm, tomb.movies), people: merge(p.people, dp, tomb.people), verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: prev.fullAt, source: 'incremental' };
     }
-    const [movies, people, verdicts, rows, btns, home] = await Promise.all([db.list('movies'), db.list('people'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null)]);
+    const [movies, people, verdicts, rows, btns, home, lay] = await Promise.all([db.list('movies'), db.list('people'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null), db.get('settings/layout').catch(() => null)]);
     console.log(`[seo] full read: ${db.reads} reads`);
-    return { movies, people, verdicts, rows: cleanRows(rows && rows.data), buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: started, source: 'full' };
+    return { movies, people, verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: started, source: 'full' };
   } catch (e) {
     if (!prev) throw e;
     // Keep builtAt from the previous file so the app still asks for every change made since then.
     console.warn('[seo] Firestore unavailable (' + e.message + '); reusing the live catalogue.json from ' + prev.builtAt);
-    return { ...fromPrev(), verdicts: [], rows: cleanRows(prev.rows), buttons: cleanBtns(prev.buttons), featured: cleanIds(prev.featured), builtAt: prev.builtAt, fullAt: prev.fullAt, source: 'previous' };
+    return { ...fromPrev(), verdicts: [], rows: cleanRows(prev.rows), layout: cleanLayout(prev.layout), buttons: cleanBtns(prev.buttons), featured: cleanIds(prev.featured), builtAt: prev.builtAt, fullAt: prev.fullAt, source: 'previous' };
   }
 }
 
 function loadFixture(file) {
   const j = JSON.parse(fs.readFileSync(file, 'utf8'));
   const wrap = (arr) => (arr || []).map(x => x.data ? x : { id: x.id, data: Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'id')), updated: x.updated || '' });
-  return { movies: wrap(j.movies), people: wrap(j.people), verdicts: wrap(j.verdicts), rows: j.rows, buttons: j.buttons, featured: j.featured };
+  return { movies: wrap(j.movies), people: wrap(j.people), verdicts: wrap(j.verdicts), rows: j.rows, layout: j.layout, buttons: j.buttons, featured: j.featured };
 }
 
 // ---------- output helpers ----------
@@ -951,7 +970,7 @@ async function main() {
   }
 
   // compact and slim are defined above the title pages, which use them for each page's seed.
-  const cat = { builtAt: data.builtAt, fullAt: data.fullAt, rows: data.rows, buttons: data.buttons, featured: data.featured || [],
+  const cat = { builtAt: data.builtAt, fullAt: data.fullAt, rows: data.rows, layout: data.layout, buttons: data.buttons, featured: data.featured || [],
     movies: data.movies.filter(m => m.data).map(m => ({ id: m.id, data: slim(m.data) })),
     people: Object.fromEntries(data.people.filter(p => p.data).map(p => [p.id, compact(p.data)])) };
   write('catalogue.json', JSON.stringify(cat));
@@ -1043,6 +1062,11 @@ async function main() {
   // As on the site: the home row lists titles with a release date (TBA ones only when pinned); the link counts them all.
   homeBody += block('Coming soon', bySection['Coming soon'].filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.data.releaseDate || '') || (data.rows.coming || []).includes(m.id)).slice(0, 18).map(titleLi), ['/browse/movies-coming-soon', 'All ' + bySection['Coming soon'].length + ' coming soon →']);
   homeBody += block('On OTT', bySection['On OTT'].slice(0, 18).map(titleLi), ['/browse/movies-on-ott', 'All ' + bySection['On OTT'].length + ' on OTT →']);
+  { const byId = new Map(movies.map(m => [m.id, m]));
+    data.layout.order.filter(k => k.startsWith('c:') && !data.layout.hidden.includes(k)).forEach(k => {
+      const c = data.layout.cats[k.slice(2)], list = c.titles.map(t => byId.get(t)).filter(Boolean);
+      if (list.length) homeBody += block(c.name, list.slice(0, 18).map(titleLi), ['/category/' + c.slug, 'All ' + list.length + ' →']);
+    }); }
   homeBody += block('Recently released', movies.filter(released).filter(m => sectionOf(m) === 'Older releases').sort(newest).slice(0, 18).map(titleLi), ['/browse/movies', 'All movies →']);
   homeBody += block('Popular people', hubPeople.slice(0, 24).map(personLi), ['/people', 'All ' + hubPeople.length + ' people →']);
   homeBody += '<h2>Browse</h2><ul>' + HUBS.map(h => '<li><a href="/browse/' + h[0] + '">' + h[1] + '</a> <span class="note">' + bySection[h[1]].length + '</span></li>').join('') +
@@ -1139,6 +1163,21 @@ async function main() {
     writeHub('year/' + y + '.html', { title: 'Indian Movies of ' + y + ' | MoodnFlix', description: clip(desc, 158), canonical: '/year/' + y, ogPath: '/year/' + y, route: 'year', body,
       jsonld: [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: 'Browse', item: SITE + '/browse' }, { '@type': 'ListItem', position: 3, name: y, item: SITE + '/year/' + y }] }] });
     sitemap.push({ loc: '/year/' + y, pri: +y >= thisYear - 9 ? '0.7' : '0.5' });
+  }
+
+  // The admin's own categories: /category/<slug>, titles in the admin's order (Admin › Home page › Categories).
+  // A page with fewer than CAT_MIN published titles is kept out of Google (noindex, not in the sitemap) until it grows.
+  const CAT_MIN = 4, pubById = new Map(movies.map(m => [m.id, m]));
+  for (const id of Object.keys(data.layout.cats)) {
+    const c = data.layout.cats[id], list = c.titles.map(t => pubById.get(t)).filter(Boolean), url = '/category/' + c.slug;
+    const desc = c.intro || (c.name + ': ' + list.length + ' Indian movie' + (list.length === 1 ? '' : 's') + ' and series picked by MoodnFlix' + (list.length ? ', including ' + list.slice(0, 3).map(m => m.data.title).join(', ') : '') + '.');
+    const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › ' + esc(c.name) + '</nav><h1>' + esc(c.name) + '</h1><p>' + esc(desc) + '</p>' + (list.length ? '<ol>' + list.map(titleLi).join('') + '</ol>' : '<p>No titles here yet.</p>');
+    const indexed = list.length >= CAT_MIN;
+    writeHub('category/' + c.slug + '.html', { title: (c.name + ' | MoodnFlix').length <= 60 ? c.name + ' | MoodnFlix' : clip(c.name, 60), description: clip(desc, 158), canonical: url, ogPath: url, route: 'category', body,
+      robots: indexed ? undefined : 'noindex,follow',
+      jsonld: [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: c.name, item: SITE + url }] },
+        { '@context': 'https://schema.org', '@type': 'ItemList', name: c.name, numberOfItems: list.length, itemListElement: list.slice(0, 100).map((m, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + movieUrl(m) })) }] });
+    if (indexed) sitemap.push({ loc: url, lastmod: pageDate(url, c.name + '\n' + desc + '\n' + body), pri: '0.6' });
   }
 
   // Language landing pages (same paths as app/main.js parseLanding):
@@ -1548,7 +1587,7 @@ async function main() {
   const stats = { lang: {}, year: {} };
   movies.forEach(m => { if (isTv(m.data)) return; const l = String(m.data.languages || '').split(/[,;]/)[0].trim(), y = String(m.data.releaseDate || '').slice(0, 4);
     if (/^[A-Za-z]+$/.test(l)) stats.lang[l] = (stats.lang[l] || 0) + 1; if (/^\d{4}$/.test(y)) stats.year[y] = (stats.year[y] || 0) + 1; });
-  const catJs = 'window.RS_CAT=' + JSON.stringify(hashed['/catalogue.json']) + ';window.RS_CAT_CORE=' + JSON.stringify(hashed['/catalogue-core.json']) + ';window.RS_CAT_OLD=' + JSON.stringify(hashed['/catalogue-older.json']) + ';window.RS_STATS=' + JSON.stringify(stats) + ';window.RS_ROWS=' + JSON.stringify(data.rows) + ';window.RS_FEATURED=' + JSON.stringify(data.featured || []) + ';' + HERO_JS + 'window.RS_BTNS=' + JSON.stringify(data.buttons) + ';window.RS_NEWS=' + JSON.stringify(newsSorted.slice(0, 300).map(p => ({ kind: postKind(p), slug: p.slug, title: p.title, publishedAt: p.publishedAt || '', coverUrl: p.coverUrl || '', coverAlt: p.coverAlt || '', titles: Array.isArray(p.titles) ? p.titles : [] }))).replace(/</g, '\\u003c') + ';\n';
+  const catJs = 'window.RS_CAT=' + JSON.stringify(hashed['/catalogue.json']) + ';window.RS_CAT_CORE=' + JSON.stringify(hashed['/catalogue-core.json']) + ';window.RS_CAT_OLD=' + JSON.stringify(hashed['/catalogue-older.json']) + ';window.RS_STATS=' + JSON.stringify(stats) + ';window.RS_ROWS=' + JSON.stringify(data.rows) + ';window.RS_LAYOUT=' + JSON.stringify(data.layout).replace(/</g, '\\u003c') + ';window.RS_FEATURED=' + JSON.stringify(data.featured || []) + ';' + HERO_JS + 'window.RS_BTNS=' + JSON.stringify(data.buttons) + ';window.RS_NEWS=' + JSON.stringify(newsSorted.slice(0, 300).map(p => ({ kind: postKind(p), slug: p.slug, title: p.title, publishedAt: p.publishedAt || '', coverUrl: p.coverUrl || '', coverAlt: p.coverAlt || '', titles: Array.isArray(p.titles) ? p.titles : [] }))).replace(/</g, '\\u003c') + ';\n';
   const catPtr = '/assets/cat-' + crypto.createHash('sha256').update(catJs).digest('hex').slice(0, 10) + '.js';
   fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true }); fs.writeFileSync(path.join(OUT, catPtr), catJs);
   const htmlFiles = []; (function walk(dir) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) { if (e.name !== 'assets') walk(f); } else if (e.name.endsWith('.html') && e.name !== 'setup.html') htmlFiles.push(f); } })(OUT);

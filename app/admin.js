@@ -1192,7 +1192,7 @@ window.ReelAdmin = function (env) {
     }
     return list; // coming, ott: movies arrive in the site's own order (by the order field)
   }
-  function renderRowsCount() { var el = $('rowsCount'); if (el) el.textContent = rowsLoaded ? String(ROW_KEYS.reduce(function (n, k) { return n + livePins(k).length; }, 0)) : ''; }
+  function renderRowsCount() { renderCatCount(); } // the nav count is the number of categories made here
   function writeRows(key, ids, msg) {
     if (rowsWriting) { setStatus('Still saving, try again in a moment.'); return; }
     var next = {}; ROW_KEYS.forEach(function (k) { next[k] = livePins(k); });
@@ -1206,8 +1206,9 @@ window.ReelAdmin = function (env) {
   function filmMeta(d) { return [fmtDate(d.releaseDate), langsOf(d).slice(0, 2).join(', ')].filter(Boolean).join(' · '); }
   function renderRows() {
     var main = $('main'); main.innerHTML = '';
-    main.appendChild(h('section', { class: 'card' }, [
-      h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'Homescreen rows' }), h('h1', { text: 'Home rows' })])]),
+    renderLayoutCards(main);
+    main.appendChild(h('section', { class: 'card', id: 'rows-pins' }, [
+      h('div', { class: 'head' }, [h('h2', { text: 'Pin titles in built-in rows' })]),
       h('div', { class: 'note', text: 'Pin titles to the front of a homescreen row. They show first, in this order, everywhere that row appears: the homescreen, Browse, the language pages, and the Show all pages for trailers, songs and TV promotionals. Everything else follows in the usual order, so new titles still appear without you doing anything. A pin is dropped when the title no longer belongs in the row (a Coming soon film releases, a film leaves theatres or OTT, or its trailer or songs are removed). Visitors who pick a language see your pins for that language first.' }),
       h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px' }, ROWS.map(function (r) {
         var n = livePins(r[0]).length;
@@ -1286,6 +1287,216 @@ window.ReelAdmin = function (env) {
         on: { click: function () { rowsShowAll[key] = !rowsShowAll[key]; renderRows(); } } }));
       main.appendChild(card);
     });
+  }
+  // ---------- Categories: the home page's rows in order, hidden rows, and categories the admin makes ----------
+  // settings/layout { order: [keys], hidden: [keys], cats: { <id>: { name, slug, intro, titles: [ids] } }, updatedAt }.
+  // Built-in rows keep the keys below (app/main.js HOME_DEFAULT, scripts/build.mjs HOME_DEFAULT); a category is 'c:<id>',
+  // shown as a home row and on its own page, /category/<slug>, with its titles in the order set here.
+  // [key, name on the site, kind, pin key (Pin titles card below), what it is]
+  var HOME_BUILTIN = [
+    ['watchlist', 'My Watchlist', 'personal', '', 'The visitor’s own watchlist'],
+    ['trailers', 'New trailers', 'auto', 'trailers', ''],
+    ['theatres', 'In theatres', 'auto', 'theatres', ''],
+    ['because', 'Picked for you', 'personal', '', 'Suggestions from the visitor’s watchlist and verdicts'],
+    ['songs', 'New songs', 'auto', 'songs', ''],
+    ['rate', 'Seen these? Give your verdict', 'personal', '', 'Titles the visitor may have seen'],
+    ['friends', 'Rated by people you follow', 'personal', '', ''],
+    ['coming', 'Coming soon', 'auto', 'coming', ''],
+    ['recentott', 'Released recently on OTT', 'auto', '', ''],
+    ['genres', 'Genres', 'auto', '', 'Genre tiles'],
+    ['streaming', 'Streaming this year', 'auto', 'ott', ''],
+    ['tv', 'TV shows', 'auto', '', ''],
+    ['tvpromos', 'New TV promotionals', 'auto', 'tvpromos', ''],
+    ['years', 'Movies by year', 'auto', '', 'Year tiles'],
+    ['catchup', 'Catch up on 2025–26 releases', 'auto', '', ''],
+    ['languages', 'Movies by language', 'auto', '', 'Language tiles']
+  ];
+  var layRaw = {}, layLoaded = false, layWriting = false, layDragging = false, catEd = null;
+  function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
+  function builtin(key) { return HOME_BUILTIN.filter(function (b) { return b[0] === key; })[0]; }
+  // Same rules as app/main.js cleanLayout, with cats kept by id as stored.
+  function layNow() {
+    var d = layRaw || {}, cats = {}, raw = d.cats && typeof d.cats === 'object' ? d.cats : {};
+    Object.keys(raw).forEach(function (id) {
+      var c = raw[id] || {}, name = typeof c.name === 'string' ? c.name.trim() : '';
+      if (!name) return;
+      cats[id] = { name: name, slug: catSlug(c.slug || name), intro: typeof c.intro === 'string' ? c.intro : '',
+        titles: Array.isArray(c.titles) ? c.titles.filter(function (t, i, a) { return typeof t === 'string' && a.indexOf(t) === i; }) : [] };
+    });
+    var known = function (k) { return !!builtin(k) || (k.slice(0, 2) === 'c:' && !!cats[k.slice(2)]); }, order = [];
+    (Array.isArray(d.order) ? d.order : []).forEach(function (k) { if (typeof k === 'string' && known(k) && order.indexOf(k) === -1) order.push(k); });
+    HOME_BUILTIN.map(function (b) { return b[0]; }).concat(Object.keys(cats).map(function (id) { return 'c:' + id; })).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
+    var hidden = (Array.isArray(d.hidden) ? d.hidden : []).filter(function (k, i, a) { return typeof k === 'string' && known(k) && a.indexOf(k) === i; });
+    return { order: order, hidden: hidden, cats: cats };
+  }
+  function renderCatCount() { var el = $('rowsCount'); if (el) { var n = Object.keys(layNow().cats).length; el.textContent = layLoaded && n ? String(n) : ''; } }
+  function writeLayout(next, msg, after) {
+    if (layWriting) { setStatus('Still saving, try again in a moment.'); return; }
+    layWriting = true; layRaw = next; renderCatCount(); if (rowsMode) renderRows();
+    var body = JSON.parse(JSON.stringify(next)); body.updatedAt = new Date().toISOString();
+    db.doc('settings/layout').set(body).then(function () {
+      layWriting = false; setStatus(msg || 'Home page saved');
+      if (after) after();
+    }).catch(function (e) { layWriting = false; setStatus('Couldn’t save' + (e && e.message ? ': ' + e.message : '') + '.'); });
+  }
+  function catTitleCount(c) { var ok = {}; movies.forEach(function (m) { if (m.data.published !== false) ok[m.id] = 1; }); return c.titles.filter(function (id) { return ok[id]; }).length; }
+  function renderLayoutCards(main) {
+    var lay = layNow(), order = lay.order;
+    var rowStyle = 'display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)';
+    main.appendChild(h('section', { class: 'card' }, [
+      h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'Home page' }), h('h1', { text: 'Categories' })]),
+        h('button', { type: 'button', class: 'btn primary', text: '+ New category', disabled: !canWrite || !layLoaded, on: { click: function () {
+          catEd = { id: '', name: '', slug: '', intro: '', titles: [], slugTouched: false };
+          renderRows(); var n = $('catName'); if (n) { n.focus(); n.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        } } })]),
+      h('div', { class: 'note', text: 'The rows on the home page, top to bottom. Drag a row or use ↑ ↓ to move it, and Hide to take it off the home page. The banner and “Your 3 for tonight” always stay at the top. Personal rows only show for signed-in visitors who have something in them. A category you make shows as a row here and has its own page with a See all link.' })
+    ]));
+    if (catEd) main.appendChild(catEditor(lay));
+    var card = h('section', { class: 'card', id: 'layOrder' }, [h('div', { class: 'head' }, [h('h2', { text: 'Home page rows' }),
+      h('span', { class: 'sub', text: layLoaded ? order.length - lay.hidden.length + ' shown · ' + lay.hidden.length + ' hidden' : 'Loading…' })])]);
+    var list = h('div', { class: 'rows' }), dragFrom = null;
+    function save(nextOrder, nextHidden, msg) { var n = { order: nextOrder, hidden: nextHidden, cats: lay.cats }; writeLayout(n, msg); }
+    function move(from, to) { if (to < 0 || to >= order.length || from === to) return; var n = order.slice(), x = n.splice(from, 1)[0]; n.splice(to, 0, x); save(n, lay.hidden, 'Order saved'); }
+    order.forEach(function (key, i) {
+      var b = builtin(key), c = b ? null : lay.cats[key.slice(2)], hid = lay.hidden.indexOf(key) !== -1;
+      var name = b ? b[1] : c.name, n = c ? catTitleCount(c) : 0;
+      var tag = b ? (b[2] === 'personal' ? 'Personal' : 'Built-in') : 'Your category · ' + n + (n === 1 ? ' title' : ' titles') + (n ? '' : ' (not shown until it has one)');
+      var acts = [
+        h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move ' + name + ' up', text: '↑', disabled: i === 0 || !canWrite, on: { click: function () { move(i, i - 1); } } }),
+        h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move ' + name + ' down', text: '↓', disabled: i === order.length - 1 || !canWrite, on: { click: function () { move(i, i + 1); } } }),
+        h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(!hid), text: hid ? 'Show' : 'Hide', disabled: !canWrite, on: { click: function () {
+          save(order, hid ? lay.hidden.filter(function (x) { return x !== key; }) : lay.hidden.concat([key]), hid ? name + ' is back on the home page' : name + ' hidden from the home page');
+        } } })
+      ];
+      if (b && b[3]) acts.push(h('button', { type: 'button', class: 'btn small', text: 'Pin titles', on: { click: function () { var t = $('rows-' + b[3]); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } }));
+      if (c) {
+        acts.push(h('button', { type: 'button', class: 'btn small', text: 'Edit', disabled: !canWrite, on: { click: function () {
+          catEd = { id: key.slice(2), name: c.name, slug: c.slug, intro: c.intro, titles: c.titles.slice(), slugTouched: true };
+          renderRows(); var e = $('catEditor'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } } }));
+        acts.push(h('a', { class: 'btn small', href: '/category/' + c.slug, target: '_blank', rel: 'noopener', style: 'text-decoration:none', text: 'View' }));
+        acts.push(h('button', { type: 'button', class: 'btn small danger', text: 'Delete', disabled: !canWrite, on: { click: function () {
+          askConfirm('Delete “' + c.name + '”?', 'Its row leaves the home page now, and its page (/category/' + c.slug + ') goes after the next build. The titles in it aren’t changed.', 'Delete', true).then(function (yes) {
+            if (!yes) return;
+            var cats = JSON.parse(JSON.stringify(lay.cats)); delete cats[key.slice(2)];
+            if (catEd && catEd.id === key.slice(2)) catEd = null;
+            writeLayout({ order: order.filter(function (x) { return x !== key; }), hidden: lay.hidden.filter(function (x) { return x !== key; }), cats: cats }, 'Category deleted');
+          });
+        } } }));
+      }
+      var row = h('div', { class: 'rowpin', draggable: canWrite ? 'true' : 'false', style: rowStyle + ';cursor:' + (canWrite ? 'grab' : 'default') }, [
+        h('span', { 'aria-hidden': 'true', style: 'color:var(--dim);font-size:18px;letter-spacing:-2px;user-select:none', text: '⋮⋮' }),
+        h('span', { style: 'font-family:Anton,"Anton Fallback",Impact,sans-serif;font-size:20px;width:28px;text-align:center;color:var(--accent)', text: String(i + 1) }),
+        h('span', { style: 'flex:1;min-width:180px' + (hid ? ';opacity:.5' : '') }, [h('span', { style: 'font-weight:600', text: name }), hid ? h('span', { class: 'note', style: 'margin-left:8px', text: 'Hidden' }) : null,
+          h('div', { class: 'note', text: tag + (b && b[4] ? ' · ' + b[4] : '') })]),
+        h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, acts)
+      ]);
+      row.addEventListener('dragstart', function (e) { dragFrom = i; layDragging = true; row.style.opacity = '.4'; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); } catch (x) {} });
+      row.addEventListener('dragend', function () { row.style.opacity = ''; layDragging = false; list.querySelectorAll('.rowpin').forEach(function (x) { x.style.boxShadow = ''; }); });
+      row.addEventListener('dragover', function (e) { if (dragFrom === null) return; e.preventDefault(); var bx = row.getBoundingClientRect(), aft = e.clientY > bx.top + bx.height / 2; list.querySelectorAll('.rowpin').forEach(function (x) { x.style.boxShadow = ''; }); row.style.boxShadow = aft ? '0 3px 0 var(--accent)' : '0 -3px 0 var(--accent)'; });
+      row.addEventListener('drop', function (e) {
+        e.preventDefault(); if (dragFrom === null) return;
+        var bx = row.getBoundingClientRect(), to = i + (e.clientY > bx.top + bx.height / 2 ? 1 : 0);
+        if (dragFrom < to) to--;
+        var f = dragFrom; dragFrom = null; layDragging = false; move(f, to);
+      });
+      list.appendChild(row);
+    });
+    card.appendChild(list);
+    main.appendChild(card);
+  }
+  // The new / edit category form. catEd holds what's typed, so redraws (a save elsewhere, live updates) keep it.
+  function catEditor(lay) {
+    var E = catEd, isNew = !E.id, byId = {};
+    movies.forEach(function (m) { byId[m.id] = m; });
+    var card = h('section', { class: 'card', id: 'catEditor' }, [h('div', { class: 'head' }, [h('h2', { text: isNew ? 'New category' : 'Edit “' + E.name + '”' })])]);
+    var err = h('div', { class: 'err', hidden: true });
+    var nameIn = h('input', { class: 'in', id: 'catName', value: E.name, maxlength: '80', placeholder: 'e.g. Best Malayalam thrillers', autocomplete: 'off' });
+    var slugIn = h('input', { class: 'in', id: 'catSlug', value: E.slug, maxlength: '60', autocomplete: 'off', style: 'flex:1;min-width:160px' });
+    var introIn = h('textarea', { class: 'in', id: 'catIntro', rows: '2', maxlength: '300', placeholder: 'A line or two about the list. Shown on its page and used as its description in Google.' });
+    introIn.value = E.intro || '';
+    nameIn.addEventListener('input', function () { E.name = nameIn.value; if (!E.slugTouched) { E.slug = catSlug(E.name); slugIn.value = E.slug; } });
+    slugIn.addEventListener('input', function () { E.slugTouched = true; E.slug = slugIn.value; });
+    slugIn.addEventListener('blur', function () { E.slug = catSlug(slugIn.value); slugIn.value = E.slug; });
+    introIn.addEventListener('input', function () { E.intro = introIn.value; });
+    card.appendChild(h('div', { class: 'field' }, [h('label', { class: 'l', for: 'catName', text: 'Name (the row’s heading and the page title)' }), nameIn]));
+    card.appendChild(h('div', { class: 'field' }, [h('label', { class: 'l', for: 'catSlug', text: 'Page address' }),
+      h('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap' }, [h('span', { class: 'note', text: 'moodnflix.com/category/' }), slugIn])]));
+    card.appendChild(h('div', { class: 'field' }, [h('label', { class: 'l', for: 'catIntro', text: 'Intro (optional)' }), introIn]));
+    // add titles
+    var labels = {}, pickable = movies.filter(function (m) { return E.titles.indexOf(m.id) === -1 && m.data.title; });
+    var dl = h('datalist', { id: 'catDl' }, pickable.map(function (m) {
+      var y = (m.data.releaseDate || '').slice(0, 4), t = m.data.title + (y ? ' (' + y + ')' : '');
+      if (labels[t.toLowerCase()]) t += ' · ' + (langsOf(m.data)[0] || m.id);
+      labels[t.toLowerCase()] = m.id; return h('option', { value: t });
+    }));
+    var addIn = h('input', { class: 'in', id: 'catAdd', list: 'catDl', placeholder: 'Type a movie or show…', autocomplete: 'off' });
+    var addErr = h('div', { class: 'err', hidden: true });
+    function doAdd() {
+      var v = addIn.value.trim().toLowerCase(), id = labels[v];
+      if (!id) { var hit = pickable.filter(function (m) { return (m.data.title || '').toLowerCase() === v; }); if (hit.length === 1) id = hit[0].id; }
+      addErr.hidden = true;
+      if (!v) { addErr.hidden = false; addErr.textContent = 'Type a title first.'; return; }
+      if (!id) { addErr.hidden = false; addErr.textContent = 'No title called “' + addIn.value.trim() + '”. Pick one from the list.'; return; }
+      E.titles.push(id); renderRows(); var a = $('catAdd'); if (a) a.focus();
+    }
+    addIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doAdd(); } });
+    card.appendChild(h('div', { class: 'field' }, [h('label', { class: 'l', for: 'catAdd', text: 'Add titles' }),
+      h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, [h('span', { style: 'flex:1;min-width:220px' }, [addIn, dl]), h('button', { type: 'button', class: 'btn', text: 'Add', on: { click: doAdd } })]), addErr]));
+    var rowStyle = 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)';
+    var list = h('div', { class: 'rows' }), dragFrom = null, ids = E.titles.filter(function (id) { return byId[id]; });
+    E.titles = ids;
+    function move(from, to) { if (to < 0 || to >= ids.length || from === to) return; var x = ids.splice(from, 1)[0]; ids.splice(to, 0, x); renderRows(); }
+    if (!ids.length) list.appendChild(h('div', { class: 'empty', style: 'padding:16px', text: 'No titles yet. The row and page show them in the order you set here.' }));
+    ids.forEach(function (id, i) {
+      var m = byId[id], d = m.data, poster = safeUrl(d.posterUrl), off = d.published === false;
+      var row = h('div', { class: 'rowpin', draggable: 'true', style: rowStyle + ';cursor:grab' + (off ? ';opacity:.6' : '') }, [
+        h('span', { 'aria-hidden': 'true', style: 'color:var(--dim);font-size:18px;letter-spacing:-2px;user-select:none', text: '⋮⋮' }),
+        h('span', { style: 'font-family:Anton,"Anton Fallback",Impact,sans-serif;font-size:20px;width:28px;text-align:center;color:var(--accent)', text: String(i + 1) }),
+        poster ? h('img', { src: poster, alt: '', loading: 'lazy', style: 'width:34px;height:50px;object-fit:cover;border-radius:6px' }) : h('span', { style: 'width:34px;height:50px;border-radius:6px;background:var(--panel2)' }),
+        h('span', { style: 'flex:1;min-width:160px' }, [h('a', { href: titleHref(m), style: 'font-weight:600', text: d.title || 'Untitled' }),
+          h('div', { class: 'note', text: [filmMeta(d), off ? 'Unpublished, not shown until you publish it' : ''].filter(Boolean).join(' · ') })]),
+        h('span', { style: 'display:flex;gap:6px' }, [
+          h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move ' + d.title + ' up', text: '↑', disabled: i === 0, on: { click: function () { move(i, i - 1); } } }),
+          h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move ' + d.title + ' down', text: '↓', disabled: i === ids.length - 1, on: { click: function () { move(i, i + 1); } } }),
+          h('button', { type: 'button', class: 'btn small danger', text: 'Remove', on: { click: function () { E.titles = ids.filter(function (x) { return x !== id; }); renderRows(); } } })
+        ])
+      ]);
+      row.addEventListener('dragstart', function (e) { dragFrom = i; layDragging = true; row.style.opacity = '.4'; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); } catch (x) {} });
+      row.addEventListener('dragend', function () { row.style.opacity = off ? '.6' : ''; layDragging = false; list.querySelectorAll('.rowpin').forEach(function (x) { x.style.boxShadow = ''; }); });
+      row.addEventListener('dragover', function (e) { if (dragFrom === null) return; e.preventDefault(); var bx = row.getBoundingClientRect(), aft = e.clientY > bx.top + bx.height / 2; list.querySelectorAll('.rowpin').forEach(function (x) { x.style.boxShadow = ''; }); row.style.boxShadow = aft ? '0 3px 0 var(--accent)' : '0 -3px 0 var(--accent)'; });
+      row.addEventListener('drop', function (e) {
+        e.preventDefault(); if (dragFrom === null) return;
+        var bx = row.getBoundingClientRect(), to = i + (e.clientY > bx.top + bx.height / 2 ? 1 : 0);
+        if (dragFrom < to) to--;
+        var f = dragFrom; dragFrom = null; layDragging = false; move(f, to);
+      });
+      list.appendChild(row);
+    });
+    card.appendChild(h('h3', { class: 'sub', style: 'margin:14px 0 8px', text: ids.length + (ids.length === 1 ? ' title' : ' titles') + ' · in this order' }));
+    card.appendChild(list);
+    function doSave() {
+      var name = (E.name || '').trim(), slug = catSlug(E.slug || name);
+      err.hidden = true;
+      var clash = Object.keys(lay.cats).filter(function (id) { return id !== E.id && lay.cats[id].slug === slug; })[0];
+      if (!name) { err.hidden = false; err.textContent = 'Give the category a name.'; return; }
+      if (!slug) { err.hidden = false; err.textContent = 'The page address needs letters or numbers.'; return; }
+      if (clash) { err.hidden = false; err.textContent = '“' + lay.cats[clash].name + '” already uses /category/' + slug + '. Pick another address.'; return; }
+      var id = E.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), key = 'c:' + id;
+      var cats = JSON.parse(JSON.stringify(lay.cats));
+      cats[id] = { name: name, slug: slug, intro: (E.intro || '').trim(), titles: ids.slice() };
+      var order = lay.order.indexOf(key) === -1 ? [key].concat(lay.order) : lay.order;
+      catEd = null;
+      writeLayout({ order: order, hidden: lay.hidden, cats: cats }, isNew ? '“' + name + '” added at the top of the home page' : '“' + name + '” saved', function () {
+        requestRebuild(function (t) { setStatus((isNew ? '“' + name + '” added at the top of the home page.' : '“' + name + '” saved.') + ' ' + t.replace(/^Its page/, 'Its own page')); });
+      });
+    }
+    card.appendChild(err);
+    card.appendChild(h('div', { style: 'display:flex;gap:10px;margin-top:14px;flex-wrap:wrap' }, [
+      h('button', { type: 'button', class: 'btn primary', text: isNew ? 'Create category' : 'Save', disabled: !canWrite, on: { click: doSave } }),
+      h('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: function () { catEd = null; renderRows(); } } })
+    ]));
+    return card;
   }
   // ---------- Messages from the site's contact form (Firestore "contact", newest first) ----------
   var msgMode = false, msgs = [], msgLoaded = false, msgErr = '', msgShowDone = false;
@@ -1883,11 +2094,11 @@ window.ReelAdmin = function (env) {
   var PB = {
     tv: { doc: 'settings/tvbanner', page: 'tvbanner', name: 'TV Shows banner', where: 'Top of the TV Shows page', noun: 'show', nouns: 'shows', countId: 'tvFeatCount', selId: 'tvFeatAdd',
       fits: function (m) { return m.data.section === 'TV shows'; }, media: hasVideo, mediaWord: 'video',
-      note: 'These shows rotate in the banner on the TV Shows page, in this order. Each plays its starred video, or else its first trailer, promo, clip or episode, right in the banner. Picture: auto shows the video’s own thumbnail when YouTube has it in HD, and the show’s banner image otherwise. With nothing chosen, the page picks shows itself: pinned TV promotionals (Home rows) first, then running shows with the newest videos.',
+      note: 'These shows rotate in the banner on the TV Shows page, in this order. Each plays its starred video, or else its first trailer, promo, clip or episode, right in the banner. Picture: auto shows the video’s own thumbnail when YouTube has it in HD, and the show’s banner image otherwise. With nothing chosen, the page picks shows itself: pinned TV promotionals (Home page › Categories) first, then running shows with the newest videos.',
       count: function (d) { var n = (d.videos || []).length; return n + ' video' + (n === 1 ? '' : 's'); }, items: [], images: {}, writing: false },
     movies: { doc: 'settings/moviesbanner', page: 'moviesbanner', name: 'Movies banner', where: 'Top of the Movies page', noun: 'movie', nouns: 'movies', countId: 'movFeatCount', selId: 'movFeatAdd',
       fits: function (m) { return m.data.section !== 'TV shows'; }, media: hasSong, mediaWord: 'song',
-      note: 'These movies rotate in the banner on the Movies page, in this order. Each plays its starred video, or else its newest song, right in the banner. Picture: auto shows the song’s own thumbnail when YouTube has it in HD, and the movie’s banner image otherwise. With nothing chosen, the page picks movies itself: pinned New songs (Home rows) first, then the movies with the newest songs.',
+      note: 'These movies rotate in the banner on the Movies page, in this order. Each plays its starred video, or else its newest song, right in the banner. Picture: auto shows the song’s own thumbnail when YouTube has it in HD, and the movie’s banner image otherwise. With nothing chosen, the page picks movies itself: pinned New songs (Home page › Categories) first, then the movies with the newest songs.',
       count: function (d) { var n = (d.videos || []).filter(function (x) { return vidKind(x.kind) === 'songs'; }).length; return n + ' song' + (n === 1 ? '' : 's'); }, items: [], images: {}, writing: false }
   };
   var pbMode = null;
@@ -2585,7 +2796,7 @@ window.ReelAdmin = function (env) {
     document.querySelectorAll('#asub .asubg').forEach(function (d) { d.hidden = d.getAttribute('data-g') !== grp; });
     var asub = $('asub'); if (asub) asub.hidden = !document.querySelector('#asub .asubg:not([hidden])');
     document.querySelectorAll('#asub a[data-p]').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('data-p') === sub ? 'page' : 'false'); });
-    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Home rows', buttons: 'Buttons', messages: 'Messages', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
+    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', messages: 'Messages', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
     document.title = names[page] + ' · Admin · MoodnFlix';
   }
   function resolveTitle() {
@@ -2607,7 +2818,7 @@ window.ReelAdmin = function (env) {
     else if (parts[0] === 'home-banner') { page = 'banner'; featuredMode = true; }
     else if (parts[0] === 'tv-banner') { page = 'tvbanner'; pbMode = 'tv'; }
     else if (parts[0] === 'movies-banner') { page = 'moviesbanner'; pbMode = 'movies'; }
-    else if (parts[0] === 'home-rows') { page = 'rows'; rowsMode = true; }
+    else if (parts[0] === 'home-rows' || parts[0] === 'categories') { page = 'rows'; rowsMode = true; }
     else if (parts[0] === 'buttons') { page = 'buttons'; btnMode = true; }
     else if (parts[0] === 'ott-dates') { page = 'ottdates'; odMode = true; }
     else if (parts[0] === 'messages') { page = 'messages'; msgMode = true; }
@@ -4558,11 +4769,16 @@ window.ReelAdmin = function (env) {
     btnCfg = snap.exists ? snap.data() : {}; btnLoaded = true; renderBtnCount();
     if (btnMode) renderButtons();
   }, function () {});
+  db.doc('settings/layout').onSnapshot(function (snap) {
+    if (layWriting) return;
+    layRaw = snap.exists ? snap.data() : {}; layLoaded = true; renderCatCount();
+    if (rowsMode && !rowsDragging && !layDragging && !catEd) renderRows();
+  }, function () { layLoaded = true; });
   db.doc('settings/rows').onSnapshot(function (snap) {
     if (rowsWriting) return;
     var d = snap.exists ? snap.data() : {}, ids = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === 'string'; }) : []; };
     rowPins = noPins(); ROW_KEYS.forEach(function (k) { rowPins[k] = ids(d[k]); }); rowsLoaded = true; renderRowsCount();
-    if (rowsMode && !rowsDragging) renderRows();
+    if (rowsMode && !rowsDragging && !layDragging && !catEd) renderRows();
   }, function () {});
   db.doc('settings/popular').onSnapshot(function (snap) {
     if (popWriting) return;

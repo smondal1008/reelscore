@@ -82,6 +82,10 @@
   ],
   "rewrites": [
     {
+      "source": "/category/:slug",
+      "destination": "/"
+    },
+    {
       "source": "/people",
       "destination": "/"
     },
@@ -150,7 +154,12 @@
   "redirects": [
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "reelscore-xi.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "reelscore-xi.vercel.app"
+        }
+      ],
       "destination": "https://moodnflix.com/:path*",
       "permanent": true
     },
