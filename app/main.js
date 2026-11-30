@@ -2923,8 +2923,8 @@
   var adsFirst = { path: location.pathname, off: !!document.querySelector('meta[name="rs-ads"][content="off"]') };
   function titleHasSubstance(m) {
     var d = m.data, syn = String(d.synopsis || '').trim().length;
-    return !!(safeUrl(d.posterUrl) || (d.videos || []).some(function (v) { return v && /youtu/.test(v.url || ''); }) || String(d.platform || '').trim() ||
-      safeUrl(d.platformUrl) || safeUrl(d.bookingUrl) || syn >= 200 || score(m.id).tot >= 3);
+    // Same rule as scripts/build.mjs seoTier: a story of 80+ characters, or both a poster and a YouTube video, or 3+ verdicts.
+    return !!(syn >= 80 || (safeUrl(d.posterUrl) && (d.videos || []).some(function (v) { return v && /youtu/.test(v.url || ''); })) || score(m.id).tot >= 3);
   }
   function adsAllowedHere() {
     if (location.pathname === adsFirst.path) return !adsFirst.off;
@@ -4155,6 +4155,8 @@
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
     var key = S.param + S.vpath;
     if (S.vpKey === key && v.querySelector('.vstage iframe')) return; // don't interrupt a playing video on a data refresh
+    // The pre-rendered page's own substance (credits, album, notes; scripts/build.mjs) is kept, not redrawn from data.
+    var pre = v.querySelector('.vrich'); S.vrich = S.vrich || {}; if (pre) S.vrich[location.pathname] = pre.innerHTML;
     S.vpKey = key; v.innerHTML = '';
     var w = h('section', { class: 'wrapx vpage', style: 'padding-top:24px', 'aria-label': 'Video' }); v.appendChild(w);
     if (!S.loaded) { w.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
@@ -4198,6 +4200,13 @@
         h('a', { class: 'btn ghost', href: movieUrl(m), text: tv ? 'About the show' : 'About the film' })
       ])
     ]));
+    // Credits, album and the film: from this page's pre-rendered HTML (fetched once when arriving from another page).
+    var rich = h('div', { class: 'vrich' }); w.appendChild(rich);
+    if (S.vrich[here] != null) rich.innerHTML = S.vrich[here];
+    else fetch(here, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var x = t && new DOMParser().parseFromString(t, 'text/html').querySelector('.vrich');
+      S.vrich[here] = x ? x.innerHTML : ''; if (rich.isConnected) rich.innerHTML = S.vrich[here];
+    }).catch(function () {});
     var others = all.filter(function (p) { return p !== cur; });
     if (others.length) {
       w.appendChild(h('h2', { style: 'margin:32px 0 14px', text: 'More from ' + d.title }));

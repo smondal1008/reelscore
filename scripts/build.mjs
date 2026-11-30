@@ -129,6 +129,24 @@ function videoTitleTag(d, v, tv) {
   const a = v.seg === 'song' ? v.title + ' – ' + d.title + yy + ' Song | MoodnFlix' : d.title + yy + ' – ' + v.title + ' | MoodnFlix';
   return a.length <= 60 ? a : a.replace(/ \| MoodnFlix$/, '');
 }
+// Song credits. content/soundtracks.json (imported from Wikipedia track listings) holds each title's album:
+// { "<movie id>": { album, label, released: "YYYY-MM-DD", src: "<Wikipedia article>", tracks: [{ t, singers: [], music: [], lyrics: [], len: "3:20" }] } }
+// A song video is matched to its track by name, ignoring "(Lyric video)", "(From …)" and the like.
+const normSong = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\((?:[^)]*(?:lyric|video|song|from|version|full|official|audio|reprise|female|male)[^)]*)\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+function trackFor(st, title) {
+  if (!st || !Array.isArray(st.tracks)) return null;
+  const a = normSong(title); if (!a) return null;
+  return st.tracks.find(t => normSong(t.t) === a) || st.tracks.find(t => { const b = normSong(t.t); return b.length >= 4 && (a.startsWith(b + ' ') || b.startsWith(a + ' ')); }) || null;
+}
+const nameList = v => (Array.isArray(v) ? v : String(v || '').split(/,|;|\band\b|&/)).map(x => String(x || '').trim()).filter(Boolean);
+const andList = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const lenIso = l => { const x = String(l || '').match(/^(\d+):(\d{2})$/); return x ? 'PT' + (+x[1] ? +x[1] + 'M' : '') + (+x[2] ? +x[2] + 'S' : '') : undefined; };
+// Video pages go into Google only with real substance of their own (see the video page loop):
+//   a song: singers and composer known, and the film's album listing (2+ tracks), or an "About this video" note of 120+ characters
+//   any other video: an "About this video" note of 120+ characters
+const ABOUT_MIN = 120;
+
 // Words after a title's name in its page title, picked by what the page actually has (seo/README.md and the
 // "MoodnFlix SEO reference" doc). Kept in step with app/main.js titleTail. o: { tv, upcoming, theatres, platform,
 // verdicts, songs, popular, boxOffice, ottDate, tickets }.
@@ -585,6 +603,15 @@ async function main() {
     console.log(`[seo] synopses applied from content/synopses.json: ${n}`);
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
 
+  // Albums for song credits (see trackFor). Missing file: no song credits yet.
+  let SOUND = {};
+  try { SOUND = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'soundtracks.json'), 'utf8')) || {}; }
+  catch (e) { if (e.code !== 'ENOENT') throw e; }
+  console.log(`[seo] soundtracks from content/soundtracks.json: ${Object.keys(SOUND).length}`);
+  // Composer → titles whose album they worked on, for "More music by" on song pages.
+  const byComposer = {};
+  for (const [id, st] of Object.entries(SOUND)) for (const t of (st && st.tracks) || []) for (const n of nameList(t.music)) { const k = personSlug(n); if (k) (byComposer[k] = byComposer[k] || new Set()).add(id); }
+
   // Real YouTube publish dates (YouTube Data API, videos.list) from content/video-dates.txt, one "<id> <YYYY-MM-DD>" per line.
   // A date stored on the video in the database wins. Videos whose owners turned embedding off are dropped,
   // because they can't play on the site.
@@ -661,6 +688,7 @@ async function main() {
     return syn ? 'thin' : 'border';
   };
   const thinT = d => seoTier(d, score(d.__id || '').tot) !== 'good';
+  const movieById = new Map(movies.map(x => [x.id, x]));
   const tLink = m => thinT(Object.assign({ __id: m.id }, m.data)) ? esc(m.data.title) : '<a href="' + movieUrl(m) + '">' + esc(m.data.title) + '</a>';
   const richCount = slug => new Set((credits[slug] || []).filter(c => richTitle(c.m.data)).map(c => c.m.id)).size;
   const indexedPerson = slug => {
@@ -738,7 +766,7 @@ async function main() {
   const sitemap = [{ loc: '/', pri: '1.0' }, { loc: '/browse', pri: '0.6' }, { loc: '/people', pri: '0.6' }];
   // Why each page is open to Google or kept out, for the page report (seo-pages.csv, written at the end).
   const pageWhy = new Map();
-  const seen = new Set(), aliasSeen = new Set(), aliases = []; let nTitles = 0, nRated = 0, nPeople = 0, nThinTitles = 0, nVideoPages = 0; const tierCount = {};
+  const seen = new Set(), aliasSeen = new Set(), aliases = []; let nTitles = 0, nRated = 0, nPeople = 0, nThinTitles = 0, nVideoPages = 0, nRichVideos = 0; const tierCount = {};
 
   // The app's catalogue: every title and person, empty top-level fields dropped to keep it small.
   const compact = d => { const o = {}; for (const k of Object.keys(d || {})) { const v = d[k]; if (v !== '' && v !== null && v !== undefined) o[k] = v; } return o; };
@@ -820,7 +848,15 @@ async function main() {
       platform: d.platform, director: d.director, cast, verdicts: { pct: sc.pct, tot: sc.tot } })) + '</p>';
     if (actors.length) body += '<h2>Cast</h2><ul>' + actors.map(c => '<li>' + personLink(c.name) + (charOf(c) || hostOf(c) ? ' <span class="note">' + (charOf(c) ? 'as ' + esc(charOf(c)) : esc(hostOf(c))) + (c.episodes ? ' · ' + esc(c.episodes) + ' ep.' : '') + '</span>' : '') + '</li>').join('') + '</ul>';
     if (crew.length) body += '<h2>Crew</h2><ul>' + crew.map(c => '<li>' + personLink(c.name) + ' <span class="note">' + esc(c.role) + '</span></li>').join('') + '</ul>';
-    const vids = ytVideos(d), vpaths = videoPaths(d);
+    const vids = ytVideos(d), vpaths = videoPaths(d), st = SOUND[m.id];
+    // The film's album (content/soundtracks.json): every song with its singers, composer and length; songs with a video link to their page.
+    if (st && Array.isArray(st.tracks) && st.tracks.length) {
+      const songPath = t => (vpaths.find(x => x.seg === 'song' && trackFor({ tracks: [t] }, x.title)) || {}).path;
+      body += '<h2>Songs</h2><p class="note">' + esc([st.album || d.title + ' soundtrack', st.tracks.length + ' songs', st.label, st.released ? 'released ' + fmtDate(st.released) : ''].filter(Boolean).join(' · ')) + '</p><ol class="valbum">' +
+        st.tracks.map(t => { const sp = songPath(t), nm = esc(t.t);
+          return '<li>' + (sp ? '<a href="' + url + sp + '">' + nm + '</a>' : nm) + ' <span class="note">' + esc([andList(nameList(t.singers)), nameList(t.music).length ? 'music ' + andList(nameList(t.music)) : '', t.len].filter(Boolean).join(' · ')) + '</span></li>'; }).join('') + '</ol>' +
+        (st.src ? '<p class="note">Track listing from <a href="https://en.wikipedia.org/wiki/' + esc(encodeURIComponent(String(st.src).replace(/ /g, '_'))) + '" rel="noopener">Wikipedia</a> (CC BY-SA 4.0).</p>' : '');
+    }
     // No YouTube player here: it cost a megabyte on every visit. The list links to each video's own page, which plays it.
     if (vids.length) body += '<h2>Trailers &amp; songs</h2><ul class="pr-vids">' + vpaths.map(x => '<li><a href="' + url + x.path + '"><img src="' + ytThumb(x.yt) + '" alt="' + esc(d.title + ' · ' + x.title) + '" width="160" height="90" loading="lazy"> ' + esc(x.title) + '</a> <span class="note">' + esc(x.kind) + '</span></li>').join('') + '</ul>';
     if (d.srcTvmaze) body += '<p class="note">Show details and image from <a href="' + esc(safeUrl(d.srcTvmaze) || 'https://www.tvmaze.com/') + '" rel="noopener">TVmaze</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener license">CC BY-SA 4.0</a>).</p>';
@@ -875,18 +911,61 @@ async function main() {
     nTitles++;
 
     // ----- one page per video, for sharing: /movie/<slug>/trailer, /song/<name>… -----
-    // Kept out of Google (noindex,follow, not in the sitemap): each is a YouTube player plus the title's own text, and
-    // the title page already shows its videos, so Google's crawling goes to title pages instead.
+    // A plain video page (a YouTube player plus the title's own text) is kept out of Google (noindex,follow, not in the
+    // sitemap). One with substance of its own goes in (see ABOUT_MIN): song credits and the album, or an editor's note.
+    // The extra content sits in <div class="vrich">, which the app keeps when it draws the page (app/main.js drawVideo).
     // The VideoObject's uploadDate must be YouTube's own publish date (stored as publishedAt); without one, no VideoObject.
+    const byDate = vpaths.slice().sort((a, b) => (a.publishedAt || '9') < (b.publishedAt || '9') ? -1 : 1);
+    const castTop = actors.slice(0, 3).map(c => c.name);
     for (const v of vpaths) {
-      const vurl = url + v.path, song = v.seg === 'song', kindName = song ? 'Song' : v.kind;
-      pageWhy.set(vurl, 'Video pages stay on the site for sharing but are kept out of Google; the title page shows its videos');
+      const vurl = url + v.path, song = v.seg === 'song', kindName = song ? 'Song' : v.kind, raw = (d.videos || [])[v.i] || {};
+      const about = String(raw.about || '').trim();
+      const tr = song ? trackFor(st, v.title) : null;
+      const singers = tr && nameList(tr.singers).length ? nameList(tr.singers) : song ? nameList(raw.artists) : [];
+      const music = tr ? nameList(tr.music) : [], lyrics = tr ? nameList(tr.lyrics) : [], len = (tr && tr.len) || String(raw.dur || '').trim();
+      const albumOk = !!(st && Array.isArray(st.tracks) && st.tracks.length >= 2);
+      const rich = !thinTitle && (about.length >= ABOUT_MIN || (song && singers.length > 0 && music.length > 0 && albumOk));
+      pageWhy.set(vurl, rich ? (about.length >= ABOUT_MIN ? 'Has an "About this video" note' : 'Song credits and the album listing')
+        : thinTitle ? 'Its title page is kept out of Google' : song ? 'Needs singers and composer with the album listing, or an "About this video" note of ' + ABOUT_MIN + '+ characters' : 'Needs an "About this video" note of ' + ABOUT_MIN + '+ characters');
       const vname = song ? v.title : d.title + ' – ' + v.title, vtitle = videoTitleTag(d, v, tv);
-      const vdesc = clip((song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '. Watch it on MoodnFlix' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : ''), 158);
+      const credLine = song ? [singers.length ? 'sung by ' + andList(singers) : '', music.length ? 'music by ' + andList(music) : ''].filter(Boolean).join(', ') : '';
+      const vdesc = clip((song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (credLine ? ', ' + credLine : lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '.' + (about ? ' ' + about : ' Watch it on MoodnFlix' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : '')), 158);
       const others = vpaths.filter(o => o !== v);
       let vb = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › <a href="' + url + '">' + esc(d.title) + '</a> › ' + esc(kindName) + '</nav>';
       vb += '<iframe class="pr-embed" src="https://www.youtube-nocookie.com/embed/' + v.yt + '?rel=0" title="' + esc(vname) + '" width="640" height="360" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
       vb += '<h1>' + esc(vname) + '</h1><p>' + esc(vdesc) + '</p><p><a href="' + url + '">About ' + esc(d.title) + '</a></p>';
+
+      // ---- the page's own substance ----
+      let rx = '';
+      if (song) {
+        const pos = tr ? st.tracks.indexOf(tr) + 1 : 0;
+        const auto = [tr && pos ? esc(v.title) + ' is song ' + pos + ' of ' + st.tracks.length + ' on the ' + esc(st.album || d.title) + ' soundtrack' + (st.label ? ', released by ' + esc(st.label) : '') + (st.released ? ' on ' + fmtDate(st.released) : '') + '.' : '',
+          music.length ? esc(andList(music)) + ' composed it' + (lyrics.length ? ' and ' + esc(andList(lyrics)) + ' wrote the words' : '') + '.' : '',
+          singers.length ? 'It is sung by ' + esc(andList(singers)) + '.' : ''].filter(Boolean).join(' ');
+        if (about || auto) rx += '<section><h2>About the song</h2>' + (about ? '<p>' + esc(about) + '</p>' : '') + (auto ? '<p>' + auto + '</p>' : '') + '</section>';
+        const cred = [['Singers', singers], ['Music', music], ['Lyrics', lyrics]].filter(([, a]) => a.length);
+        if (cred.length || len || (st && st.label)) rx += '<section><h2>Credits</h2><dl class="vcred">' + cred.map(([k, a]) => '<dt>' + k + '</dt><dd>' + a.map(personLink).join(', ') + '</dd>').join('') +
+          (st && st.label ? '<dt>Label</dt><dd>' + esc(st.label) + '</dd>' : '') + (len ? '<dt>Length</dt><dd>' + esc(len) + '</dd>' : '') + '</dl></section>';
+        if (albumOk) {
+          const songPath = t => (vpaths.find(x => x.seg === 'song' && trackFor({ tracks: [t] }, x.title)) || {}).path;
+          rx += '<section><h2>' + esc(st.album || d.title) + ' · the full album</h2><ol class="valbum">' + st.tracks.map(t => { const sp = songPath(t), on = t === tr;
+            return '<li' + (on ? ' class="on" aria-current="true"' : '') + '>' + (sp && !on ? '<a href="' + url + sp + '">' + esc(t.t) + '</a>' : esc(t.t)) + ' <span class="note">' + esc([andList(nameList(t.singers)), t.len].filter(Boolean).join(' · ')) + '</span></li>'; }).join('') + '</ol>' +
+            (st.src ? '<p class="note">Credits and track listing from <a href="https://en.wikipedia.org/wiki/' + esc(encodeURIComponent(String(st.src).replace(/ /g, '_'))) + '" rel="noopener">Wikipedia</a> (CC BY-SA 4.0).</p>' : '') + '</section>';
+        }
+        const moreBy = music.length ? [...(byComposer[personSlug(music[0])] || [])].filter(id => id !== m.id).map(id => movieById.get(id)).filter(o => o && o.data.published !== false)
+          .sort((a, b) => (b.data.releaseDate || '').localeCompare(a.data.releaseDate || '')).slice(0, 6) : [];
+        if (moreBy.length) rx += '<section><h2>More music by ' + esc(music[0]) + '</h2><ul>' + moreBy.map(o => '<li>' + tLink(o) + ' <span class="note">' + esc(year(o.data)) + '</span></li>').join('') + '</ul></section>';
+      } else {
+        if (about) rx += '<section><h2>About this ' + esc(kindName.toLowerCase()) + '</h2><p>' + esc(about) + '</p></section>';
+        const dated = byDate.filter(o => o.seg !== 'song');
+        if (dated.length > 1) rx += '<section><h2>Every video, in order</h2><ol class="vorder">' + dated.map(o => '<li' + (o === v ? ' class="on" aria-current="true"' : '') + '>' + (o === v ? esc(o.title) : '<a href="' + url + o.path + '">' + esc(o.title) + '</a>') + ' <span class="note">' + esc([o.kind, o.publishedAt ? fmtDate(o.publishedAt) : ''].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ol></section>';
+      }
+      // The film, in a line or two, for every video page.
+      const rel = tv ? (d.platform ? 'On ' + d.platform : '') : d.releaseDate && d.releaseDate > TODAY ? 'In theatres from ' + fmtDate(d.releaseDate) : d.section === 'In theatres' ? 'In theatres now' : d.platform ? 'Streaming on ' + d.platform : '';
+      rx += '<section><h2>' + (tv ? 'The show' : 'The film') + '</h2><p><a href="' + url + '">' + esc(d.title) + '</a> <span class="note">' + esc([y, lang, directors.length ? 'directed by ' + andList(directors) : ''].filter(Boolean).join(' · ')) + '</span></p>' +
+        (castTop.length ? '<p>Starring ' + castTop.map(personLink).join(', ') + '</p>' : '') + (rel ? '<p>' + esc(rel) + '</p>' : '') + '</section>';
+      vb += '<div class="vrich">' + rx + '</div>';
+
       if (others.length) vb += '<h2>More from ' + esc(d.title) + '</h2><ul class="pr-vids">' + others.map(o => '<li><a href="' + url + o.path + '"><img src="' + ytThumb(o.yt) + '" alt="' + esc(d.title + ' · ' + o.title) + '" width="160" height="90" loading="lazy"> ' + esc(o.title) + '</a> <span class="note">' + esc(o.seg === 'song' ? 'Song' : o.kind) + '</span></li>').join('') + '</ul>';
       const vld = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' },
@@ -895,7 +974,12 @@ async function main() {
         { '@type': 'ListItem', position: 4, name: clip(vname, 100), item: SITE + vurl }] }];
       if (v.publishedAt) vld.push({ '@context': 'https://schema.org', '@type': 'VideoObject', name: clip(vname, 100), description: vdesc,
         thumbnailUrl: ytThumb(v.yt), uploadDate: v.publishedAt, embedUrl: 'https://www.youtube.com/embed/' + v.yt, url: SITE + vurl, inLanguage: lang || undefined });
-      write(vurl.slice(1) + '.html', page(shell, { title: vtitle, description: vdesc, canonical: vurl, ogType: 'video.other', image: 'https://i.ytimg.com/vi/' + v.yt + '/hqdefault.jpg', wide: true, jsonld: vld, route: 'video', body: vb, robots: 'noindex,follow' }));
+      const pp = n => ({ '@type': 'Person', name: n, url: indexedPerson(personSlug(n)) ? SITE + '/person/' + personSlug(n) : undefined });
+      if (song && singers.length) vld.push({ '@context': 'https://schema.org', '@type': 'MusicRecording', name: v.title, url: SITE + vurl, byArtist: singers.map(pp), duration: lenIso(len),
+        inAlbum: albumOk ? { '@type': 'MusicAlbum', name: st.album || d.title, datePublished: st.released || undefined, numTracks: st.tracks.length } : undefined,
+        recordingOf: music.length || lyrics.length ? { '@type': 'MusicComposition', name: v.title, composer: music.length ? music.map(pp) : undefined, lyricist: lyrics.length ? lyrics.map(pp) : undefined } : undefined });
+      write(vurl.slice(1) + '.html', page(shell, { title: vtitle, description: vdesc, canonical: vurl, ogType: 'video.other', image: 'https://i.ytimg.com/vi/' + v.yt + '/hqdefault.jpg', wide: true, jsonld: vld, route: 'video', body: vb, robots: rich ? undefined : 'noindex,follow' }));
+      if (rich) { sitemap.push({ loc: vurl, lastmod: pageDate(vurl, vtitle + '\n' + vdesc + '\n' + vb), pri: '0.5' }); nRichVideos++; }
       nVideoPages++;
     }
   }
@@ -1529,8 +1613,8 @@ async function main() {
   // each kind Google has indexed. The address Search Console already reads stays the same.
   const urlset = list => '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     list.map(u => '<url><loc>' + esc(SITE + u.loc) + '</loc>' + (/^\d{4}-\d{2}-\d{2}$/.test(u.lastmod || '') ? '<lastmod>' + u.lastmod + '</lastmod>' : '') + '<priority>' + u.pri + '</priority></url>').join('\n') + '\n</urlset>\n';
-  const smPart = loc => /^\/(movie|tv)\//.test(loc) ? 'titles' : /^\/person\//.test(loc) ? 'people' : 'pages';
-  const parts = { titles: [], people: [], pages: [] };
+  const smPart = loc => /^\/(movie|tv)\/[^/]+\/./.test(loc) ? 'videos' : /^\/(movie|tv)\//.test(loc) ? 'titles' : /^\/person\//.test(loc) ? 'people' : 'pages';
+  const parts = { titles: [], videos: [], people: [], pages: [] };
   sitemap.forEach(u => parts[smPart(u.loc)].push(u));
   const lastOf = list => list.map(u => u.lastmod || '').filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop() || '';
   Object.entries(parts).forEach(([k, list]) => {
@@ -1539,7 +1623,7 @@ async function main() {
   });
   write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     Object.entries(parts).map(([k, list]) => '<sitemap><loc>' + SITE + '/sitemap-' + k + '.xml</loc>' + (lastOf(list) ? '<lastmod>' + lastOf(list) + '</lastmod>' : '') + '</sitemap>').join('\n') + '\n</sitemapindex>\n');
-  console.log(`[seo] sitemap: ${sitemap.length} URLs (titles ${parts.titles.length}, people ${parts.people.length}, pages ${parts.pages.length})`);
+  console.log(`[seo] sitemap: ${sitemap.length} URLs (titles ${parts.titles.length}, videos ${parts.videos.length}, people ${parts.people.length}, pages ${parts.pages.length})`);
   // Google News sitemap: stories published in the last two days (Google reads only those), so new stories are found fast.
   {
     const cutoff = new Date(Date.now() - 2 * 864e5).toISOString();
@@ -1626,7 +1710,7 @@ async function main() {
   }
 
   console.log(`[seo] SEO tiers: ${JSON.stringify(tierCount)}`);
-  console.log(`[seo] wrote ${nTitles} title pages and ${nVideoPages} video pages (${nThinTitles} kept out of the index until they have more substance; ${nRated} with rating markup, min ${MIN_VERDICTS} verdicts), ${nPeople} person pages (bio, or photo + ${PERSON_PHOTO} titles, or ${PERSON_TITLES} titles), sitemap ${sitemap.length} URLs, site ${SITE}, ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  console.log(`[seo] wrote ${nTitles} title pages and ${nVideoPages} video pages (${nRichVideos} rich enough for Google; ${nThinTitles} kept out of the index until they have more substance; ${nRated} with rating markup, min ${MIN_VERDICTS} verdicts), ${nPeople} person pages (bio, or photo + ${PERSON_PHOTO} titles, or ${PERSON_TITLES} titles), sitemap ${sitemap.length} URLs, site ${SITE}, ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
 
 main().catch(e => { console.error('[seo] build failed:', e && e.stack || e); process.exit(1); });
