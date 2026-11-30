@@ -307,7 +307,7 @@ function cleanLayout(d) {
     const c = raw[id] || {}, name = typeof c.name === 'string' ? c.name.trim().slice(0, 80) : '', slug = catSlug(c.slug || name);
     if (!name || !slug || seen.has(slug)) continue;
     seen.add(slug);
-    cats[id] = { name, slug, intro: typeof c.intro === 'string' ? c.intro.trim().slice(0, 300) : '', titles: Array.isArray(c.titles) ? [...new Set(c.titles.filter(t => typeof t === 'string'))] : [] };
+    cats[id] = { name, slug, intro: typeof c.intro === 'string' ? c.intro.trim().slice(0, 300) : '', homeMax: Math.min(50, Math.max(0, parseInt(c.homeMax, 10) || 0)), titles: Array.isArray(c.titles) ? [...new Set(c.titles.filter(t => typeof t === 'string'))] : [] };
   }
   const known = k => HOME_DEFAULT.includes(k) || (k.startsWith('c:') && cats[k.slice(2)]), order = [];
   (Array.isArray(d.order) ? d.order : []).forEach(k => { if (typeof k === 'string' && known(k) && !order.includes(k)) order.push(k); });
@@ -1065,7 +1065,7 @@ async function main() {
   { const byId = new Map(movies.map(m => [m.id, m]));
     data.layout.order.filter(k => k.startsWith('c:') && !data.layout.hidden.includes(k)).forEach(k => {
       const c = data.layout.cats[k.slice(2)], list = c.titles.map(t => byId.get(t)).filter(Boolean);
-      if (list.length) homeBody += block(c.name, list.slice(0, 18).map(titleLi), ['/category/' + c.slug, 'All ' + list.length + ' →']);
+      if (list.length) homeBody += block(c.name, list.slice(0, c.homeMax || 18).map(titleLi), ['/category/' + c.slug, 'All ' + list.length + ' →']);
     }); }
   homeBody += block('Recently released', movies.filter(released).filter(m => sectionOf(m) === 'Older releases').sort(newest).slice(0, 18).map(titleLi), ['/browse/movies', 'All movies →']);
   homeBody += block('Popular people', hubPeople.slice(0, 24).map(personLi), ['/people', 'All ' + hubPeople.length + ' people →']);

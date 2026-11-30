@@ -1956,7 +1956,7 @@
     Object.keys(raw).forEach(function (id) {
       var c = raw[id] || {}, name = typeof c.name === 'string' ? c.name.trim() : '', slug = catSlug(c.slug || name);
       if (!name || !slug || bySlug[slug]) return;
-      var x = { key: 'c:' + id, id: id, name: name, slug: slug, intro: typeof c.intro === 'string' ? c.intro.trim() : '',
+      var x = { key: 'c:' + id, id: id, name: name, slug: slug, intro: typeof c.intro === 'string' ? c.intro.trim() : '', homeMax: Math.min(50, Math.max(0, parseInt(c.homeMax, 10) || 0)),
         titles: Array.isArray(c.titles) ? c.titles.filter(function (t, i, a) { return typeof t === 'string' && a.indexOf(t) === i; }) : [] };
       cats[x.key] = x; bySlug[slug] = x;
     });
@@ -1971,7 +1971,7 @@
   function catTitles(c) { return c.titles.map(function (id) { return S.byId[id]; }).filter(Boolean); }
   function catRow(c) {
     var list = catTitles(c);
-    return list.length ? rowSection(c.name, list, maxOpts(HOME_MAX), seeAll(catUrl(c))) : null;
+    return list.length ? rowSection(c.name, list, maxOpts(c.homeMax || HOME_MAX), seeAll(catUrl(c))) : null; // the rest are on its own page
   }
   function catPageTitle(c) { return c ? c.name + ' | MoodnFlix' : 'MoodnFlix'; }
   function drawCategory() {
