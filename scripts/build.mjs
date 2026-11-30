@@ -129,7 +129,7 @@ function videoTitleTag(d, v, tv) {
   const a = v.seg === 'song' ? v.title + ' – ' + d.title + yy + ' Song | MoodnFlix' : d.title + yy + ' – ' + v.title + ' | MoodnFlix';
   return a.length <= 60 ? a : a.replace(/ \| MoodnFlix$/, '');
 }
-// Song credits. content/soundtracks.json (imported from Wikipedia track listings) holds each title's album:
+// Song credits. settings/soundtracks (imported from Wikipedia track listings) and content/soundtracks.json hold each title's album:
 // { "<movie id>": { album, label, released: "YYYY-MM-DD", src: "<Wikipedia article>", tracks: [{ t, singers: [], music: [], lyrics: [], len: "3:20" }] } }
 // A song video is matched to its track by name, ignoring "(Lyric video)", "(From …)" and the like.
 const normSong = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -349,7 +349,7 @@ async function loadData() {
   try {
     if (fresh) {
       const since = new Date(Date.parse(prev.builtAt) - 3600 * 1000).toISOString();
-      const [dm, dp, del, verdicts, rows, btns, home, lay] = await Promise.all([db.changedSince('movies', since), db.changedSince('people', since), db.get('settings/deleted'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null), db.get('settings/layout').catch(() => null)]);
+      const [dm, dp, del, verdicts, rows, btns, home, lay, snd] = await Promise.all([db.changedSince('movies', since), db.changedSince('people', since), db.get('settings/deleted'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null), db.get('settings/layout').catch(() => null), db.get('settings/soundtracks').catch(() => null)]);
       const tomb = { movies: {}, people: {} }; ((del && del.data) || {}).movies?.forEach(x => x && x.id && (tomb.movies[x.id] = x.at || ''));
       ((del && del.data) || {}).people?.forEach(x => x && x.id && (tomb.people[x.id] = x.at || ''));
       const merge = (baseList, delta, t) => {
@@ -358,11 +358,11 @@ async function loadData() {
       };
       const p = fromPrev();
       console.log(`[seo] incremental: ${dm.length} titles and ${dp.length} people changed since ${since}; ${db.reads} reads`);
-      return { movies: merge(p.movies, dm, tomb.movies), people: merge(p.people, dp, tomb.people), verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: prev.fullAt, source: 'incremental' };
+      return { movies: merge(p.movies, dm, tomb.movies), people: merge(p.people, dp, tomb.people), verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), soundtracks: (snd && snd.data && snd.data.albums) || {}, buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: prev.fullAt, source: 'incremental' };
     }
-    const [movies, people, verdicts, rows, btns, home, lay] = await Promise.all([db.list('movies'), db.list('people'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null), db.get('settings/layout').catch(() => null)]);
+    const [movies, people, verdicts, rows, btns, home, lay, snd] = await Promise.all([db.list('movies'), db.list('people'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null), db.get('settings/layout').catch(() => null), db.get('settings/soundtracks').catch(() => null)]);
     console.log(`[seo] full read: ${db.reads} reads`);
-    return { movies, people, verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: started, source: 'full' };
+    return { movies, people, verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), soundtracks: (snd && snd.data && snd.data.albums) || {}, buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: started, source: 'full' };
   } catch (e) {
     if (!prev) throw e;
     // Keep builtAt from the previous file so the app still asks for every change made since then.
@@ -604,10 +604,12 @@ async function main() {
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
 
   // Albums for song credits (see trackFor). Missing file: no song credits yet.
-  let SOUND = {};
-  try { SOUND = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'soundtracks.json'), 'utf8')) || {}; }
+  // Imported albums live in the database (settings/soundtracks, written by scripts/import-soundtracks.browser.js);
+  // content/soundtracks.json can add or correct single titles and wins over the import.
+  let SOUND = { ...(data.soundtracks || {}) };
+  try { Object.assign(SOUND, JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'soundtracks.json'), 'utf8')) || {}); }
   catch (e) { if (e.code !== 'ENOENT') throw e; }
-  console.log(`[seo] soundtracks from content/soundtracks.json: ${Object.keys(SOUND).length}`);
+  console.log(`[seo] soundtracks: ${Object.keys(data.soundtracks || {}).length} from the database, ${Object.keys(SOUND).length} in all`);
   // Composer → titles whose album they worked on, for "More music by" on song pages.
   const byComposer = {};
   for (const [id, st] of Object.entries(SOUND)) for (const t of (st && st.tracks) || []) for (const n of nameList(t.music)) { const k = personSlug(n); if (k) (byComposer[k] = byComposer[k] || new Set()).add(id); }
