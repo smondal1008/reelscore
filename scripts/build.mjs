@@ -24,7 +24,7 @@ import { createHash } from 'node:crypto';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist');
 // The "About" text for titles and people comes from the same file the app runs (app/about.js), so both say the same thing.
-const PRIVACY_UPDATED = '26 November 2026'; // change when the privacy policy text changes
+const PRIVACY_UPDATED = '30 November 2026'; // change when the privacy policy text changes
 const ABOUT = (() => { const w = {}; new Function('window', fs.readFileSync(path.join(ROOT, 'app', 'about.js'), 'utf8'))(w); return w.RS_ABOUT; })();
 const TODAY = new Date().toISOString().slice(0, 10);
 // Now playing (set in the admin panel): theatres | out | ott | direct. It decides a film's home page section, and
@@ -459,7 +459,7 @@ const HERO_JS = "(function(){try{var e=document.getElementById('rs-seed');if(!e)
   "var bg=function(sel,u){var el=document.querySelector(sel);if(el&&/^https:\\/\\//.test(u||''))el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
   "if(b){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320));p(bu,true);bg(k==='home'?'.fh.rs-static':'.tp.rs-static',bu);}" +
   "if(q&&k==='title'){var qu=c(q,480);p(qu,!b);bg('.tp.rs-static .poster',qu);}}catch(x){}})();";
-const MINIFY = ['app/main.js', 'app/admin.js', 'app/about.js', 'js/claude-shim.js', 'js/firebase-adapter.js', 'firebase-config.js', 'app/app.css', 'app/admin.css'];
+const MINIFY = ['app/main.js', 'app/admin.js', 'app/about.js', 'js/claude-shim.js', 'js/ga.js', 'js/firebase-adapter.js', 'firebase-config.js', 'app/app.css', 'app/admin.css'];
 async function minifyAssets() {
   let esbuild; try { esbuild = await import('esbuild'); } catch (e) { console.warn('[seo] esbuild not installed: scripts and styles left unminified'); return; }
   let before = 0, after = 0;
@@ -1472,7 +1472,7 @@ async function main() {
       '<p class="note">Last updated ' + PRIVACY_UPDATED + '.</p>' +
       '<p>This page explains what MoodnFlix collects, why, who else is involved and what you can ask us to do. MoodnFlix is a small independent site. If anything here is unclear, <a href="/contact">contact us</a>.</p>' +
       '<h2>Browsing without signing in</h2>' +
-      '<p>You can read every page without an account. We don’t use analytics or tracking tools, and we don’t set advertising cookies. Your browser keeps a few of your choices on your own device (local storage) so the site remembers them next time: your language and city, your streaming apps, your Tonight answers, and the titles you marked “Not for me”. These never leave your device unless you sign in, and you can clear them by clearing your browser’s site data.</p>' +
+      '<p>You can read every page without an account. We use Google Analytics to understand how the site is used: which pages are visited, how people arrive, and the kind of device, browser and approximate location (city or region, not your exact location). Google Analytics sets its own cookies (named _ga) in your browser for this. We don’t set advertising cookies. Your browser keeps a few of your choices on your own device (local storage) so the site remembers them next time: your language and city, your streaming apps, your Tonight answers, and the titles you marked “Not for me”. These never leave your device unless you sign in, and you can clear them by clearing your browser’s site data.</p>' +
       '<h2>Signing in</h2>' +
       '<p>Signing in is optional and uses your Google account through Google Firebase. We receive your name, your profile photo and an account ID from Google. We never see your Google password.</p>' +
       '<p>When you’re signed in, we store:</p>' +
@@ -1484,6 +1484,7 @@ async function main() {
       '<ul><li><b>Google Firebase</b> stores accounts, verdicts, reviews, lists and messages, and handles sign-in.</li>' +
       '<li><b>Vercel</b> hosts the site. Like any web host, its servers see your IP address and the pages you request.</li>' +
       '<li><b>Cloudinary</b> serves posters and photos.</li>' +
+      '<li><b>Google Analytics</b> measures visits to the site as described above. Google handles this data under its own privacy policy; you can block it with Google’s <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">opt-out browser add-on</a> or any tracker blocker, and the site works the same.</li>' +
       '<li><b>YouTube</b> plays trailers and songs. The YouTube player loads only when you press play or open a video’s own page, using YouTube’s privacy-enhanced mode; from then on, YouTube’s own privacy policy applies.</li></ul>' +
       '<p>We don’t sell your information, and we don’t share it with anyone other than the services above, which handle it to run the site.</p>' +
       '<h2>Advertising</h2>' +
@@ -1688,7 +1689,7 @@ async function main() {
   const crypto = await import('node:crypto');
   await minifyAssets();
   const hashed = {};
-  for (const rel of ['app/app.css', 'app/about.js', 'app/main.js', 'js/claude-shim.js', 'js/firebase-adapter.js', 'firebase-config.js', 'catalogue.json', 'catalogue-core.json', 'catalogue-older.json']) {
+  for (const rel of ['app/app.css', 'app/about.js', 'app/main.js', 'js/claude-shim.js', 'js/ga.js', 'js/firebase-adapter.js', 'firebase-config.js', 'catalogue.json', 'catalogue-core.json', 'catalogue-older.json']) {
     const buf = fs.readFileSync(path.join(OUT, rel)), h8 = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
     const base = path.basename(rel).replace(/\.(\w+)$/, '.' + h8 + '.$1');
     write('assets/' + base, buf); hashed['/' + rel] = '/assets/' + base;
