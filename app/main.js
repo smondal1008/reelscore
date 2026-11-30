@@ -1069,7 +1069,7 @@
       on: { click: function () { notForMe(m); } } }, [icon('skip', 18), tip('Not for me')]);
     return h('div', { class: 'qv icons up' + (tk ? ' c4' : ''), role: 'group', 'aria-label': 'Your plan for ' + t }, [tk, trB, mid, skB]);
   }
-  // Admin only: where an English title was released (Admin → Basics → "Released in"), as a small flag on Browse and Movies
+  // Admin only: where a title was released (Admin → Basics → "Released in"), as a small flag on Browse and Movies
   // cards. Visitors never see it. Values come from the catalogue, live admin reads (S.relAdmin) and unpublished titles.
   var REL_ICON = {
     'US only': '<svg viewBox="0 0 30 20" width="22" height="15" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><g fill="#B22234"><rect y="0" width="30" height="1.54"/><rect y="3.08" width="30" height="1.54"/><rect y="6.15" width="30" height="1.54"/><rect y="9.23" width="30" height="1.54"/><rect y="12.31" width="30" height="1.54"/><rect y="15.38" width="30" height="1.54"/><rect y="18.46" width="30" height="1.54"/></g><rect width="13" height="10.77" fill="#3C3B6E"/><g fill="#fff"><circle cx="2.2" cy="2" r=".6"/><circle cx="5.4" cy="2" r=".6"/><circle cx="8.6" cy="2" r=".6"/><circle cx="11" cy="2" r=".6"/><circle cx="3.8" cy="4.3" r=".6"/><circle cx="7" cy="4.3" r=".6"/><circle cx="10.2" cy="4.3" r=".6"/><circle cx="2.2" cy="6.6" r=".6"/><circle cx="5.4" cy="6.6" r=".6"/><circle cx="8.6" cy="6.6" r=".6"/><circle cx="11" cy="6.6" r=".6"/><circle cx="3.8" cy="8.9" r=".6"/><circle cx="7" cy="8.9" r=".6"/><circle cx="10.2" cy="8.9" r=".6"/></g></svg>',
@@ -1078,7 +1078,6 @@
   };
   function relBadge(m) {
     if (!S.canEdit || (S.route !== 'browse' && S.route !== 'movies')) return null;
-    if (!/^\s*English\b/.test(String(m.data.languages || ''))) return null;
     var v = (S.relAdmin && S.relAdmin[m.id]) || m.data.releasedIn;
     if (!REL_ICON[v]) return null;
     var el = h('span', { class: 'relflag', title: 'Released in: ' + v + ' (only admins see this)', role: 'img', 'aria-label': 'Released in: ' + v });
