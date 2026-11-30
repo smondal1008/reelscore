@@ -1441,6 +1441,8 @@ async function main() {
     ['tv-promos', 'All TV promotionals', 'TV Show Trailers, Promos & Episodes | MoodnFlix', 'Official trailers, promos and full episodes of Indian TV shows and web series.', m => isTv(m.data), () => true, false]
   ];
   const VID_PINS = { trailers: data.rows.trailers, songs: data.rows.songs, 'tv-promos': data.rows.tvpromos };
+  // Only link to a hub that has videos: an empty one is noindexed, so links to it from the others would point Google at a dead end.
+  const hubHas = {}; vidHubs.forEach(v => { hubHas[v[0]] = movies.some(m => v[4](m) && ytVideos(m.data).some(v[5])); });
   for (const [slug, h1, title, desc, pickM, pickV, onePer] of vidHubs) {
     const items = [];
     pinFirst(movies.filter(pickM).sort(newest), VID_PINS[slug]).forEach(m => { const vs = ytVideos(m.data).filter(pickV); (onePer ? vs.slice(0, 1) : vs).forEach(x => items.push([m, x])); });
@@ -1454,7 +1456,7 @@ async function main() {
     }
     const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › ' + esc(h1) + '</nav><h1>' + esc(h1) + '</h1><p>' + items.length + ' videos. ' + esc(desc) + '</p>' +
       '<ul class="pr-vids">' + items.map(([m, x]) => '<li><img src="' + ytThumb(x.yt) + '" alt="' + esc(m.data.title + ' · ' + x.title) + '" width="160" height="90" loading="lazy"> <a href="' + movieUrl(m) + ((videoPaths(m.data).find(p => p.yt === x.yt) || {}).path || '') + '">' + esc(m.data.title) + '</a> · ' + esc(x.title) + ' <span class="note">' + esc([x.kind, String(m.data.languages || '').split(/[,;]/)[0].trim()].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ul>' +
-      '<h2>More videos</h2><ul>' + vidHubs.filter(v => v[0] !== slug).map(v => '<li><a href="/' + v[0] + '">' + esc(v[1]) + '</a></li>').join('') + '</ul>';
+      '<h2>More videos</h2><ul>' + vidHubs.filter(v => v[0] !== slug && hubHas[v[0]]).map(v => '<li><a href="/' + v[0] + '">' + esc(v[1]) + '</a></li>').join('') + '</ul>';
     // An empty list (no videos of that kind yet) stays out of Google, as it's out of the sitemap.
     writeHub(slug + '.html', { title, description: desc, canonical: '/' + slug, ogPath: '/' + slug, route: 'vids', body, robots: items.length ? undefined : 'noindex,follow',
       jsonld: [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' }, { '@type': 'ListItem', position: 2, name: h1, item: SITE + '/' + slug }] }] });

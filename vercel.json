@@ -7,6 +7,21 @@
   "headers": [
     {
       "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(?<vhost>.*)\\.vercel\\.app"
+        }
+      ],
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",
@@ -158,6 +173,28 @@
         {
           "type": "host",
           "value": "reelscore-xi.vercel.app"
+        }
+      ],
+      "destination": "https://moodnflix.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "reelscore-git-main-smondal1008s-projects.vercel.app"
+        }
+      ],
+      "destination": "https://moodnflix.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "reelscore-smondal1008s-projects.vercel.app"
         }
       ],
       "destination": "https://moodnflix.com/:path*",
