@@ -1902,3 +1902,26 @@ textarea.fbin { resize: vertical; min-height: 96px; }
 .wlv .qv.rated .qb.ot { opacity: 1; }
 .wlv .qv .qb.ot .qtip { --tx: 0; left: 0; right: auto; }
 .wlv .qv.q4 .qb.ot + .qb.a .qtip { --tx: -50%; left: 50%; }
+
+/* A category the admin made, on the home page: a tinted band in its own colour (--cb), design A of "Themed category rows". */
+.catband { position: relative; margin: 44px 24px 0; padding: 30px 0 22px; border-radius: 28px; overflow: hidden; border: 1px solid rgba(255,255,255,.08);
+  background: linear-gradient(120deg, var(--cb) 0%, #2A0D12 48%, #120E16 100%);
+  background: linear-gradient(120deg, var(--cb) 0%, color-mix(in srgb, var(--cb) 30%, #120E16) 48%, #120E16 100%); }
+.catband .cbmark { position: absolute; right: -30px; top: -50px; font-family: Anton, "Anton Fallback", Impact, sans-serif; font-size: 240px; line-height: 1; color: rgba(255,255,255,.05); text-transform: uppercase; white-space: nowrap; pointer-events: none; user-select: none; }
+.catband .cbh { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; padding: 0 32px; margin-bottom: 20px; }
+.catband .cbt { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.catband .cbeye { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: rgba(255,255,255,.85); }
+.catband .cbtag { padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; }
+.catband h2 { margin: 0; font-family: Anton, "Anton Fallback", Impact, sans-serif; font-weight: 400; font-size: 44px; line-height: 1; letter-spacing: .5px; text-transform: uppercase; color: #fff; }
+.catband .cbt p { margin: 0; font-size: 15px; line-height: 1.45; color: rgba(255,255,255,.85); max-width: 620px; }
+.catband .cbsee { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: #F4F1EA; color: #140F12; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.catband .cbsee:hover { background: #fff; }
+.catband .cbsee:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.catband .rowx { position: relative; padding-left: 32px; padding-right: 32px; scroll-padding-inline: 32px; }
+@media (max-width: 760px) {
+  .catband { margin: 32px 12px 0; padding: 22px 0 14px; border-radius: 22px; }
+  .catband .cbh { padding: 0 16px; margin-bottom: 16px; }
+  .catband h2 { font-size: 32px; }
+  .catband .cbmark { font-size: 150px; top: -30px; }
+  .catband .rowx { padding-left: 16px; padding-right: 16px; scroll-padding-inline: 16px; }
+}

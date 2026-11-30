@@ -1957,6 +1957,8 @@
       var c = raw[id] || {}, name = typeof c.name === 'string' ? c.name.trim() : '', slug = catSlug(c.slug || name);
       if (!name || !slug || bySlug[slug]) return;
       var x = { key: 'c:' + id, id: id, name: name, slug: slug, intro: typeof c.intro === 'string' ? c.intro.trim() : '', homeMax: Math.min(50, Math.max(0, parseInt(c.homeMax, 10) || 0)),
+        color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : CAT_COLOR, label: typeof c.label === 'string' && c.label.trim() ? c.label.trim().slice(0, 24) : 'Collection',
+        mark: typeof c.mark === 'string' ? c.mark.trim().slice(0, 12) : '',
         titles: Array.isArray(c.titles) ? c.titles.filter(function (t, i, a) { return typeof t === 'string' && a.indexOf(t) === i; }) : [] };
       cats[x.key] = x; bySlug[slug] = x;
     });
@@ -1966,19 +1968,42 @@
     var hidden = {}; (Array.isArray(d.hidden) ? d.hidden : []).forEach(function (k) { if (typeof k === 'string') hidden[k] = 1; });
     return { order: order, hidden: hidden, cats: cats, bySlug: bySlug };
   }
+  var CAT_COLOR = '#8E1B26'; // a category's band colour when none is set
   function homeLayout() { return S.layout || (S.layout = cleanLayout(window.RS_LAYOUT)); }
   function catUrl(c) { return '/category/' + c.slug; }
   function catTitles(c) { return c.titles.map(function (id) { return S.byId[id]; }).filter(Boolean); }
+  function catYears(list) {
+    var ys = list.map(function (m) { return +(m.data.releaseDate || '').slice(0, 4); }).filter(function (y) { return y > 1900; });
+    if (!ys.length) return '';
+    var lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+    return lo === hi ? String(lo) : lo + '–' + hi;
+  }
+  // A category the admin made: a tinted band in its own colour (design A, "Themed category rows"), with a label, its
+  // title count and years, the intro and See all. The first homeMax titles show here; the rest are on its own page.
   function catRow(c) {
     var list = catTitles(c);
-    return list.length ? rowSection(c.name, list, maxOpts(c.homeMax || HOME_MAX), seeAll(catUrl(c))) : null; // the rest are on its own page
+    if (!list.length) return null;
+    var n = list.length, yrs = catYears(list), see = h('a', { class: 'cbsee', href: catUrl(c) }, ['See all ' + n]);
+    see.insertAdjacentHTML('beforeend', '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
+    return h('section', { class: 'sect catband', 'aria-label': c.name, style: '--cb:' + c.color }, [
+      c.mark ? h('div', { class: 'cbmark', 'aria-hidden': 'true', text: c.mark }) : null,
+      h('div', { class: 'cbh' }, [
+        h('div', { class: 'cbt' }, [
+          h('div', { class: 'cbeye' }, [h('span', { class: 'cbtag', text: c.label }), h('span', { text: n + (n === 1 ? ' title' : ' titles') + (yrs ? ' · ' + yrs : '') })]),
+          h('h2', { text: c.name }),
+          c.intro ? h('p', { text: c.intro }) : null
+        ]),
+        see
+      ]),
+      h('div', { class: 'rowx' }, list.slice(0, c.homeMax || HOME_MAX).map(function (m) { return posterCard(m, actOpts(m)); }))
+    ]);
   }
   function catPageTitle(c) { return c ? c.name + ' | MoodnFlix' : 'MoodnFlix'; }
   function drawCategory() {
     var v = $('view-category');
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
     v.innerHTML = '';
-    var c = homeLayout().bySlug[S.param], col = yearCol(String((S.param || '').length));
+    var c = homeLayout().bySlug[S.param], col = c ? [c.color, '#1A0E14'] : yearCol('0');
     if (!c) {
       v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty', text: S.layoutLive ? 'This category isn’t on MoodnFlix any more.' : 'Loading…' })]));
       if (S.layoutLive) setNoindex(true);

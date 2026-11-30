@@ -1320,7 +1320,7 @@ window.ReelAdmin = function (env) {
     Object.keys(raw).forEach(function (id) {
       var c = raw[id] || {}, name = typeof c.name === 'string' ? c.name.trim() : '';
       if (!name) return;
-      cats[id] = { name: name, slug: catSlug(c.slug || name), intro: typeof c.intro === 'string' ? c.intro : '', homeMax: parseInt(c.homeMax, 10) || 0,
+      cats[id] = { name: name, slug: catSlug(c.slug || name), intro: typeof c.intro === 'string' ? c.intro : '', homeMax: parseInt(c.homeMax, 10) || 0, color: typeof c.color === 'string' ? c.color : '', label: typeof c.label === 'string' ? c.label : '', mark: typeof c.mark === 'string' ? c.mark : '',
         titles: Array.isArray(c.titles) ? c.titles.filter(function (t, i, a) { return typeof t === 'string' && a.indexOf(t) === i; }) : [] };
     });
     var known = function (k) { return !!builtin(k) || (k.slice(0, 2) === 'c:' && !!cats[k.slice(2)]); }, order = [];
@@ -1346,7 +1346,7 @@ window.ReelAdmin = function (env) {
     main.appendChild(h('section', { class: 'card' }, [
       h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'Home page' }), h('h1', { text: 'Categories' })]),
         h('button', { type: 'button', class: 'btn primary', text: '+ New category', disabled: !canWrite || !layLoaded, on: { click: function () {
-          catEd = { id: '', name: '', slug: '', intro: '', homeMax: 0, titles: [], slugTouched: false };
+          catEd = { id: '', name: '', slug: '', intro: '', homeMax: 0, color: '', label: '', mark: '', titles: [], slugTouched: false };
           renderRows(); var n = $('catName'); if (n) { n.focus(); n.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
         } } })]),
       h('div', { class: 'note', text: 'The rows on the home page, top to bottom. Drag a row or use ↑ ↓ to move it, and Hide to take it off the home page. The banner and “Your 3 for tonight” always stay at the top. Personal rows only show for signed-in visitors who have something in them. A category you make shows as a row here and has its own page with a See all link.' })
@@ -1371,7 +1371,7 @@ window.ReelAdmin = function (env) {
       if (b && b[3]) acts.push(h('button', { type: 'button', class: 'btn small', text: 'Pin titles', on: { click: function () { var t = $('rows-' + b[3]); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } }));
       if (c) {
         acts.push(h('button', { type: 'button', class: 'btn small', text: 'Edit', disabled: !canWrite, on: { click: function () {
-          catEd = { id: key.slice(2), name: c.name, slug: c.slug, intro: c.intro, homeMax: c.homeMax, titles: c.titles.slice(), slugTouched: true };
+          catEd = { id: key.slice(2), name: c.name, slug: c.slug, intro: c.intro, homeMax: c.homeMax, color: c.color, label: c.label, mark: c.mark, titles: c.titles.slice(), slugTouched: true };
           renderRows(); var e = $('catEditor'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } } }));
         acts.push(h('a', { class: 'btn small', href: '/category/' + c.slug, target: '_blank', rel: 'noopener', style: 'text-decoration:none', text: 'View' }));
@@ -1427,6 +1427,32 @@ window.ReelAdmin = function (env) {
     maxIn.addEventListener('input', function () { E.homeMax = Math.min(50, Math.max(0, parseInt(maxIn.value, 10) || 0)); });
     card.appendChild(h('div', { class: 'field' }, [h('label', { class: 'l', for: 'catMax', text: 'Titles on the home row' }), maxIn,
       h('div', { class: 'note', text: 'The first this many show on the home page (20 if left empty); the See all page shows every title.' })]));
+    // The row's look on the home page: a band in this colour, with a label and a faint word behind it.
+    var CAT_SWATCHES = ['#8E1B26', '#9A5B0B', '#1E3A8A', '#4C1D95', '#0F5A4A', '#7A1F5C'];
+    var colNow = function () { return /^#[0-9a-f]{6}$/i.test(E.color || '') ? E.color : '#8E1B26'; };
+    var pv = h('div', { 'aria-hidden': 'true', style: 'position:relative;overflow:hidden;border-radius:18px;padding:18px 20px;margin-top:10px;border:1px solid rgba(255,255,255,.08)' });
+    function drawPv() {
+      pv.style.background = 'linear-gradient(120deg, ' + colNow() + ' 0%, color-mix(in srgb, ' + colNow() + ' 30%, #120E16) 48%, #120E16 100%)';
+      pv.innerHTML = '';
+      if (E.mark) pv.appendChild(h('div', { style: 'position:absolute;right:-8px;top:-24px;font-family:Anton,"Anton Fallback",Impact,sans-serif;font-size:110px;line-height:1;color:rgba(255,255,255,.06);text-transform:uppercase;white-space:nowrap', text: E.mark }));
+      pv.appendChild(h('div', { style: 'position:relative;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,255,255,.85)' }, [h('span', { style: 'padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff', text: (E.label || '').trim() || 'Collection' }), '  ' + E.titles.length + ' titles']));
+      pv.appendChild(h('div', { style: 'position:relative;margin-top:8px;font-family:Anton,"Anton Fallback",Impact,sans-serif;font-size:28px;line-height:1;text-transform:uppercase;color:#fff', text: (E.name || '').trim() || 'Category name' }));
+    }
+    var colIn = h('input', { type: 'color', id: 'catColor', value: colNow(), style: 'width:48px;height:44px;padding:2px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);cursor:pointer', 'aria-label': 'Band colour' });
+    colIn.addEventListener('input', function () { E.color = colIn.value; drawPv(); });
+    var sw = CAT_SWATCHES.map(function (c) { return h('button', { type: 'button', 'aria-label': 'Use ' + c, title: c, style: 'width:44px;height:44px;border-radius:50%;border:2px solid var(--line2);background:' + c + ';cursor:pointer', on: { click: function () { E.color = c; colIn.value = c; drawPv(); } } }); });
+    var labIn = h('input', { class: 'in', id: 'catLabel', value: E.label || '', maxlength: '24', placeholder: 'Collection', style: 'max-width:220px' });
+    labIn.addEventListener('input', function () { E.label = labIn.value; drawPv(); });
+    var markIn = h('input', { class: 'in', id: 'catMark', value: E.mark || '', maxlength: '12', placeholder: 'e.g. MCU', style: 'max-width:220px' });
+    markIn.addEventListener('input', function () { E.mark = markIn.value; drawPv(); });
+    nameIn.addEventListener('input', drawPv);
+    card.appendChild(h('div', { class: 'field' }, [h('label', { class: 'l', for: 'catColor', text: 'Band colour on the home page' }),
+      h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center' }, [colIn].concat(sw))]));
+    card.appendChild(h('div', { style: 'display:flex;flex-wrap:wrap;gap:12px 24px' }, [
+      h('div', { class: 'field', style: 'flex:1 1 200px' }, [h('label', { class: 'l', for: 'catLabel', text: 'Label' }), labIn, h('div', { class: 'note', text: 'The small tag above the name, e.g. Collection, Franchise, Festival, Mood.' })]),
+      h('div', { class: 'field', style: 'flex:1 1 200px' }, [h('label', { class: 'l', for: 'catMark', text: 'Background word (optional)' }), markIn, h('div', { class: 'note', text: 'Shown large and faint behind the row, up to 12 letters.' })])]));
+    drawPv();
+    card.appendChild(h('div', { class: 'field' }, [h('div', { class: 'l', text: 'Preview' }), pv]));
     // add titles
     var labels = {}, pickable = movies.filter(function (m) { return E.titles.indexOf(m.id) === -1 && m.data.title; });
     var dl = h('datalist', { id: 'catDl' }, pickable.map(function (m) {
@@ -1488,7 +1514,7 @@ window.ReelAdmin = function (env) {
       if (clash) { err.hidden = false; err.textContent = '“' + lay.cats[clash].name + '” already uses /category/' + slug + '. Pick another address.'; return; }
       var id = E.id || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), key = 'c:' + id;
       var cats = JSON.parse(JSON.stringify(lay.cats));
-      cats[id] = { name: name, slug: slug, intro: (E.intro || '').trim(), homeMax: E.homeMax || 0, titles: ids.slice() };
+      cats[id] = { name: name, slug: slug, intro: (E.intro || '').trim(), homeMax: E.homeMax || 0, color: /^#[0-9a-f]{6}$/i.test(E.color || '') ? E.color : '', label: (E.label || '').trim().slice(0, 24), mark: (E.mark || '').trim().slice(0, 12), titles: ids.slice() };
       var order = lay.order.indexOf(key) === -1 ? [key].concat(lay.order) : lay.order;
       catEd = null;
       writeLayout({ order: order, hidden: lay.hidden, cats: cats }, isNew ? '“' + name + '” added at the top of the home page' : '“' + name + '” saved', function () {

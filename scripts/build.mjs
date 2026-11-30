@@ -307,7 +307,8 @@ function cleanLayout(d) {
     const c = raw[id] || {}, name = typeof c.name === 'string' ? c.name.trim().slice(0, 80) : '', slug = catSlug(c.slug || name);
     if (!name || !slug || seen.has(slug)) continue;
     seen.add(slug);
-    cats[id] = { name, slug, intro: typeof c.intro === 'string' ? c.intro.trim().slice(0, 300) : '', homeMax: Math.min(50, Math.max(0, parseInt(c.homeMax, 10) || 0)), titles: Array.isArray(c.titles) ? [...new Set(c.titles.filter(t => typeof t === 'string'))] : [] };
+    cats[id] = { name, slug, intro: typeof c.intro === 'string' ? c.intro.trim().slice(0, 300) : '', homeMax: Math.min(50, Math.max(0, parseInt(c.homeMax, 10) || 0)),
+      color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : '', label: typeof c.label === 'string' ? c.label.trim().slice(0, 24) : '', mark: typeof c.mark === 'string' ? c.mark.trim().slice(0, 12) : '', titles: Array.isArray(c.titles) ? [...new Set(c.titles.filter(t => typeof t === 'string'))] : [] };
   }
   const known = k => HOME_DEFAULT.includes(k) || (k.startsWith('c:') && cats[k.slice(2)]), order = [];
   (Array.isArray(d.order) ? d.order : []).forEach(k => { if (typeof k === 'string' && known(k) && !order.includes(k)) order.push(k); });
