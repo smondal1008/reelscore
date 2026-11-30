@@ -1069,6 +1069,22 @@
       on: { click: function () { notForMe(m); } } }, [icon('skip', 18), tip('Not for me')]);
     return h('div', { class: 'qv icons up' + (tk ? ' c4' : ''), role: 'group', 'aria-label': 'Your plan for ' + t }, [tk, trB, mid, skB]);
   }
+  // Admin only: where an English title was released (Admin → Basics → "Released in"), as a small flag on Browse and Movies
+  // cards. Visitors never see it. Values come from the catalogue, live admin reads (S.relAdmin) and unpublished titles.
+  var REL_ICON = {
+    'US only': '<svg viewBox="0 0 30 20" width="22" height="15" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><g fill="#B22234"><rect y="0" width="30" height="1.54"/><rect y="3.08" width="30" height="1.54"/><rect y="6.15" width="30" height="1.54"/><rect y="9.23" width="30" height="1.54"/><rect y="12.31" width="30" height="1.54"/><rect y="15.38" width="30" height="1.54"/><rect y="18.46" width="30" height="1.54"/></g><rect width="13" height="10.77" fill="#3C3B6E"/><g fill="#fff"><circle cx="2.2" cy="2" r=".6"/><circle cx="5.4" cy="2" r=".6"/><circle cx="8.6" cy="2" r=".6"/><circle cx="11" cy="2" r=".6"/><circle cx="3.8" cy="4.3" r=".6"/><circle cx="7" cy="4.3" r=".6"/><circle cx="10.2" cy="4.3" r=".6"/><circle cx="2.2" cy="6.6" r=".6"/><circle cx="5.4" cy="6.6" r=".6"/><circle cx="8.6" cy="6.6" r=".6"/><circle cx="11" cy="6.6" r=".6"/><circle cx="3.8" cy="8.9" r=".6"/><circle cx="7" cy="8.9" r=".6"/><circle cx="10.2" cy="8.9" r=".6"/></g></svg>',
+    'India only': '<svg viewBox="0 0 30 20" width="22" height="15" aria-hidden="true"><rect width="30" height="6.67" fill="#FF9933"/><rect y="6.67" width="30" height="6.67" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#138808"/><circle cx="15" cy="10" r="2.6" fill="none" stroke="#000080" stroke-width=".6"/><circle cx="15" cy="10" r=".55" fill="#000080"/><g stroke="#000080" stroke-width=".25"><line x1="15" y1="7.4" x2="15" y2="12.6"/><line x1="12.4" y1="10" x2="17.6" y2="10"/><line x1="13.16" y1="8.16" x2="16.84" y2="11.84"/><line x1="16.84" y1="8.16" x2="13.16" y2="11.84"/></g></svg>',
+    'Worldwide': '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="#5EC8F2" stroke-width="1.8"><circle cx="12" cy="12" r="9.2" fill="#0B3A55"/><path d="M2.8 12h18.4M12 2.8c2.6 2.6 3.9 5.7 3.9 9.2s-1.3 6.6-3.9 9.2M12 2.8C9.4 5.4 8.1 8.5 8.1 12s1.3 6.6 3.9 9.2"/></svg>'
+  };
+  function relBadge(m) {
+    if (!S.canEdit || (S.route !== 'browse' && S.route !== 'movies')) return null;
+    if (!/^\s*English\b/.test(String(m.data.languages || ''))) return null;
+    var v = (S.relAdmin && S.relAdmin[m.id]) || m.data.releasedIn;
+    if (!REL_ICON[v]) return null;
+    var el = h('span', { class: 'relflag', title: 'Released in: ' + v + ' (only admins see this)', role: 'img', 'aria-label': 'Released in: ' + v });
+    el.innerHTML = REL_ICON[v];
+    return el;
+  }
   function posterCard(m, opts) {
     opts = opts || {};
     var bpl = btnPlace();
@@ -1102,7 +1118,8 @@
           d.platform && (isOtt(m) || isTv(m)) ? platBadge(d.platform, isTv(m)) : null,
           // Now playing pill (left out for "Now on OTT" when the platform logo already says it)
           up ? (due ? h('span', { class: 'nppill duepill', text: due }) : null)
-            : npLabel(m) && !(nowPlayingOf(d) === 'ott' && d.platform) && !(opts.inTheatresList && nowPlayingOf(d) === 'theatres') ? h('span', { class: 'nppill', text: npLabel(m) }) : null
+            : npLabel(m) && !(nowPlayingOf(d) === 'ott' && d.platform) && !(opts.inTheatresList && nowPlayingOf(d) === 'theatres') ? h('span', { class: 'nppill', text: npLabel(m) }) : null,
+          relBadge(m)
         ]),
         cornerBtn(m)
       ]),
@@ -6561,6 +6578,13 @@
     if (S.canEdit && db) db.collection('movies').where('published', '==', false).onSnapshot(function (snap) {
       S.hiddenAdmin = {}; snap.docs.forEach(function (x) { S.hiddenAdmin[x.id] = { id: x.id, data: fixSection(x.data()) }; }); render();
     }, function () {});
+    // Admins: live "Released in" for published English titles, so the Browse flags follow edits made in Admin.
+    if (S.canEdit && db) {
+      S.relAdmin = {};
+      var relSnap = function (q) { q.onSnapshot(function (snap) { snap.docs.forEach(function (x) { S.relAdmin[x.id] = x.data().releasedIn; }); if (S.route === 'browse' || S.route === 'movies') render(); }, function () {}); };
+      relSnap(db.collection('movies').where('releasedIn', '==', 'Worldwide'));
+      relSnap(db.collection('movies').where('releasedIn', '==', 'US only').where('published', '==', true));
+    }
     S.db = db;
     if (!db) { if (!S.hasCat) { clearTimeout(timer); S.loadMsg = 'Couldn’t connect to the catalogue. Check firebase-config.js.'; render(true); } return; }
     if (S.route === 'admin') startAdmin();

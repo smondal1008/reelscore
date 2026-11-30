@@ -599,6 +599,8 @@ a.chip[aria-pressed="true"] { color: #0B0A0F; }
 .collab { display: flex; flex-wrap: wrap; gap: 8px; }
 .collab .tag { text-decoration: none; }
   /* Now playing: pill on poster cards, tag on the title page */
+  .pa .relflag { position: absolute; right: 12px; top: 56px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; padding: 3px; border-radius: 6px; background: rgba(11,10,15,.72); box-shadow: 0 1px 6px rgba(0,0,0,.45); line-height: 0; }
+  .pa .relflag svg { display: block; border-radius: 2px; }
   .pa .nppill { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #0B0A0F; background: rgba(244,241,234,.92); box-shadow: 0 1px 6px rgba(0,0,0,.35); }
   .tag.np { background: rgba(244,241,234,.14); border-color: rgba(244,241,234,.3); }
   .pc a.pa:has(.nppill) .ptitle { bottom: 38px; }
