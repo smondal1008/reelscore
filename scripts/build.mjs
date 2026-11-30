@@ -770,6 +770,10 @@ async function main() {
     const directors = String(d.director || '').split(/,| and /).map(s => s.trim()).filter(Boolean);
     const lang = String(d.languages || '').split(/[,;]/)[0].trim();
     const poster = cld(safeUrl(d.posterUrl), 400), banner = cld(safeUrl(d.bannerUrl), 1200);
+    // No poster or banner: the thumbnail of the title's own official trailer (else its first video) is the page's image
+    // for Google and link previews, as on the video pages.
+    const vt = !poster && !banner ? (ytVideos(d).filter(x => x.yt).sort((a, b) => (a.cat === 'trailers' ? 0 : 1) - (b.cat === 'trailers' ? 0 : 1))[0] || null) : null;
+    const vthumb = vt ? ytThumb(vt.yt) : '';
     const label = tv ? (tvYears(d) ? 'TV series ' + tvYears(d) : 'TV series') : (y || '');
 
     const title = movieTitleTag(m);
@@ -788,7 +792,8 @@ async function main() {
       .map(x => x === '\u0000' ? langLinks(d.languages) : esc(x)).join(' · ');
     const section = tv ? ['TV shows', '/browse/tv-shows'] : ['Movies', '/browse'];
     let body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › ' + esc(d.title) + '</nav>';
-    body += '<div class="pr-top">' + (poster ? '<img class="pr-poster" src="' + esc(poster) + '" alt="' + esc(d.title) + ' poster" width="200" height="300" fetchpriority="high">' : '') + '<div>';
+    body += '<div class="pr-top">' + (poster ? '<img class="pr-poster" src="' + esc(poster) + '" alt="' + esc(d.title) + ' poster" width="200" height="300" fetchpriority="high">'
+      : vthumb ? '<img class="pr-poster" src="' + esc(vthumb) + '" alt="' + esc(d.title + ' · ' + vt.title) + '" width="240" height="180" fetchpriority="high">' : '') + '<div>';
     body += '<h1>' + esc(d.title) + '</h1>' + (d.subtitle ? '<div class="pr-sub">' + esc(d.subtitle) + '</div>' : '');
     body += metaLine ? '<div class="pr-meta">' + metaLine + '</div>' : '';
     if (sc.tot >= 3) body += '<div class="pr-score"><b>' + sc.pct + '%</b> positive · ' + sc.tot + ' verdict' + (sc.tot === 1 ? '' : 's') + '<div class="note">' + vs.map(x => esc(x[1]) + ' ' + Math.round(100 * sc.n[x[0]] / sc.tot) + '%').join(' · ') + '</div></div>';
@@ -834,7 +839,7 @@ async function main() {
     const node = {
       '@context': 'https://schema.org', '@type': tv ? 'TVSeries' : 'Movie',
       name: d.title, url: SITE + url, description: clip(d.synopsis || auto, 300),
-      image: poster || banner || undefined,
+      image: poster || banner || vthumb || undefined,
       genre: d.genre || undefined,
       inLanguage: lang || undefined,
       contentRating: d.certificate || undefined,
@@ -856,7 +861,7 @@ async function main() {
     const tier = seoTier(d, sc.tot), thinTitle = tier !== 'good'; tierCount[tier] = (tierCount[tier] || 0) + 1;
     pageWhy.set(url, thinTitle ? ({ kept: 'No story, poster, video or verdict yet', thin: 'Story under 80 characters and nothing else', border: 'Story under 200 characters and nothing else' })[tier] + '; add a poster, a YouTube video, where to watch or a 200+ character story'
       : 'Good substance: ' + (safeUrl(d.posterUrl) ? 'poster' : ytVideos(d).length ? 'YouTube video' : hasWhere(d) ? 'where to watch' : String(d.synopsis || '').trim().length >= 200 ? 'story of 200+ characters' : '3+ verdicts'));
-    write(url.slice(1) + '.html', page(shell, { title, description, canonical: url, ogType: tv ? 'video.tv_show' : 'video.movie', image: banner || poster, wide: !!banner, jsonld: [node, crumbs], route: 'title', body, seed: seedFor(m, byCrew.concat(more)), hero: { banner: safeUrl(d.bannerUrl), poster: safeUrl(d.posterUrl) },
+    write(url.slice(1) + '.html', page(shell, { title, description, canonical: url, ogType: tv ? 'video.tv_show' : 'video.movie', image: banner || poster || vthumb, wide: !!banner, jsonld: [node, crumbs], route: 'title', body, seed: seedFor(m, byCrew.concat(more)), hero: { banner: safeUrl(d.bannerUrl), poster: safeUrl(d.posterUrl) },
       heroHtml: titleHeroMarkup(m, url, tv ? tvYears(d) : String(d.releaseDate || '').slice(0, 4), (vpaths.find(x => /trailer|teaser|promo|glimpse/i.test(x.kind || '')) || vpaths[0] || {}).path || ''), robots: thinTitle ? 'noindex,follow' : undefined }));
     // The bare id (or an old slug) still opens the title, as a pointer to the canonical page that isn't indexed.
     for (const alias of new Set([m.id, slugify(m.data.title) || ''])) {
