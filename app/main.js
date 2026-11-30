@@ -187,6 +187,9 @@
   // Not out yet: a future date, or listed as Coming soon. Undated titles in other sections count as released.
   function isUpcoming(m) { var d = m.data.releaseDate; return d ? d > today() : m.data.section === 'Coming soon'; }
   function isOtt(m) { return m.data.section === 'On OTT'; }
+  // Not out yet and going straight to streaming (Now playing "Direct to OTT") with its platform set: its cards show the
+  // platform's logo too (home Coming soon row, Movies, Browse).
+  function directSoon(m) { var d = m.data; return !!String(d.platform || '').trim() && d.nowPlaying === 'direct' && d.section !== 'TV shows' && !released(m); }
   function isTv(m) { return m.data.section === 'TV shows'; }
   // "2000–present", "2016–2019", or "2024"
   function tvYears(d) { var a = (d.releaseDate || '').slice(0, 4), b = String(d.endYear || '').trim(); if (!a) return b; return b ? (b === a ? a : a + '–' + b) : a + '–present'; }
@@ -1000,17 +1003,19 @@
     [/star ?plus/i, 'StarPlus', '#FFFFFF', '/app/plat/starplus.png'], [/star bharat/i, 'Star Bharat', '#2A1A5E', '/app/plat/star-bharat.png'],
     [/^&\s?tv$|^and tv$/i, '&TV', '#E0157A', '/app/plat/and-tv.png'], [/disney channel/i, 'Disney Channel', '#7A3FD0', '/app/plat/disney-channel.png']];
   // TV shows (logoOnly) get a tile only when one of their platforms has a logo, so TV channels get none.
-  function platBadge(p, logoOnly) {
+  // soon: a film going straight to streaming that isn't out yet ("Coming to Netflix" rather than "On Netflix").
+  function platBadge(p, logoOnly, soon) {
     var parts = String(p).split('/').map(function (x) { return x.trim(); }), first = parts[0], hit = PLAT.filter(function (x) { return x[0].test(first); })[0];
+    var on = soon ? 'Coming to ' : 'On ';
     if (logoOnly) {
       hit = null;
       parts.some(function (part) { hit = PLAT.filter(function (x) { return x[3] && x[0].test(part); })[0] || null; return !!hit; });
       if (!hit) return null;
     }
     var label = hit ? hit[1] : (first.length > 9 ? first.split(/\s+/)[0] : first);
-    var say = 'On ' + p + (hit && hit[4] && !/\bnow\b/i.test(p) ? ', ' + hit[4] : '');
+    var say = on + p + (hit && hit[4] && !/\bnow\b/i.test(p) ? ', ' + hit[4] : '');
     if (hit && hit[3]) return h('span', { class: 'plat logo' + (hit[1] === 'miniTV' ? ' wide' : ''), title: say, role: 'img', 'aria-label': say }, [h('img', { src: hit[3], alt: '', width: 32, height: 32, loading: 'lazy', decoding: 'async' })]);
-    return h('span', { class: 'plat', title: 'On ' + p, 'aria-label': 'On ' + p, style: 'background:' + (hit ? hit[2] : 'rgba(11,10,15,.88)'), text: label });
+    return h('span', { class: 'plat', title: on + p, 'aria-label': on + p, style: 'background:' + (hit ? hit[2] : 'rgba(11,10,15,.88)'), text: label });
   }
 
   // Small inline logo for a button; null if the platform has no logo on file.
@@ -1117,7 +1122,7 @@
       h('div', { class: 'pw' }, [
         h('a', { class: 'pa art', href: movieUrl(m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }, [
           h('span', { class: 'pfade' }), h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title }), top,
-          d.platform && (isOtt(m) || isTv(m)) ? platBadge(d.platform, isTv(m)) : null,
+          d.platform && (isOtt(m) || isTv(m)) ? platBadge(d.platform, isTv(m)) : directSoon(m) ? platBadge(d.platform, false, true) : null,
           // Now playing pill (left out for "Now on OTT" when the platform logo already says it)
           up ? (due ? h('span', { class: 'nppill duepill', text: due }) : null)
             : npLabel(m) && !(nowPlayingOf(d) === 'ott' && d.platform) && !(opts.inTheatresList && nowPlayingOf(d) === 'theatres') ? h('span', { class: 'nppill', text: npLabel(m) }) : null,

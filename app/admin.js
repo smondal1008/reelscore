@@ -4396,7 +4396,11 @@ window.ReelAdmin = function (env) {
         se.addEventListener('change', function () { if (se.value) draft.releasedIn = se.value; else delete draft.releasedIn; touch(); });
         return h('div', { class: 'field' }, [h('label', { class: 'l', for: 'f_releasedIn' }, ['Released in']), se]);
       })(),
-      draft.section === 'On OTT' ? platformField('Streaming platform', false) : draft.section === 'Older releases' ? platformField('Now streaming on', false, 'Leave as “Not known” if you are not sure.') : tvEd ? platformField('Channel or platform', true) : null,
+      draft.section === 'On OTT' ? platformField('Streaming platform', false)
+        : draft.section === 'Coming soon' ? platformField('Streaming platform', false, draft.nowPlaying === 'direct'
+          ? 'Going straight to streaming: its cards show this platform’s logo until release.'
+          : 'Only for films going straight to streaming. Set Now playing to “Direct to OTT” as well, and its cards show the logo.')
+        : draft.section === 'Older releases' ? platformField('Now streaming on', false, 'Leave as “Not known” if you are not sure.') : tvEd ? platformField('Channel or platform', true) : null,
       (function () {
         var f = field('Streaming platform URL', 'platformUrl', { type: 'url', placeholder: 'https://www.netflix.com/title/…',
           note: 'Shown as a “Watch on …” button on the title page. Leave blank to hide it. Starts with https://' + (tvEd ? ' Adding one fills in the platform.' : ' Adding one fills in Now playing and the platform.') });
