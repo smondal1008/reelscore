@@ -22,7 +22,7 @@ window.ReelAdmin = function (env) {
   var draft = null;         // working copy of current movie
   var dirty = false;
   var saving = false;
-  var filter = 'All', missF = [], fieldF = [], query = '', langF = '', yearF = '', seoF = '', starF = '', statusF = 'published', typeF = '', seoVotes = null, sortKey = 'release', sortDir = 'desc', pageNo = 1, PAGE = 50;
+  var filter = 'All', missF = [], fieldF = [], query = '', langF = '', yearF = '', genreF = '', seoF = '', starF = '', statusF = 'published', typeF = '', seoVotes = null, sortKey = 'release', sortDir = 'desc', pageNo = 1, PAGE = 50;
   var pendingSwitch = null; // unused since titles open on their own page
   var page = 'titles', wantSlug = null, go = function (u) { location.href = u; };
   var featuredMode = false, featured = [], featLoaded = false, featWriting = false;
@@ -2363,11 +2363,25 @@ window.ReelAdmin = function (env) {
     db.collection('verdicts').get().then(function (snap) { var c = {}; snap.docs.forEach(function (x) { var v = (x.data() || {}).v || {}; Object.keys(v).forEach(function (k) { c[k] = (c[k] || 0) + 1; }); }); seoVotes = c; if (seoF || /not in Google/.test(filter)) renderList(); }).catch(function () {});
   }
   function yearOf(d) { var y = (d.releaseDate || '').slice(0, 4); return /^\d{4}$/.test(y) ? y : 'none'; }
+  // Genre filter (Titles list). A title's genre is free text ("Action, Drama", "Animated musical comedy"), so each
+  // option matches words in it; a title can sit under several. 'none' = no genre yet.
+  var ADMIN_GENRES = [['Action', /action/], ['Adventure', /adventure/], ['Animated', /animat|anime/], ['Biopic', /biograph|biopic/],
+    ['Christmas', /christmas/], ['Comedy', /comed|rom-?com|sitcom/], ['Crime', /crime|gangster|heist/], ['Documentary', /documentar/],
+    ['Drama', /drama/], ['Family', /family|children/], ['Fantasy', /fantasy/], ['Historical', /histor|period/], ['Horror', /horror|slasher/],
+    ['Musical', /musical/], ['Mystery', /mystery|whodunit/], ['Mythological', /myth|devotional/], ['Political', /politic/],
+    ['Reality & TV', /reality|talk show|quiz show|game show/], ['Romance', /roman|rom-?com/], ['Satire', /satir|parody/], ['Sci-fi', /sci-?fi|science[- ]fiction|science fantasy/], ['Sports', /sport/], ['Spy', /\bspy\b|espionage/],
+    ['Superhero', /superhero/], ['Supernatural', /supernatural/], ['Teen', /\bteen|coming-of-age/], ['Thriller', /thriller/], ['War', /\bwar\b/], ['Western', /western/]];
+  function genreOk(d, g) {
+    var t = String(d.genre || '').toLowerCase().trim();
+    if (g === 'none') return !t;
+    var r = ADMIN_GENRES.filter(function (x) { return x[0] === g; })[0];
+    return !!(r && r[1].test(t));
+  }
   function langsOf(d) { return (d.languages || '').split(/[,;/]| dubbed in | and /i).map(function (x) { return x.trim(); }).filter(Boolean); }
   function readListState() {
     var q = new URLSearchParams(location.search);
     if (!location.search) return;
-    query = q.get('q') || ''; langF = q.get('lang') || ''; yearF = q.get('year') || ''; seoF = q.get('seo') || '';
+    query = q.get('q') || ''; langF = q.get('lang') || ''; yearF = q.get('year') || ''; genreF = q.get('genre') || ''; seoF = q.get('seo') || '';
     starF = STAR_TIERS.some(function (t) { return t[0] === q.get('star'); }) ? q.get('star') : '';
     typeF = TYPE_OPTS[q.get('type')] ? q.get('type') : '';
     statusF = STATUS_OPTS[q.get('status')] ? q.get('status') : 'published';
@@ -2390,6 +2404,7 @@ window.ReelAdmin = function (env) {
     if (fieldF.length && missF.indexOf('Missing info') !== -1) q.set('fields', fieldF.join(','));
     if (langF) q.set('lang', langF);
     if (yearF) q.set('year', yearF);
+    if (genreF) q.set('genre', genreF);
     if (seoF) q.set('seo', seoF);
     if (starF) q.set('star', starF);
     if (typeF) q.set('type', typeF);
@@ -2526,6 +2541,15 @@ window.ReelAdmin = function (env) {
     ys.appendChild(h('option', { value: '', text: 'All years' }));
     years.forEach(function (y) { ys.appendChild(h('option', { value: y, text: y + ' (' + yc[y] + ')', selected: y === yearF })); });
     if (yc.none) ys.appendChild(h('option', { value: 'none', text: 'No release date (' + yc.none + ')', selected: yearF === 'none' }));
+    var gs = $('genreSel');
+    if (gs) {
+      var gc = {}, gnone = 0;
+      movies.forEach(function (m) { if (!pubOk(m.data, statusF)) return; if (!String(m.data.genre || '').trim()) { gnone++; return; } ADMIN_GENRES.forEach(function (g) { if (genreOk(m.data, g[0])) gc[g[0]] = (gc[g[0]] || 0) + 1; }); });
+      gs.innerHTML = '';
+      gs.appendChild(h('option', { value: '', text: 'All genres' }));
+      ADMIN_GENRES.forEach(function (g) { if (gc[g[0]] || genreF === g[0]) gs.appendChild(h('option', { value: g[0], text: g[0] + ' (' + (gc[g[0]] || 0) + ')', selected: genreF === g[0] })); });
+      if (gnone || genreF === 'none') gs.appendChild(h('option', { value: 'none', text: 'No genre (' + gnone + ')', selected: genreF === 'none' }));
+    }
     var es = $('seoSel'), ec = {};
     movies.forEach(function (m) { if (chipOk(m.data, m.id) && passQL(m.data, m.id, true)) { var t = seoTier(m.data, m.id); ec[t] = (ec[t] || 0) + 1; } });
     es.innerHTML = '';
@@ -2581,6 +2605,7 @@ window.ReelAdmin = function (env) {
     if (starF && !skipStar && starTier(id) !== starF) return false;
     if (langF) { var lw = langList(); if (!langsOf(d).some(function (l) { return lw.indexOf(l) !== -1; })) return false; }
     if (yearF && yearOf(d) !== yearF) return false;
+    if (genreF && !genreOk(d, genreF)) return false;
     var q = query.trim().toLowerCase(); if (!q) return true;
     var hay = [d.title, d.subtitle, d.director, d.platform, slugOf({ data: d, id: '' }), (d.cast || []).map(function (c) { return c.name; }).join(' ')].join(' ').toLowerCase();
     return q.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
@@ -2737,7 +2762,7 @@ window.ReelAdmin = function (env) {
     if (total && canWrite) sum.appendChild(h('button', { type: 'button', class: 'btn small', style: 'margin-left:8px', title: 'Find songs on official music-label channels for films in this list that have none', text: '♪ Find songs', on: { click: function () { findSongs(vis); } } }));
     if (!movies.length) { sum.appendChild(h('div', { class: 'empty', text: moviesLoaded ? 'No titles yet. Use + Add title to create one.' : 'Loading titles…' })); return; }
     if (!total) {
-      sum.appendChild(h('div', { class: 'empty' }, ['No titles match. ', h('button', { type: 'button', class: 'btn small', text: 'Clear filters', on: { click: function () { setList(function () { query = ''; langF = ''; yearF = ''; seoF = ''; starF = ''; typeF = ''; statusF = 'published'; filter = 'All'; missF = []; fieldF = []; pageNo = 1; }); } } })]));
+      sum.appendChild(h('div', { class: 'empty' }, ['No titles match. ', h('button', { type: 'button', class: 'btn small', text: 'Clear filters', on: { click: function () { setList(function () { query = ''; langF = ''; yearF = ''; genreF = ''; seoF = ''; starF = ''; typeF = ''; statusF = 'published'; filter = 'All'; missF = []; fieldF = []; pageNo = 1; }); } } })]));
       return;
     }
     function th(key, label, cls) {
@@ -4761,6 +4786,7 @@ window.ReelAdmin = function (env) {
   $('q').addEventListener('input', function (e) { var v = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(function () { setList(function () { query = v; pageNo = 1; }); }, 120); });
   $('langSel').addEventListener('change', function (e) { setList(function () { langF = e.target.value; pageNo = 1; }); });
   $('yearSel').addEventListener('change', function (e) { setList(function () { yearF = e.target.value; pageNo = 1; }); });
+  $('genreSel').addEventListener('change', function (e) { setList(function () { genreF = e.target.value; pageNo = 1; }); });
   $('seoSel').addEventListener('change', function (e) { loadSeoVotes(); setList(function () { seoF = e.target.value; pageNo = 1; }); });
   $('starSel').addEventListener('change', function (e) { setList(function () { starF = e.target.value; pageNo = 1; }); });
   $('typeSel').addEventListener('change', function (e) { setList(function () { typeF = e.target.value; pageNo = 1; }); });
