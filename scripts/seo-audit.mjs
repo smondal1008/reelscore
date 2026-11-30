@@ -95,7 +95,10 @@ function main() {
     for (const p of ['/movie/', '/tv/', '/person/', '/app/', '/catalogue.json']) if (new RegExp('^disallow:\\s*' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'im').test(robotsTxt)) add('Technical SEO', 'High', 'robots-blocks-' + p, 'robots.txt blocks ' + p, 'Pages or resources they need would be hidden from crawlers.');
   }
   const smFile = path.join(DIST, 'sitemap.xml');
-  const smUrls = fs.existsSync(smFile) ? [...fs.readFileSync(smFile, 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => decode(m[1])) : [];
+  // sitemap.xml is an index of parts (sitemap-titles.xml, …); read the URLs of every part it lists.
+  const locs = f => fs.existsSync(f) ? [...fs.readFileSync(f, 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => decode(m[1])) : [];
+  const smTop = fs.existsSync(smFile) ? fs.readFileSync(smFile, 'utf8') : '';
+  const smUrls = /<sitemapindex/.test(smTop) ? locs(smFile).flatMap(u => locs(path.join(DIST, u.replace(/^https?:\/\/[^/]+\//, '')))) : locs(smFile);
   if (!smUrls.length) add('Technical SEO', 'High', 'sitemap-missing', 'No sitemap.xml or it is empty', '');
   else {
     const smPaths = new Set(smUrls.map(u => u.replace(SITE, '') || '/'));
@@ -126,7 +129,7 @@ function main() {
   // broken internal links (static)
   const routes = /^\/(browse(\/[a-z-]+)?|people|my-list|tonight|admin(\/.*)?)$/;
   const broken = new Map();
-  for (const p of pages.values()) for (const l of p.links) { const k = l.split('?')[0]; if (!pages.has(k) && !routes.test(k) && !fs.existsSync(path.join(DIST, k))) broken.set(k, (broken.get(k) || 0) + 1); }
+  for (const p of pages.values()) for (const l of p.links) { const k = l.split('?')[0]; if (!pages.has(k) && !routes.test(k) && !fs.existsSync(path.join(DIST, k)) && !fs.existsSync(path.join(DIST, k + '.html'))) broken.set(k, (broken.get(k) || 0) + 1); }
   if (broken.size) add('Technical SEO', 'Medium', 'broken-links', broken.size + ' internal link targets have no page', 'They may still work through the app, but crawlers without JavaScript get the empty shell.', [...broken.keys()].slice(0, 5));
   const shell = pages.get('/');
   if (shell && /href="\/admin/.test(shell.html)) add('Technical SEO', 'Low', 'admin-links-public', 'Admin links are in every page’s HTML', 'They are blocked in robots.txt, so this is tidiness rather than a ranking issue: render admin navigation only for admins.');

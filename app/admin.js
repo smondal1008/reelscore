@@ -2330,7 +2330,7 @@ window.ReelAdmin = function (env) {
     return starScore[id] || 0;
   }
   function starTier(id) { var v = starOf(id); for (var i = 0; i < STAR_TIERS.length; i++) if (v >= STAR_TIERS[i][2]) return STAR_TIERS[i][0]; return 'none'; }
-  var SEO_TIERS = [['kept', 'Kept out of Google'], ['thin', 'Clearly thin'], ['border', 'Borderline'], ['good', 'Good substance']];
+  var SEO_TIERS = [['kept', 'Kept out of Google'], ['thin', 'Short story only'], ['border', 'No story yet'], ['good', 'Good substance']];
   // Published = what visitors can see on the site; the list starts there so its counts match the live site.
   var STATUS_OPTS = { published: 'Published', unpublished: 'Unpublished', all: 'All' };
   function pubOk(d, st) { return st === 'all' || (st === 'unpublished' ? d.published === false : d.published !== false); }
@@ -2346,16 +2346,17 @@ window.ReelAdmin = function (env) {
   function seoTier(d, id) {
     var syn = storyLen(d, id), tot = (seoVotes && seoVotes[id]) || 0;
     if (!syn && !safeUrl(d.posterUrl) && !hasYt(d) && !tot) return 'kept';
-    if (safeUrl(d.posterUrl) || hasYt(d) || hasWhere(d) || syn >= 200 || tot >= 3) return 'good';
-    return syn < 80 ? 'thin' : 'border';
+    if (syn >= 80 || (safeUrl(d.posterUrl) && hasYt(d)) || tot >= 3) return 'good';
+    return syn ? 'thin' : 'border';
   }
   // Whether a title's page is in Google, and if not, what would get it in (shown on the title editor).
-  var SEO_LABEL = { kept: 'kept out: nothing on the page yet', thin: 'clearly thin', border: 'borderline' };
+  var SEO_LABEL = { kept: 'nothing on the page yet', thin: 'the story is under 80 characters', border: 'no story yet' };
   function seoInfo(d, id) {
     if (d.published === false) return { on: false, text: 'Not in Google: the title isn’t published.' };
     var t = seoTier(d, id), syn = storyLen(d, id);
-    if (t === 'good') return { on: true, text: 'In Google: ' + (safeUrl(d.posterUrl) ? 'it has a poster' : hasYt(d) ? 'it has a YouTube video' : hasWhere(d) ? 'it says where to watch' : syn >= 200 ? 'it has a story of 200+ characters' : 'it has 3+ verdicts') + '.' };
-    return { on: false, text: 'Not in Google (' + SEO_LABEL[t] + '). Add any one of these to get it in at the next deploy: a poster, a YouTube trailer or song, where to watch (OTT platform, OTT link or booking link), or a story of 200+ characters' + (syn ? ' (it has ' + syn + ')' : '') + '.' };
+    if (t === 'good') return { on: true, text: 'In Google: ' + (syn >= 80 ? 'it has a story' : safeUrl(d.posterUrl) && hasYt(d) ? 'it has a poster and a YouTube video' : 'it has 3+ verdicts') + '.' };
+    var needs = !safeUrl(d.posterUrl) && !hasYt(d) ? 'a poster and a YouTube trailer or song' : !safeUrl(d.posterUrl) ? 'a poster' : 'a YouTube trailer or song';
+    return { on: false, text: 'Not in Google (' + SEO_LABEL[t] + '). To get it in at the next deploy, add a story of 80+ characters' + (syn ? ' (it has ' + syn + ')' : '') + ', or ' + needs + '.' };
   }
   function loadSeoVotes() {
     if (seoVotes || !db) return; seoVotes = {};

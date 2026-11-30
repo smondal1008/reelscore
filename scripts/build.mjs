@@ -65,7 +65,7 @@ const MIN_VERDICTS = Math.max(1, parseInt(process.env.SEO_MIN_VERDICTS, 10) || 1
 // a bio, or a photo and PERSON_PHOTO titles, or PERSON_TITLES titles. Titles count only if they have real content (richTitle).
 const PERSON_TITLES = Math.max(1, parseInt(process.env.SEO_PERSON_TITLES, 10) || 8);
 const PERSON_PHOTO = Math.max(1, parseInt(process.env.SEO_PERSON_PHOTO, 10) || 4);
-const SKIP = new Set(['dist', 'scripts', 'node_modules', 'README.md', 'package.json', 'package-lock.json', 'vercel.json', 'firestore.rules', 'content']);
+const SKIP = new Set(['dist', 'scripts', 'node_modules', 'README.md', 'package.json', 'package-lock.json', 'vercel.json', 'firestore.rules', 'content', 'seo-pages.csv']);
 
 // ---------- helpers shared with the app (keep in step with app/main.js) ----------
 const slugify = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
@@ -645,19 +645,20 @@ async function main() {
   // Only titles with real content (a story, poster or video) count towards a person's indexed page, so a filmography made
   // purely of data-only imports doesn't create thin person pages.
   const richTitle = d => !!(d.synopsis || safeUrl(d.posterUrl) || ytVideos(d).length);
-  // A title page with no story, poster, video or verdict is kept out of the index; indexable pages don't link to it either
+  // A title page without enough substance (see seoTier) is kept out of the index; indexable pages don't link to it either
   // (its name is shown as plain text), so crawlers aren't sent to pages we've asked them not to index.
   // SEO tiers (kept in step with app/admin.js seoTier): only "good" title pages are indexed.
   //   kept   – no story, poster, video or verdict
-  //   thin   – a one-line story (under 80 characters) and nothing else
-  //   border – a short story (under 200 characters) and nothing else
-  //   good   – a poster, a video, where to watch (platform or booking link), a story of 200+ characters, or 3+ verdicts
-  const hasWhere = d => !!(String(d.platform || '').trim() || (d.watch || []).some(w => w && String(w.platform || '').trim()) || safeUrl(d.platformUrl) || safeUrl(d.bookingUrl) || Object.values(d.bookingUrls || {}).some(u => safeUrl(u)) || (d.moreBooking || []).some(p => p && Object.values(p.urls || {}).some(u => safeUrl(u))));
+  //   thin   – a story under 80 characters, without both a poster and a video
+  //   border – no story, and only some of poster, video or where to watch (not both a poster and a video)
+  //   good   – a story of 80+ characters, or both a poster and a YouTube video, or 3+ verdicts
+  // A cast list, a lone trailer or where to watch alone is too little for Google; such pages come back by themselves
+  // once they get a story, or a poster and a video.
   const seoTier = (d, tot) => {
     const syn = String(d.synopsis || '').trim().length;
     if (!syn && !safeUrl(d.posterUrl) && !ytVideos(d).length && !tot) return 'kept';
-    if (safeUrl(d.posterUrl) || ytVideos(d).length || hasWhere(d) || syn >= 200 || tot >= 3) return 'good';
-    return syn < 80 ? 'thin' : 'border';
+    if (syn >= 80 || (safeUrl(d.posterUrl) && ytVideos(d).length) || tot >= 3) return 'good';
+    return syn ? 'thin' : 'border';
   };
   const thinT = d => seoTier(d, score(d.__id || '').tot) !== 'good';
   const tLink = m => thinT(Object.assign({ __id: m.id }, m.data)) ? esc(m.data.title) : '<a href="' + movieUrl(m) + '">' + esc(m.data.title) + '</a>';
@@ -859,8 +860,8 @@ async function main() {
 
     // Only pages with real substance are indexed (see seoTier); the rest come back once they have more.
     const tier = seoTier(d, sc.tot), thinTitle = tier !== 'good'; tierCount[tier] = (tierCount[tier] || 0) + 1;
-    pageWhy.set(url, thinTitle ? ({ kept: 'No story, poster, video or verdict yet', thin: 'Story under 80 characters and nothing else', border: 'Story under 200 characters and nothing else' })[tier] + '; add a poster, a YouTube video, where to watch or a 200+ character story'
-      : 'Good substance: ' + (safeUrl(d.posterUrl) ? 'poster' : ytVideos(d).length ? 'YouTube video' : hasWhere(d) ? 'where to watch' : String(d.synopsis || '').trim().length >= 200 ? 'story of 200+ characters' : '3+ verdicts'));
+    pageWhy.set(url, thinTitle ? ({ kept: 'No story, poster, video or verdict yet', thin: 'Story under 80 characters, and not both a poster and a video', border: 'No story, and not both a poster and a video' })[tier] + '; add a story of 80+ characters, or both a poster and a YouTube video'
+      : 'Good substance: ' + (String(d.synopsis || '').trim().length >= 80 ? 'story' : safeUrl(d.posterUrl) && ytVideos(d).length ? 'poster and YouTube video' : '3+ verdicts'));
     write(url.slice(1) + '.html', page(shell, { title, description, canonical: url, ogType: tv ? 'video.tv_show' : 'video.movie', image: banner || poster || vthumb, wide: !!banner, jsonld: [node, crumbs], route: 'title', body, seed: seedFor(m, byCrew.concat(more)), hero: { banner: safeUrl(d.bannerUrl), poster: safeUrl(d.posterUrl) },
       heroHtml: titleHeroMarkup(m, url, tv ? tvYears(d) : String(d.releaseDate || '').slice(0, 4), (vpaths.find(x => /trailer|teaser|promo|glimpse/i.test(x.kind || '')) || vpaths[0] || {}).path || ''), robots: thinTitle ? 'noindex,follow' : undefined }));
     // The bare id (or an old slug) still opens the title, as a pointer to the canonical page that isn't indexed.
@@ -873,11 +874,13 @@ async function main() {
     else nThinTitles++;
     nTitles++;
 
-    // ----- one page per video, for sharing and video search: /movie/<slug>/trailer, /song/<name>… -----
+    // ----- one page per video, for sharing: /movie/<slug>/trailer, /song/<name>… -----
+    // Kept out of Google (noindex,follow, not in the sitemap): each is a YouTube player plus the title's own text, and
+    // the title page already shows its videos, so Google's crawling goes to title pages instead.
     // The VideoObject's uploadDate must be YouTube's own publish date (stored as publishedAt); without one, no VideoObject.
     for (const v of vpaths) {
       const vurl = url + v.path, song = v.seg === 'song', kindName = song ? 'Song' : v.kind;
-      pageWhy.set(vurl, thinTitle ? 'Its title page is kept out of Google' : 'Its title page is in Google');
+      pageWhy.set(vurl, 'Video pages stay on the site for sharing but are kept out of Google; the title page shows its videos');
       const vname = song ? v.title : d.title + ' – ' + v.title, vtitle = videoTitleTag(d, v, tv);
       const vdesc = clip((song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '. Watch it on MoodnFlix' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : ''), 158);
       const others = vpaths.filter(o => o !== v);
@@ -892,8 +895,7 @@ async function main() {
         { '@type': 'ListItem', position: 4, name: clip(vname, 100), item: SITE + vurl }] }];
       if (v.publishedAt) vld.push({ '@context': 'https://schema.org', '@type': 'VideoObject', name: clip(vname, 100), description: vdesc,
         thumbnailUrl: ytThumb(v.yt), uploadDate: v.publishedAt, embedUrl: 'https://www.youtube.com/embed/' + v.yt, url: SITE + vurl, inLanguage: lang || undefined });
-      write(vurl.slice(1) + '.html', page(shell, { title: vtitle, description: vdesc, canonical: vurl, ogType: 'video.other', image: 'https://i.ytimg.com/vi/' + v.yt + '/hqdefault.jpg', wide: true, jsonld: vld, route: 'video', body: vb, robots: thinTitle ? 'noindex,follow' : undefined }));
-      if (!thinTitle) sitemap.push({ loc: vurl, lastmod: pageDate(vurl, vtitle + '\n' + vdesc + '\n' + vb), pri: '0.5' });
+      write(vurl.slice(1) + '.html', page(shell, { title: vtitle, description: vdesc, canonical: vurl, ogType: 'video.other', image: 'https://i.ytimg.com/vi/' + v.yt + '/hqdefault.jpg', wide: true, jsonld: vld, route: 'video', body: vb, robots: 'noindex,follow' }));
       nVideoPages++;
     }
   }
@@ -1523,10 +1525,21 @@ async function main() {
   }
 
   // ----- sitemap + robots -----
-  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-    sitemap.map(u => '<url><loc>' + esc(SITE + u.loc) + '</loc>' + (/^\d{4}-\d{2}-\d{2}$/.test(u.lastmod || '') ? '<lastmod>' + u.lastmod + '</lastmod>' : '') + '<priority>' + u.pri + '</priority></url>').join('\n') + '\n</urlset>\n';
-  if (sitemap.length > 50000) throw new Error('Sitemap over 50,000 URLs: split it into a sitemap index');
-  write('sitemap.xml', xml);
+  // /sitemap.xml is an index of three parts (titles, people, everything else), so Search Console shows how many of
+  // each kind Google has indexed. The address Search Console already reads stays the same.
+  const urlset = list => '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    list.map(u => '<url><loc>' + esc(SITE + u.loc) + '</loc>' + (/^\d{4}-\d{2}-\d{2}$/.test(u.lastmod || '') ? '<lastmod>' + u.lastmod + '</lastmod>' : '') + '<priority>' + u.pri + '</priority></url>').join('\n') + '\n</urlset>\n';
+  const smPart = loc => /^\/(movie|tv)\//.test(loc) ? 'titles' : /^\/person\//.test(loc) ? 'people' : 'pages';
+  const parts = { titles: [], people: [], pages: [] };
+  sitemap.forEach(u => parts[smPart(u.loc)].push(u));
+  const lastOf = list => list.map(u => u.lastmod || '').filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop() || '';
+  Object.entries(parts).forEach(([k, list]) => {
+    if (list.length > 50000) throw new Error('Sitemap part ' + k + ' is over 50,000 URLs: split it further');
+    write('sitemap-' + k + '.xml', urlset(list));
+  });
+  write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    Object.entries(parts).map(([k, list]) => '<sitemap><loc>' + SITE + '/sitemap-' + k + '.xml</loc>' + (lastOf(list) ? '<lastmod>' + lastOf(list) + '</lastmod>' : '') + '</sitemap>').join('\n') + '\n</sitemapindex>\n');
+  console.log(`[seo] sitemap: ${sitemap.length} URLs (titles ${parts.titles.length}, people ${parts.people.length}, pages ${parts.pages.length})`);
   // Google News sitemap: stories published in the last two days (Google reads only those), so new stories are found fast.
   {
     const cutoff = new Date(Date.now() - 2 * 864e5).toISOString();
@@ -1549,12 +1562,14 @@ async function main() {
     '## Browse', '', '- [All titles](' + SITE + '/browse)', ...sections.map(([n, u]) => '- [' + n + '](' + SITE + u + ')'), '- [People](' + SITE + '/people): actors and filmmakers', '- [About and how scores work](' + SITE + '/about)', '- [Latest trailers](' + SITE + '/trailers)', '- [Video songs](' + SITE + '/songs)', '',
     '## Recent titles', '', ...recent.map(m => '- [' + m.data.title + ' (' + (isTv(m.data) ? 'TV' : year(m.data)) + ')](' + SITE + movieUrl(m) + ')'), '',
     '## Prolific people', '', ...busiest.map(k => '- [' + personName(k) + '](' + SITE + '/person/' + k + ')'), '',
-    '## Optional', '', '- [Sitemap](' + SITE + '/sitemap.xml): every title and person page', ''
+    '## Optional', '', '- [Sitemap](' + SITE + '/sitemap.xml): every title and person page Google should see', ''
   ].join('\n'));
 
   write('robots.txt', ['User-agent: *', 'Disallow: /admin', 'Disallow: /my-list', 'Disallow: /tonight', 'Disallow: /setup', 'Disallow: /data/', '', 'Sitemap: ' + SITE + '/sitemap.xml', 'Sitemap: ' + SITE + '/news-sitemap.xml', ''].join('\n'));
 
-  // ----- page report: every page, open to Google or kept out, and why (/seo-pages.csv, linked from the admin panel) -----
+  // ----- page report: every page, open to Google or kept out, and why -----
+  // Written next to dist (seo-pages.csv in the project folder), not into it, so it isn't served on the site.
+  // The build log gets a summary by page type and reason.
   {
     const inMap = new Set(sitemap.map(x => x.loc)), rows = [];
     const walk = dir => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name);
@@ -1574,7 +1589,9 @@ async function main() {
     const order = { Film: 1, 'TV show': 2, Person: 3, 'Language page': 4, 'Hub page': 5, Video: 6 };
     rows.sort((a, b) => (a[2] === b[2] ? 0 : a[2] === 'Open to Google' ? -1 : 1) || order[a[1]] - order[b[1]] || a[0].localeCompare(b[0]));
     const cell = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
-    write('seo-pages.csv', [['URL', 'Type', 'Google', 'In sitemap', 'Why']].concat(rows).map(r => r.map(cell).join(',')).join('\n') + '\n');
+    fs.writeFileSync(path.join(ROOT, 'seo-pages.csv'), [['URL', 'Type', 'Google', 'In sitemap', 'Why']].concat(rows).map(r => r.map(cell).join(',')).join('\n') + '\n');
+    const tally = {}; rows.forEach(r => { const k = r[1] + ' · ' + r[2] + ' · ' + String(r[4]).replace(/\d+/g, 'N'); tally[k] = (tally[k] || 0) + 1; });
+    Object.entries(tally).sort((a, b) => b[1] - a[1]).forEach(([k, n]) => console.log(`[seo]   ${n} ${k}`));
     const odd = rows.filter(r => (r[2] === 'Open to Google') !== (r[3] === 'yes'));
     console.log(`[seo] page report: ${rows.filter(r => r[2] === 'Open to Google').length} open to Google, ${rows.filter(r => r[2] !== 'Open to Google').length} kept out` + (odd.length ? `; ${odd.length} differ from the sitemap, e.g. ${odd.slice(0, 3).map(r => r[0].replace(SITE, '')).join(', ')}` : ''));
   }
