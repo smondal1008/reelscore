@@ -2077,3 +2077,6 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
   .tslab { margin: 28px 0 12px; }
   .tsfoot { margin-top: 32px; }
 }
+/* Admin: dropping an image on a person's circle or row sets their photo */
+.pav.photo-over{outline:2px dashed var(--accent,#F5A524);outline-offset:3px}
+.prow.photo-over{border-color:var(--accent,#F5A524)!important;background:rgba(245,165,36,.08)!important}

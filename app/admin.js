@@ -30,179 +30,39 @@ window.ReelAdmin = function (env) {
   var peopleMode = false, people = {}, peopleQ = '', peopleMissingOnly = false, peopleFilters = {}, peoplePage = 1, PEOPLE_PAGE = 50, dupCache = { sig: null, map: {} };
   function personKey(name) { return (name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); }
   function personPhoto(name) { var p = people[personKey(name)]; return p && safeUrl(p.photoUrl) ? p.photoUrl : ''; }
+  // Upload a picked or dropped image as someone's photo.
+  function uploadPhotoFile(name, f, btn) {
+    if (!canUpload) { setStatus('Uploads need editor access.'); return; }
+    if (!personKey(name)) { setStatus('Type the person’s name first.'); return; }
+    if (!f) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { setStatus('Use a PNG, JPEG or WebP image.'); return; }
+    if (f.size > 10 * 1024 * 1024) { setStatus('That image is over 10 MB.'); return; }
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    setStatus('Uploading photo of ' + name + '…');
+    assets.upload(f).then(function (res) {
+      return db.doc('people/' + personKey(name)).set({ name: (people[personKey(name)] && people[personKey(name)].name) || name.trim(), photoUrl: res.url, photoId: res.id, updatedAt: new Date().toISOString() }, { merge: true });
+    }).then(function () { setStatus('Photo saved for ' + name + '. It now shows on every title they’re in.'); })
+      .catch(function (e) { setStatus('Couldn’t save the photo' + (e && e.message ? ': ' + e.message : '') + '.'); })
+      .then(function () { if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); } });
+  }
   function pickPhoto(name, btn) {
     if (!canUpload) { setStatus('Uploads need editor access.'); return; }
     if (!personKey(name)) { setStatus('Type the person’s name first.'); return; }
     var fi = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'sr' });
     document.body.appendChild(fi);
-    fi.addEventListener('change', function () {
-      var f = fi.files[0]; fi.remove();
-      if (!f) return;
-      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { setStatus('Use a PNG, JPEG or WebP image.'); return; }
-      if (f.size > 10 * 1024 * 1024) { setStatus('That image is over 10 MB.'); return; }
-      if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
-      setStatus('Uploading photo of ' + name + '…');
-      assets.upload(f).then(function (res) {
-        return db.doc('people/' + personKey(name)).set({ name: (people[personKey(name)] && people[personKey(name)].name) || name.trim(), photoUrl: res.url, photoId: res.id, updatedAt: new Date().toISOString() }, { merge: true });
-      }).then(function () { setStatus('Photo saved for ' + name + '. It now shows on every title they’re in.'); })
-        .catch(function (e) { setStatus('Couldn’t save the photo' + (e && e.message ? ': ' + e.message : '') + '.'); })
-        .then(function () { if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); } });
-    });
+    fi.addEventListener('change', function () { var f = fi.files[0]; fi.remove(); uploadPhotoFile(name, f, btn); });
     fi.click();
   }
-  var POP_OPTS = [['', 'Popular: automatic'], ['pin', 'Popular: always'], ['hide', 'Popular: never']];
-  function setPopular(key, name, v) {
-    var body = { popular: v === 'hide' ? 'hide' : '', updatedAt: new Date().toISOString() }; if (!people[key]) body.name = name;
-    var order = pinnedKeys().filter(function (k) { return k !== key; }); if (v === 'pin') order.push(key);
-    var p1 = writePopOrder(order), p2 = (v === 'hide' || (people[key] && people[key].popular)) ? db.doc('people/' + key).set(body, { merge: true }) : Promise.resolve();
-    return Promise.all([p1, p2]).then(function () { setStatus(name + (v === 'pin' ? ' will always show in Popular.' : v === 'hide' ? ' won’t show in Popular.' : ' is back to automatic for Popular.')); })
-      .catch(function (e) { setStatus('Couldn’t save' + (e && e.message ? ': ' + e.message : '') + '.'); });
-  }
-  // ---------- popular cast (settings/popular.order = pinned people, in order; people/<key>.popular = 'hide' keeps someone out) ----------
-  function pinnedKeys() {
-    var out = popOrder.slice();
-    Object.keys(people).forEach(function (k) { if (people[k].popular === 'pin' && out.indexOf(k) === -1) out.push(k); }); // older per-person pins
-    return out.filter(function (k) { return !(people[k] && people[k].popular === 'hide'); });
-  }
-  function popState(k) { return pinnedKeys().indexOf(k) !== -1 ? 'pin' : (people[k] && people[k].popular === 'hide') ? 'hide' : ''; }
-  // Visitors load the catalogue from a file built at deploy time; this list tells them about deletions since then.
-  function tombstone(kind, id) {
-    var ref = db.doc('settings/deleted');
-    return ref.get().then(function (s) {
-      var d = s.exists ? s.data() : {}, now = new Date().toISOString();
-      var body = { movies: d.movies || [], people: d.people || [], updatedAt: now };
-      body[kind] = body[kind].filter(function (x) { return x && x.id !== id; }).concat([{ id: id, at: now }]).slice(-500);
-      return ref.set(body);
-    }).catch(function () {});
-  }
-  function writePopOrder(next) {
-    popWriting = true; popOrder = next.slice(); renderPopCount(); if (popularMode) renderPopular();
-    return db.doc('settings/popular').set({ order: next, updatedAt: new Date().toISOString() }).then(function () {
-      popWriting = false;
-      // older per-person pins now live in the list; clear them so there is one source of truth
-      Object.keys(people).forEach(function (k) { if (people[k].popular === 'pin') db.doc('people/' + k).set({ popular: '' }, { merge: true }); });
-    }).catch(function (e) { popWriting = false; setStatus('Couldn’t save the Popular list' + (e && e.message ? ': ' + e.message : '') + '.'); });
-  }
-  function renderPopCount() { var el = $('popCount'); if (el) el.textContent = popLoaded ? String(pinnedKeys().length) : ''; }
-  // Same ranking as the People page: billing, recent work, verdicts, photo.
-  function autoPopular() {
-    var CREW = /(director|producer|music|writer|screenplay|composer|cinematograph|editor)/i;
-    var td = new Date(), today = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0');
-    var cutoff = String(td.getFullYear() - 2), idx = {};
-    movies.forEach(function (m) {
-      var d = m.data, cast = d.cast || [], seen = {};
-      var up = d.releaseDate ? d.releaseDate > today : d.section === 'Coming soon';
-      var fresh = (d.releaseDate || '') >= cutoff || up ? 1.5 : 1, buzz = 1 + Math.min((popVerdicts && popVerdicts[m.id]) || 0, 50) / 25, ai = 0;
-      function add(name, w, crew) {
-        var k = personKey(name); if (!k) return;
-        var p = idx[k] || (idx[k] = { key: k, name: name.trim(), pop: 0, n: 0, acting: false });
-        if (!crew) p.acting = true;
-        if (seen[k]) return; seen[k] = 1; p.n++; p.pop += w;
-      }
-      cast.forEach(function (c) {
-        if (!(c.name || '').trim()) return;
-        var crew = CREW.test(c.role || ''), bill = crew ? (/direct|music|composer/i.test(c.role) ? 2 : 1) : (ai < 3 ? 4 : ai < 6 ? 2 : 1);
-        if (!crew) ai++; add(c.name, bill * fresh * buzz, crew);
-      });
-      String(d.director || '').split(/,| and /).forEach(function (x) { x = x.trim(); if (x) add(x, 2 * fresh * buzz, true); });
+  // Make an element accept a dropped image file for this person. getName() is read at drop time.
+  function dropPhoto(el, getName, btn) {
+    if (!canUpload) return;
+    function hasFile(e) { var t = e.dataTransfer && e.dataTransfer.types; return t && Array.prototype.indexOf.call(t, 'Files') !== -1; }
+    el.addEventListener('dragover', function (e) { if (!hasFile(e)) return; e.preventDefault(); el.classList.add('photo-over'); });
+    el.addEventListener('dragleave', function (e) { if (e.target === el || !el.contains(e.relatedTarget)) el.classList.remove('photo-over'); });
+    el.addEventListener('drop', function (e) {
+      if (!hasFile(e)) return; e.preventDefault(); e.stopPropagation(); el.classList.remove('photo-over');
+      var f = e.dataTransfer.files[0]; uploadPhotoFile(getName(), f, btn);
     });
-    return Object.keys(idx).map(function (k) { var p = idx[k]; if (people[k] && people[k].name) p.name = people[k].name; if (personPhoto(p.name)) p.pop *= 1.2; return p; })
-      .sort(function (a, b) { return b.pop - a.pop || a.name.localeCompare(b.name); });
-  }
-  function renderPopular() {
-    var main = $('main'); main.innerHTML = '';
-    if (!popVerdicts) {
-      popVerdicts = {};
-      db.collection('verdicts').get().then(function (snap) { var c = {}; snap.docs.forEach(function (d) { var v = (d.data() || {}).v || {}; Object.keys(v).forEach(function (id) { c[id] = (c[id] || 0) + 1; }); }); popVerdicts = c; if (popularMode && !popDragging) renderPopular(); }).catch(function () {});
-    }
-    var TOTAL = 120, ranked = autoPopular(), byKey = {}; ranked.forEach(function (p) { byKey[p.key] = p; });
-    var pins = pinnedKeys(), hidden = Object.keys(people).filter(function (k) { return people[k].popular === 'hide'; });
-    function nameOf(k) { return (people[k] && people[k].name) || (byKey[k] && byKey[k].name) || k; }
-    function meta(k) { var p = byKey[k]; return p ? p.n + (p.n === 1 ? ' title' : ' titles') : 'Not on any title yet'; }
-    var autoList = ranked.filter(function (p) { return pins.indexOf(p.key) === -1 && hidden.indexOf(p.key) === -1; }).slice(0, Math.max(0, TOTAL - pins.length));
-    var rowStyle = 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)';
-    var head = h('section', { class: 'card' }, [
-      h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'People page · Popular' }), h('h1', { text: 'Popular cast' })]),
-        h('div', { class: 'sub', text: pins.length + ' added by hand · ' + Math.min(TOTAL, pins.length + autoList.length) + ' shown in total' })]),
-      h('div', { class: 'note', text: 'Popular on the People page shows the people you add here first, in this order, then fills the rest of the ' + TOTAL + ' places automatically by billing, recent work and audience verdicts. Drag rows (or use ↑ ↓) to reorder. Hidden people never appear in Popular.' })
-    ]);
-    // add someone
-    var addIn = h('input', { class: 'in', id: 'popAdd', list: 'peopleNames', placeholder: 'Type a name…', autocomplete: 'off', disabled: !canWrite });
-    namesDatalist();
-    var addMsg = h('div', { class: 'err', hidden: true });
-    function doAdd() {
-      var k = personKey(addIn.value); addMsg.hidden = true;
-      if (!k) { addMsg.hidden = false; addMsg.textContent = 'Type a name first.'; return; }
-      var known = people[k] || byKey[k] || allPeople().some(function (p) { return p.key === k; });
-      if (!known) { addMsg.hidden = false; addMsg.textContent = 'No one called “' + addIn.value.trim() + '” on MoodnFlix yet. Pick a name from the list.'; return; }
-      if (pins.indexOf(k) !== -1) { addMsg.hidden = false; addMsg.textContent = nameOf(k) + ' is already in the list.'; return; }
-      setPopular(k, nameOf(k), 'pin'); addIn.value = '';
-    }
-    addIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doAdd(); } });
-    head.appendChild(h('div', { class: 'field' }, [h('label', { class: 'l', for: 'popAdd', text: 'Add someone to Popular' }),
-      h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, [h('span', { style: 'flex:1;min-width:220px' }, [addIn]), h('button', { type: 'button', class: 'btn primary', text: 'Add to Popular', disabled: !canWrite, on: { click: doAdd } })]), addMsg]));
-    main.appendChild(head);
-
-    // pinned, draggable
-    var pinCard = h('section', { class: 'card' }, [h('div', { class: 'head' }, [h('h2', { text: 'Added by hand · shown first' }), h('span', { class: 'sub', text: pins.length ? 'Drag to reorder' : '' })])]);
-    var list = h('div', { class: 'rows', id: 'popPins' });
-    if (!pins.length) list.appendChild(h('div', { class: 'empty', style: 'padding:20px', text: 'No one added yet. Add someone above, or use Pin on an automatic pick below.' }));
-    function move(from, to) { if (to < 0 || to >= pins.length || from === to) return; var n = pins.slice(), x = n.splice(from, 1)[0]; n.splice(to, 0, x); writePopOrder(n).then(function () { setStatus('Order saved'); }); }
-    var dragFrom = null;
-    pins.forEach(function (k, i) {
-      var nm = nameOf(k);
-      var row = h('div', { class: 'poprow', draggable: canWrite ? 'true' : 'false', 'data-i': String(i), style: rowStyle + ';cursor:' + (canWrite ? 'grab' : 'default') }, [
-        h('span', { 'aria-hidden': 'true', style: 'color:var(--dim);font-size:18px;letter-spacing:-2px;user-select:none', text: '⋮⋮' }),
-        h('span', { style: 'font-family:Anton,"Anton Fallback",Impact,sans-serif;font-size:20px;width:28px;text-align:center;color:var(--accent)', text: String(i + 1) }),
-        avatarBtn(nm, 44),
-        h('span', { style: 'flex:1;min-width:160px' }, [h('div', { style: 'font-weight:600', text: nm }), h('div', { class: 'note', text: meta(k) })]),
-        h('span', { style: 'display:flex;gap:6px' }, [
-          h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move ' + nm + ' up', text: '↑', disabled: i === 0 || !canWrite, on: { click: function () { move(i, i - 1); } } }),
-          h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move ' + nm + ' down', text: '↓', disabled: i === pins.length - 1 || !canWrite, on: { click: function () { move(i, i + 1); } } }),
-          h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { setPopular(k, nm, ''); } } })
-        ])
-      ]);
-      row.addEventListener('dragstart', function (e) { dragFrom = i; popDragging = true; row.style.opacity = '.4'; try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); } catch (x) {} });
-      row.addEventListener('dragend', function () { row.style.opacity = ''; popDragging = false; list.querySelectorAll('.poprow').forEach(function (r) { r.style.boxShadow = ''; }); });
-      row.addEventListener('dragover', function (e) { if (dragFrom === null) return; e.preventDefault(); var r = row.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; list.querySelectorAll('.poprow').forEach(function (x) { x.style.boxShadow = ''; }); row.style.boxShadow = after ? '0 3px 0 var(--accent)' : '0 -3px 0 var(--accent)'; });
-      row.addEventListener('drop', function (e) {
-        e.preventDefault(); if (dragFrom === null) return;
-        var r = row.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2, to = i + (after ? 1 : 0);
-        if (dragFrom < to) to--;
-        var f = dragFrom; dragFrom = null; popDragging = false; move(f, to);
-      });
-      list.appendChild(row);
-    });
-    pinCard.appendChild(list); main.appendChild(pinCard);
-
-    // automatic picks
-    var autoCard = h('section', { class: 'card' }, [h('div', { class: 'head' }, [h('h2', { text: 'Filled automatically · next ' + autoList.length }), h('span', { class: 'sub', text: 'Pin to move someone into your list' })])]);
-    var al = h('div', { class: 'rows' });
-    (popShowAll ? autoList : autoList.slice(0, 30)).forEach(function (p, i) {
-      al.appendChild(h('div', { style: rowStyle }, [
-        h('span', { style: 'width:28px;text-align:center;color:var(--muted);font-weight:700', text: String(pins.length + i + 1) }),
-        avatarBtn(p.name, 36),
-        h('span', { style: 'flex:1;min-width:160px' }, [h('div', { style: 'font-weight:600', text: p.name }), h('div', { class: 'note', text: p.n + (p.n === 1 ? ' title' : ' titles') + (p.acting ? '' : ' · crew') })]),
-        h('span', { style: 'display:flex;gap:6px' }, [
-          h('button', { type: 'button', class: 'btn small', text: 'Pin', disabled: !canWrite, on: { click: function () { setPopular(p.key, p.name, 'pin'); } } }),
-          h('button', { type: 'button', class: 'btn small', text: 'Hide', disabled: !canWrite, on: { click: function () { setPopular(p.key, p.name, 'hide'); } } })
-        ])
-      ]));
-    });
-    autoCard.appendChild(al);
-    if (autoList.length > 30) autoCard.appendChild(h('button', { type: 'button', class: 'btn small', style: 'margin-top:10px', text: popShowAll ? 'Show fewer' : 'Show all ' + autoList.length, on: { click: function () { popShowAll = !popShowAll; renderPopular(); } } }));
-    main.appendChild(autoCard);
-
-    // hidden
-    var hidCard = h('section', { class: 'card' }, [h('div', { class: 'head' }, [h('h2', { text: 'Hidden from Popular' + (hidden.length ? ' · ' + hidden.length : '') })])]);
-    var hl = h('div', { class: 'rows' });
-    if (!hidden.length) hl.appendChild(h('div', { class: 'note', text: 'No one hidden. Use Hide on an automatic pick to keep someone out of Popular.' }));
-    hidden.forEach(function (k) {
-      var nm = nameOf(k);
-      hl.appendChild(h('div', { style: rowStyle }, [avatarBtn(nm, 36), h('span', { style: 'flex:1;min-width:160px' }, [h('div', { style: 'font-weight:600', text: nm }), h('div', { class: 'note', text: meta(k) })]),
-        h('button', { type: 'button', class: 'btn small', text: 'Unhide', disabled: !canWrite, on: { click: function () { setPopular(k, nm, ''); } } })]));
-    });
-    hidCard.appendChild(hl); main.appendChild(hidCard);
   }
   function removePhoto(name) {
     db.doc('people/' + personKey(name)).set({ photoUrl: '', photoId: '', updatedAt: new Date().toISOString() }, { merge: true }).then(function () { setStatus('Photo removed for ' + name + '.'); }).catch(function () { setStatus('Couldn’t remove the photo.'); });
@@ -213,6 +73,7 @@ window.ReelAdmin = function (env) {
       'aria-label': (url ? 'Change photo of ' : 'Add photo of ') + (name || 'this person'), title: url ? 'Change photo' : 'Add photo', text: url ? '' : '📷', disabled: !canUpload });
     b.addEventListener('click', function () { pickPhoto(b._name || name, b); });
     b._name = name;
+    dropPhoto(b, function () { return b._name || name; }, b);
     return b;
   }
   function refreshAvatars() {
@@ -1088,7 +949,7 @@ window.ReelAdmin = function (env) {
     slice.forEach(function (p) {
       var url = personPhoto(p.name), page = personPageUrl(p.key), bio = people[p.key] && people[p.key].bio;
       var dup = dupMap[p.key];
-      rows.appendChild(h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px;border:1px solid ' + (dup ? '#5a4520' : 'var(--line)') + ';border-radius:12px;background:var(--bg)' }, [
+      var rowEl = h('div', { class: 'prow', title: canUpload ? 'Drop an image here to set their photo' : '', style: 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px;border:1px solid ' + (dup ? '#5a4520' : 'var(--line)') + ';border-radius:12px;background:var(--bg)' }, [
         avatarBtn(p.name, 52),
         h('span', { style: 'flex:1;min-width:220px' }, [
           h('div', { style: 'font-weight:600;font-size:14px' }, [p.name, popOf(p.key) === 'pin' ? h('span', { class: 'star', title: 'Always shown in Popular', text: ' ★ Popular' }) : popOf(p.key) === 'hide' ? h('span', { class: 'note', text: ' · hidden from Popular' }) : null]),
@@ -1109,7 +970,9 @@ window.ReelAdmin = function (env) {
           h('a', { class: 'btn small', href: '/admin/people/' + p.key, text: 'Edit', style: 'text-decoration:none' }),
           url ? h('button', { type: 'button', class: 'btn small', text: 'Remove photo', disabled: !canWrite, on: { click: function () { removePhoto(p.name); } } }) : null
         ])
-      ]));
+      ]);
+      dropPhoto(rowEl, function () { return p.name; });
+      rows.appendChild(rowEl);
     });
     card.appendChild(rows);
     if (pages > 1) {
