@@ -639,5 +639,109 @@
  "moonnam-nombaram-2025": {
   "runtime": "1h 50m",
   "certificate": "U"
+ },
+ "maamaram-2025": {
+  "runtime": "1h 56m",
+  "certificate": "UA 16+"
+ },
+ "maathru-2025": {
+  "runtime": "2h 4m",
+  "certificate": "UA 13+"
+ },
+ "raju-gaani-savaal-2025": {
+  "runtime": "1h 53m",
+  "certificate": "UA 13+"
+ },
+ "red-flower-2025": {
+  "runtime": "2h 2m",
+  "certificate": "A"
+ },
+ "vaajav-re-2025": {
+  "runtime": "2h 0m",
+  "certificate": "UA 13+"
+ },
+ "eltuu-muthaa-2025": {
+  "runtime": "2h 14m",
+  "certificate": "A"
+ },
+ "meesha-2025": {
+  "runtime": "2h 12m",
+  "certificate": "UA 13+"
+ },
+ "surabhila-sundara-swapnam-2025": {
+  "runtime": "2h 0m",
+  "certificate": "UA 13+"
+ },
+ "thayyal-machine-2025": {
+  "runtime": "1h 31m",
+  "certificate": "UA 13+"
+ },
+ "vritta-2025": {
+  "runtime": "1h 52m",
+  "certificate": "UA 16+"
+ },
+ "2k-heart-2025": {
+  "runtime": "1h 58m",
+  "certificate": "UA 16+"
+ },
+ "bandook-2025": {
+  "runtime": "2h 35m",
+  "certificate": "UA 16+"
+ },
+ "oru-ronaldo-chithram-2025": {
+  "runtime": "2h 41m",
+  "certificate": "UA 13+"
+ },
+ "aakkiramippu-2025": {
+  "runtime": "2h 17m",
+  "certificate": "UA 16+"
+ },
+ "apoorva-puthranmar-2025": {
+  "runtime": "2h 22m",
+  "certificate": "UA 13+"
+ },
+ "central-2025": {
+  "runtime": "2h 2m",
+  "certificate": "UA 16+"
+ },
+ "flask-2025": {
+  "runtime": "1h 56m",
+  "certificate": "UA 13+"
+ },
+ "gevi-2025": {
+  "runtime": "2h 13m",
+  "certificate": "UA 16+"
+ },
+ "junior-2025": {
+  "runtime": "2h 34m",
+  "certificate": "UA"
+ },
+ "police-vari-heccharika-2025": {
+  "runtime": "2h 20m",
+  "certificate": "A"
+ },
+ "shree-2025": {
+  "runtime": "1h 50m",
+  "certificate": "UA 13+"
+ },
+ "veede-mana-varasudu-2025": {
+  "runtime": "2h 18m",
+  "certificate": "A"
+ },
+ "yaadhum-ariyaan-2025": {
+  "runtime": "1h 36m",
+  "certificate": "UA 16+"
+ },
+ "1st-day-1st-show-2025": {
+  "runtime": "2h 0m",
+  "certificate": "UA 16+"
+ },
+ "doora-theera-yaana-2025": {
+  "runtime": "2h 18m",
+  "certificate": "UA 16+"
+ },
+ "kolahalam-2025": {
+  "runtime": "1h 35m",
+  "certificate": "U"
  }
 }
