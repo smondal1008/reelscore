@@ -2838,7 +2838,7 @@ window.ReelAdmin = function (env) {
     // 3. Find trailers / songs for the selection only
     bar.appendChild(h('button', { type: 'button', class: 'btn small', disabled: bulkBusy, title: 'Search YouTube for an official trailer for selected titles that have none', text: '🔎 Find trailers', on: { click: function () { findTrailers(sel); } } }));
     bar.appendChild(h('button', { type: 'button', class: 'btn small', disabled: bulkBusy, title: 'Find songs on official music-label channels for selected films that have none', text: '♪ Find songs', on: { click: function () { findSongs(sel); } } }));
-    bar.appendChild(h('button', { type: 'button', class: 'btn small', disabled: bulkBusy, title: 'Find which streaming service has it, from each film’s Wikipedia page, for selected titles with no “Now streaming on”', text: '📺 Find OTT', on: { click: function () { findOtt(sel); } } }));
+    bar.appendChild(h('button', { type: 'button', class: 'btn small', disabled: bulkBusy, title: 'Find which streaming service has it, from each film’s Wikipedia page, for selected titles missing the service name or its link', text: '📺 Find OTT', on: { click: function () { findOtt(sel); } } }));
     // 4. Download
     bar.appendChild(h('button', { type: 'button', class: 'btn small', text: '⬇ Download selected', on: { click: function () { downloadList(sel); } } }));
     if (!allVis && visIds.length) bar.appendChild(selectAll());
@@ -2931,7 +2931,7 @@ window.ReelAdmin = function (env) {
     if (canWrite) sum.appendChild(h('button', { type: 'button', class: 'btn small', style: 'margin-left:8px', title: 'Update box office figures for many films from a CSV file', text: '⬆ Import box office CSV', on: { click: importBoCsv } }));
     if (total && canWrite) sum.appendChild(h('button', { type: 'button', class: 'btn small', style: 'margin-left:8px', title: 'Search YouTube for an official trailer for titles in this list that have none', text: '🔎 Find trailers', on: { click: function () { findTrailers(vis); } } }));
     if (total && canWrite) sum.appendChild(h('button', { type: 'button', class: 'btn small', style: 'margin-left:8px', title: 'Find songs on official music-label channels for films in this list that have none', text: '♪ Find songs', on: { click: function () { findSongs(vis); } } }));
-    if (total && canWrite) sum.appendChild(h('button', { type: 'button', class: 'btn small', style: 'margin-left:8px', title: 'Find which streaming service has it, from each film’s Wikipedia page, for titles in this list with no “Now streaming on”', text: '📺 Find OTT', on: { click: function () { findOtt(vis); } } }));
+    if (total && canWrite) sum.appendChild(h('button', { type: 'button', class: 'btn small', style: 'margin-left:8px', title: 'Find which streaming service has it, from each film’s Wikipedia page, for titles in this list missing the service name or its link', text: '📺 Find OTT', on: { click: function () { findOtt(vis); } } }));
     if (!movies.length) { sum.appendChild(h('div', { class: 'empty', text: moviesLoaded ? 'No titles yet. Use + Add title to create one.' : 'Loading titles…' })); return; }
     if (!total) {
       sum.appendChild(h('div', { class: 'empty' }, ['No titles match. ', h('button', { type: 'button', class: 'btn small', text: 'Clear filters', on: { click: function () { setList(function () { query = ''; langF = ''; yearF = ''; genreF = ''; seoF = ''; starF = ''; typeF = ''; statusF = 'published'; filter = 'All'; missF = []; fieldF = []; pageNo = 1; }); } } })]));
@@ -4153,15 +4153,15 @@ window.ReelAdmin = function (env) {
   // Same Wikipedia reader as the OTT dates page (odWikiFind). Wikipedia is the only source: Google search has no free, allowed
   // way to be read from here, so it isn't used. Nothing is saved until Apply, and only the service name is set (never a link).
   function findOtt(list) {
-    var films = list.filter(function (m) { return missingOttName(m.data) && normT(m.data.title).length >= 3; });
+    var films = list.filter(function (m) { return normT(m.data.title).length >= 3 && (missingOttName(m.data) || (String(m.data.platform || '').trim() && !safeUrl(m.data.platformUrl) && m.data.section !== 'In theatres')); });
     var box = h('div', { class: 'boimp', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Find OTT' }), panel = h('div', { class: 'boimp-in' }); box.appendChild(panel);
     var stop = false, close = function () { stop = true; box.remove(); document.removeEventListener('keydown', onKey); };
     function onKey(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKey); box.addEventListener('click', function (e) { if (e.target === box) close(); });
     var head = function (extra) { return h('div', { class: 'head' }, [h('h2', { text: 'Find OTT' }), h('span', { style: 'display:flex;gap:8px' }, [extra, h('button', { type: 'button', class: 'x', 'aria-label': 'Close', text: '×', on: { click: close } })])]); };
     panel.appendChild(head(null)); document.body.appendChild(box);
-    if (!films.length) { panel.appendChild(h('p', { class: 'note', text: 'Every released title in this list already has a “Now streaming on”.' })); return; }
-    panel.appendChild(h('p', { class: 'note', text: films.length + (films.length === 1 ? ' title has' : ' titles have') + ' no “Now streaming on”. This reads each title’s English Wikipedia page for the streaming service that carries it (about a second each). Wikipedia is the only source used. It also picks up a link to the title on that service when the Wikipedia page already has one; otherwise you can paste the Streaming platform URL yourself (a search shortcut is provided). Nothing is saved until you Apply.' }));
+    if (!films.length) { panel.appendChild(h('p', { class: 'note', text: 'Every released title in this list already has a “Now streaming on” and a Streaming platform URL.' })); return; }
+    panel.appendChild(h('p', { class: 'note', text: films.length + (films.length === 1 ? ' title is' : ' titles are') + ' missing a “Now streaming on” or its Streaming platform URL. This reads each title’s English Wikipedia page for the streaming service that carries it (about a second each). Wikipedia is the only source used. It also picks up a link to the title on that service when the Wikipedia page already has one; otherwise you can paste the Streaming platform URL yourself (a search shortcut is provided). Nothing is saved until you Apply.' }));
     panel.appendChild(h('div', { style: 'margin-top:10px' }, [h('button', { type: 'button', class: 'btn primary', text: 'Find OTT for ' + films.length + (films.length === 1 ? ' title' : ' titles'), on: { click: start } })]));
     function start() {
       panel.innerHTML = '';
@@ -4169,24 +4169,26 @@ window.ReelAdmin = function (env) {
       panel.appendChild(head(apply)); panel.appendChild(prog);
       var rows = [], i = 0, none = 0;
       function status() { prog.textContent = 'Read ' + i + ' of ' + films.length + ' · matched ' + rows.length + ' · nothing on Wikipedia for ' + none; }
-      function count() { var n = rows.filter(function (r) { return r.on; }).length; apply.textContent = 'Apply ' + n + (n === 1 ? ' service' : ' services'); apply.disabled = !n || !canWrite; }
+      function count() { var n = rows.filter(function (r) { return r.on; }).length; apply.textContent = 'Apply ' + n + (n === 1 ? ' title' : ' titles'); apply.disabled = !n || !canWrite; }
       var tb = h('tbody'); panel.appendChild(h('div', { class: 'boimp-tbl' }, [h('table', {}, [h('thead', {}, [h('tr', {}, ['', 'Title', 'Streaming on (Wikipedia)', 'Streaming platform URL'].map(function (x) { return h('th', { text: x }); }))]), tb])]));
       function next() {
         if (stop) return;
         if (i >= films.length) { prog.textContent += '\nDone. Untick any that look wrong, then Apply.'; count(); return; }
         var m = films[i++];
         status();
+        var have = String(m.data.platform || '').split('/')[0].trim(), urlOnly = !!have && !missingOttName(m.data);
         odWikiFind(m).then(function (r) {
           if (stop) return;
+          if (urlOnly) { r = { svc: have, page: r && r.page || '', url: r && r.svc === have ? r.url : '', keep: true }; if (!r.url && !OTT_SEARCH[have]) { none++; r = null; } }
           if (!r) none++;
           else {
-            var row = { m: m, svc: r.svc, page: r.page, url: r.url || '', on: true }; rows.push(row);
-            var uIn = h('input', { class: 'in', type: 'url', placeholder: 'https://… (optional)', 'aria-label': 'Streaming platform URL for ' + m.data.title, value: row.url, style: 'min-width:220px', on: { input: function () { row.url = uIn.value.trim(); } } });
+            var row = { m: m, svc: r.svc, page: r.page, url: r.url || '', keep: !!r.keep, on: !!r.url || !r.keep }; rows.push(row);
+            var uIn = h('input', { class: 'in', type: 'url', placeholder: 'https://… (optional)', 'aria-label': 'Streaming platform URL for ' + m.data.title, value: row.url, style: 'min-width:220px', on: { input: function () { row.url = uIn.value.trim(); if (row.keep && typeof cb !== 'undefined') { cb.checked = row.on = !!row.url; count(); } } } });
             var sq = OTT_SEARCH[r.svc] ? h('a', { href: OTT_SEARCH[r.svc] + encodeURIComponent(m.data.title), target: '_blank', rel: 'noopener', text: 'Search ' + r.svc }) : null;
-            var cb = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Set ' + r.svc + ' for ' + m.data.title, on: { change: function () { row.on = cb.checked; count(); } } });
+            var cb = h('input', { type: 'checkbox', checked: row.on, 'aria-label': 'Set ' + r.svc + ' for ' + m.data.title, on: { change: function () { row.on = cb.checked; count(); } } });
             tb.appendChild(h('tr', {}, [h('td', {}, [cb]),
               h('td', {}, [h('b', { text: m.data.title }), h('div', { class: 'note', text: [String(m.data.releaseDate || '').slice(0, 4), m.data.languages].filter(Boolean).join(' · ') })]),
-              h('td', {}, [h('b', { text: r.svc }), h('div', { class: 'note' }, [h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(r.page.replace(/ /g, '_')), target: '_blank', rel: 'noopener', text: 'Wikipedia: ' + r.page })])]),
+              h('td', {}, [h('b', { text: r.svc }), h('div', { class: 'note' }, [r.page ? h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(r.page.replace(/ /g, '_')), target: '_blank', rel: 'noopener', text: 'Wikipedia: ' + r.page }) : (r.keep ? 'already set' : '')])]),
               h('td', {}, [uIn, h('div', { class: 'note', text: r.url ? 'From the Wikipedia page' : '' }), sq ? h('div', { class: 'note' }, [sq]) : ''])]));
           }
           status(); count(); setTimeout(next, 400);
@@ -4197,11 +4199,12 @@ window.ReelAdmin = function (env) {
         var pick = rows.filter(function (r) { return r.on; }); if (!pick.length) return;
         apply.disabled = true; var k = 0, ok = 0;
         var go = function () {
-          if (k >= pick.length) { close(); setStatus('Set “Now streaming on” (and the link where given) for ' + ok + (ok === 1 ? ' title' : ' titles') + '. Deploy to show them on the site.'); return; }
+          if (k >= pick.length) { close(); setStatus('Updated “Now streaming on” / link for ' + ok + (ok === 1 ? ' title' : ' titles') + '. Deploy to show them on the site.'); return; }
           var r = pick[k++]; apply.textContent = 'Saving ' + k + ' of ' + pick.length + '…';
           var cur = movies.find(function (x) { return x.id === r.m.id; }) || r.m;
-          if (String(cur.data.platform || '').trim()) { go(); return; }
-          var up = { platform: r.svc }, uu = String(r.url || '').trim(); if (uu && /^https:\/\/[^\s]+\.[^\s]+/.test(uu) && !safeUrl(cur.data.platformUrl)) up.platformUrl = uu; else if (uu) { setStatus('Skipped the link for ' + r.m.data.title + ': it must start with https://'); }
+          if (!r.keep && String(cur.data.platform || '').trim()) { go(); return; }
+          var up = r.keep ? {} : { platform: r.svc }, uu = String(r.url || '').trim(); if (uu && /^https:\/\/[^\s]+\.[^\s]+/.test(uu) && !safeUrl(cur.data.platformUrl)) up.platformUrl = uu; else if (uu) { setStatus('Skipped the link for ' + r.m.data.title + ': it must start with https://'); }
+          if (!Object.keys(up).length) { go(); return; }
           db.doc('movies/' + r.m.id).update(up).then(function () { ok++; }).catch(function (e) { setStatus('Saving ' + r.m.data.title + ' failed: ' + (e && e.message || 'error')); }).then(go);
         };
         go();
