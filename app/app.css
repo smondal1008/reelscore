@@ -124,7 +124,7 @@
   .results a:hover, .results a:focus { background: var(--panel2); outline: none; }
   .avatar { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--accent); object-fit: cover; background: var(--panel2); }
   .view { display: none; }
-  body.r-home #view-home, body.r-title #view-title, body.r-list #view-list, body.r-browse #view-browse, body.r-movies #view-movies, body.r-tvshows #view-tvshows, body.r-person #view-person, body.r-people #view-people, body.r-genre #view-genre, body.r-year #view-year, body.r-category #view-category, body.r-vids #view-vids, body.r-video #view-video, body.r-notfound #view-home, body.r-about #view-about, body.r-news #view-news, body.r-lists #view-lists, body.r-privacy #view-privacy, body.r-contact #view-contact, body.r-admin #view-admin { display: block; }
+  body.r-home #view-home, body.r-title #view-title, body.r-list #view-list, body.r-browse #view-browse, body.r-movies #view-movies, body.r-tvshows #view-tvshows, body.r-person #view-person, body.r-people #view-people, body.r-genre #view-genre, body.r-year #view-year, body.r-category #view-category, body.r-vids #view-vids, body.r-video #view-video, body.r-notfound #view-home, body.r-about #view-about, body.r-news #view-news, body.r-lists #view-lists, body.r-privacy #view-privacy, body.r-terms #view-terms, body.r-contact #view-contact, body.r-admin #view-admin { display: block; }
   body:not(.r-admin) #savebar { display: none !important; }
   .nav { background: linear-gradient(to bottom, #1a0f10, var(--bg)); border-bottom: 0; padding-top: 18px; padding-bottom: 18px; }
   .nav a.lnk { padding: 10px 18px; border-radius: 22px; border-bottom: 0; color: #D9D5DF; }
@@ -1399,10 +1399,10 @@ body.noads ins.adsbygoogle, body.noads .google-auto-placed, body.noads .adsbygoo
 .cout.err { color: #FF8A80; }
 .cdone { padding: 16px 18px; border: 1px solid rgba(245,165,36,.45); border-radius: 12px; background: rgba(245,165,36,.07); max-width: 620px; font-size: 15px; line-height: 1.5; }
 /* Text pages (About, Privacy, Contact): breadcrumb on one line, normal bulleted lists, readable line length */
-body.r-about .pr .crumbs, body.r-privacy .pr .crumbs, body.r-contact .pr .crumbs { display: block; }
-body.r-about .pr > p, body.r-privacy .pr > p, body.r-contact .pr > p, body.r-about .pr > ul, body.r-privacy .pr > ul { max-width: 720px; }
-body.r-about .pr > ul, body.r-privacy .pr > ul { columns: auto; list-style: disc; padding-left: 20px; margin: 0 0 14px; }
-body.r-about .pr > ul > li, body.r-privacy .pr > ul > li { margin: 0 0 8px; line-height: 1.55; }
+body.r-about .pr .crumbs, body.r-privacy .pr .crumbs, body.r-terms .pr .crumbs, body.r-contact .pr .crumbs { display: block; }
+body.r-about .pr > p, body.r-privacy .pr > p, body.r-terms .pr > p, body.r-contact .pr > p, body.r-about .pr > ul, body.r-privacy .pr > ul, body.r-terms .pr > ul { max-width: 720px; }
+body.r-about .pr > ul, body.r-privacy .pr > ul, body.r-terms .pr > ul { columns: auto; list-style: disc; padding-left: 20px; margin: 0 0 14px; }
+body.r-about .pr > ul > li, body.r-privacy .pr > ul > li, body.r-terms .pr > ul > li { margin: 0 0 8px; line-height: 1.55; }
 /* Video player: Autoplay switch and the desktop mini player */
 .tov-auto { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; border-radius: 18px; border: 1px solid rgba(244,241,234,.35); background: rgba(28,26,35,.9); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .tov-sw { position: relative; width: 30px; height: 18px; border-radius: 9px; background: #3A3545; transition: background .15s ease; flex: none; }
