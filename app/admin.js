@@ -3371,6 +3371,17 @@ window.ReelAdmin = function (env) {
     db.doc('movies/' + m.id).update(up).then(function () { delete odDone[m.id]; setStatus('Put back ' + m.data.title + '.'); renderOttDates(); })
       .catch(function (x) { setStatus('Couldn’t undo' + (x && x.message ? ': ' + x.message : '') + '.'); });
   }
+  // A title page on the streaming service itself, only when the film's Wikipedia page already links one (reference or external link). Never guessed.
+  var OTT_HOST = { 'Netflix': /(^|\.)netflix\.com$/, 'Prime Video': /(^|\.)(primevideo\.com|amazon\.(in|com))$/, 'JioHotstar': /(^|\.)(hotstar\.com|jiohotstar\.com)$/, 'ZEE5': /(^|\.)zee5\.com$/, 'SonyLIV': /(^|\.)sonyliv\.com$/, 'Aha': /(^|\.)aha\.video$/, 'SunNXT': /(^|\.)sunnxt\.com$/, 'JioCinema': /(^|\.)jiocinema\.com$/, 'Apple TV+': /(^|\.)tv\.apple\.com$/, 'MX Player': /(^|\.)mxplayer\.in$/, 'Lionsgate Play': /(^|\.)lionsgateplay\.com$/, 'Eros Now': /(^|\.)erosnow\.com$/ };
+  var OTT_SEARCH = { 'Netflix': 'https://www.netflix.com/search?q=', 'Prime Video': 'https://www.primevideo.com/search/?phrase=', 'JioHotstar': 'https://www.hotstar.com/in/search?q=', 'ZEE5': 'https://www.zee5.com/search?q=', 'SonyLIV': 'https://www.sonyliv.com/search?q=', 'Aha': 'https://www.aha.video/search?q=', 'SunNXT': 'https://www.sunnxt.com/search?q=' };
+  function ottTitleUrl(svc, urls) {
+    var rx = OTT_HOST[svc]; if (!rx) return '';
+    for (var i = 0; i < urls.length; i++) {
+      var u = urls[i].replace(/[.,;)]+$/, ''), w = u.match(/^https:\/\/web\.archive\.org\/web\/\d+[a-z_]*\/(https?:\/\/.+)$/i); if (w) u = w[1].replace(/^http:/, 'https:');
+      try { var x = new URL(u); if (rx.test(x.hostname) && x.pathname.length > 3 && !/^\/(search|login|signin|help|about)/i.test(x.pathname)) return x.origin + x.pathname + (x.search && /[?&](id|v)=/i.test(x.search) ? x.search : ''); } catch (e) {}
+    }
+    return '';
+  }
   // Wikipedia hint: when the film's English Wikipedia page names the streaming service, it shows under the picker.
   // Only the service; the date always comes from the platform's own announcement.
   function odWikiFind(m) {
@@ -3384,12 +3395,13 @@ window.ReelAdmin = function (env) {
       return fetch(api + 'action=parse&prop=wikitext&redirects=1&page=' + encodeURIComponent(hit.title)).then(function (r) { return r.json(); }).then(function (p) {
         var t = (p.parse && p.parse.wikitext && p.parse.wikitext['*']) || '';
         if (!y || t.indexOf(y) === -1) return null;
+        var rawUrls = (t.match(/https:\/\/[^\s|\]}<>"']+/g) || []);
         t = t.replace(/<ref[^>]*\/>/g, '').replace(/<ref[\s\S]*?<\/ref>/g, '');
         var sents = t.split(/(?<=[.!?])\s+|\n/).filter(function (x) { return /stream|digital|OTT|post-theatrical|rights/i.test(x) && !/^\s*\|/.test(x); });
         for (var i = 0; i < sents.length; i++) {
           for (var k = 0; k < names.length; k++) {
             var nm = names[k], rx = new RegExp('\\b' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s?') + '\\b', 'i');
-            if (rx.test(sents[i]) || (nm === 'JioHotstar' && /disney\+?\s?hotstar|jio\s?hotstar/i.test(sents[i]))) return { svc: nm, page: hit.title };
+            if (rx.test(sents[i]) || (nm === 'JioHotstar' && /disney\+?\s?hotstar|jio\s?hotstar/i.test(sents[i]))) return { svc: nm, page: hit.title, url: ottTitleUrl(nm, rawUrls) };
           }
         }
         return null;
@@ -4149,7 +4161,7 @@ window.ReelAdmin = function (env) {
     var head = function (extra) { return h('div', { class: 'head' }, [h('h2', { text: 'Find OTT' }), h('span', { style: 'display:flex;gap:8px' }, [extra, h('button', { type: 'button', class: 'x', 'aria-label': 'Close', text: '×', on: { click: close } })])]); };
     panel.appendChild(head(null)); document.body.appendChild(box);
     if (!films.length) { panel.appendChild(h('p', { class: 'note', text: 'Every released title in this list already has a “Now streaming on”.' })); return; }
-    panel.appendChild(h('p', { class: 'note', text: films.length + (films.length === 1 ? ' title has' : ' titles have') + ' no “Now streaming on”. This reads each title’s English Wikipedia page for the streaming service that carries it (about a second each). Wikipedia is the only source used. Nothing is saved until you Apply, and only the service name is set, never a link.' }));
+    panel.appendChild(h('p', { class: 'note', text: films.length + (films.length === 1 ? ' title has' : ' titles have') + ' no “Now streaming on”. This reads each title’s English Wikipedia page for the streaming service that carries it (about a second each). Wikipedia is the only source used. It also picks up a link to the title on that service when the Wikipedia page already has one; otherwise you can paste the Streaming platform URL yourself (a search shortcut is provided). Nothing is saved until you Apply.' }));
     panel.appendChild(h('div', { style: 'margin-top:10px' }, [h('button', { type: 'button', class: 'btn primary', text: 'Find OTT for ' + films.length + (films.length === 1 ? ' title' : ' titles'), on: { click: start } })]));
     function start() {
       panel.innerHTML = '';
@@ -4158,7 +4170,7 @@ window.ReelAdmin = function (env) {
       var rows = [], i = 0, none = 0;
       function status() { prog.textContent = 'Read ' + i + ' of ' + films.length + ' · matched ' + rows.length + ' · nothing on Wikipedia for ' + none; }
       function count() { var n = rows.filter(function (r) { return r.on; }).length; apply.textContent = 'Apply ' + n + (n === 1 ? ' service' : ' services'); apply.disabled = !n || !canWrite; }
-      var tb = h('tbody'); panel.appendChild(h('div', { class: 'boimp-tbl' }, [h('table', {}, [h('thead', {}, [h('tr', {}, ['', 'Title', 'Streaming on (Wikipedia)'].map(function (x) { return h('th', { text: x }); }))]), tb])]));
+      var tb = h('tbody'); panel.appendChild(h('div', { class: 'boimp-tbl' }, [h('table', {}, [h('thead', {}, [h('tr', {}, ['', 'Title', 'Streaming on (Wikipedia)', 'Streaming platform URL'].map(function (x) { return h('th', { text: x }); }))]), tb])]));
       function next() {
         if (stop) return;
         if (i >= films.length) { prog.textContent += '\nDone. Untick any that look wrong, then Apply.'; count(); return; }
@@ -4168,11 +4180,14 @@ window.ReelAdmin = function (env) {
           if (stop) return;
           if (!r) none++;
           else {
-            var row = { m: m, svc: r.svc, page: r.page, on: true }; rows.push(row);
+            var row = { m: m, svc: r.svc, page: r.page, url: r.url || '', on: true }; rows.push(row);
+            var uIn = h('input', { class: 'in', type: 'url', placeholder: 'https://… (optional)', 'aria-label': 'Streaming platform URL for ' + m.data.title, value: row.url, style: 'min-width:220px', on: { input: function () { row.url = uIn.value.trim(); } } });
+            var sq = OTT_SEARCH[r.svc] ? h('a', { href: OTT_SEARCH[r.svc] + encodeURIComponent(m.data.title), target: '_blank', rel: 'noopener', text: 'Search ' + r.svc }) : null;
             var cb = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Set ' + r.svc + ' for ' + m.data.title, on: { change: function () { row.on = cb.checked; count(); } } });
             tb.appendChild(h('tr', {}, [h('td', {}, [cb]),
               h('td', {}, [h('b', { text: m.data.title }), h('div', { class: 'note', text: [String(m.data.releaseDate || '').slice(0, 4), m.data.languages].filter(Boolean).join(' · ') })]),
-              h('td', {}, [h('b', { text: r.svc }), h('div', { class: 'note' }, [h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(r.page.replace(/ /g, '_')), target: '_blank', rel: 'noopener', text: 'Wikipedia: ' + r.page })])])]));
+              h('td', {}, [h('b', { text: r.svc }), h('div', { class: 'note' }, [h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(r.page.replace(/ /g, '_')), target: '_blank', rel: 'noopener', text: 'Wikipedia: ' + r.page })])]),
+              h('td', {}, [uIn, h('div', { class: 'note', text: r.url ? 'From the Wikipedia page' : '' }), sq ? h('div', { class: 'note' }, [sq]) : ''])]));
           }
           status(); count(); setTimeout(next, 400);
         });
@@ -4182,11 +4197,12 @@ window.ReelAdmin = function (env) {
         var pick = rows.filter(function (r) { return r.on; }); if (!pick.length) return;
         apply.disabled = true; var k = 0, ok = 0;
         var go = function () {
-          if (k >= pick.length) { close(); setStatus('Set “Now streaming on” for ' + ok + (ok === 1 ? ' title' : ' titles') + '. Deploy to show them on the site.'); return; }
+          if (k >= pick.length) { close(); setStatus('Set “Now streaming on” (and the link where given) for ' + ok + (ok === 1 ? ' title' : ' titles') + '. Deploy to show them on the site.'); return; }
           var r = pick[k++]; apply.textContent = 'Saving ' + k + ' of ' + pick.length + '…';
           var cur = movies.find(function (x) { return x.id === r.m.id; }) || r.m;
           if (String(cur.data.platform || '').trim()) { go(); return; }
-          db.doc('movies/' + r.m.id).update({ platform: r.svc }).then(function () { ok++; }).catch(function (e) { setStatus('Saving ' + r.m.data.title + ' failed: ' + (e && e.message || 'error')); }).then(go);
+          var up = { platform: r.svc }, uu = String(r.url || '').trim(); if (uu && /^https:\/\/[^\s]+\.[^\s]+/.test(uu) && !safeUrl(cur.data.platformUrl)) up.platformUrl = uu; else if (uu) { setStatus('Skipped the link for ' + r.m.data.title + ': it must start with https://'); }
+          db.doc('movies/' + r.m.id).update(up).then(function () { ok++; }).catch(function (e) { setStatus('Saving ' + r.m.data.title + ' failed: ' + (e && e.message || 'error')); }).then(go);
         };
         go();
       };
