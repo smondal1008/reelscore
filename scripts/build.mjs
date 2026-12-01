@@ -516,7 +516,7 @@ function page(shell, { title, description, canonical, ogPath, ogType, image, wid
     ...(jsonld || []).map(ld)
   ].filter(Boolean).join('\n');
   let html = shell.replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, '<!--seo-->\n' + head + '\n<!--/seo-->');
-  html = html.replace('<body class="r-home">', '<body class="r-' + route + '">');
+  html = html.replace('<body class="r-home">', '<body class="r-' + route + ' nocnt">');
   const slot = '<div class="view" id="view-' + route + '"></div>';
   if (!html.includes(slot)) throw new Error('index.html is missing ' + slot);
   // A seed is data for the app, not markup: a JSON block the browser never runs ("<" escaped so it can't close the tag).
@@ -1183,7 +1183,7 @@ async function main() {
   write('index.html', homeHtml);
 
   // Browse: all sections, then one page per section listing every title in it
-  let browseBody = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Browse</nav><h1>Browse Indian movies and series</h1><p>' + movies.length + ' titles in ' + langList.length + '+ languages.</p>';
+  let browseBody = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Browse</nav><h1>Browse Indian movies and series</h1><p class="cnt">' + movies.length + ' titles in ' + langList.length + '+ languages.</p>';
   HUBS.forEach(h => { browseBody += block(h[1] + ' <span class="note">' + bySection[h[1]].length + '</span>', bySection[h[1]].slice(0, 12).map(titleLi), ['/browse/' + h[0], 'See all ' + bySection[h[1]].length + ' →']); });
   browseBody += '<h2>By genre</h2><ul>' + genreLinks() + '</ul>';
   browseBody += '<h2>By language</h2><ul>' + langList.map(l => '<li><a href="' + langHref(l) + '">' + esc(l) + '</a> <span class="note">' + langs[l] + '</span></li>').join('') + '</ul>';
@@ -1432,7 +1432,7 @@ async function main() {
     }
     const hubBody = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Lists</nav><h1>Lists</h1>' +
       '<p>Hand-picked lists of Indian films and series: what to stream by language, genre and platform, written by the MoodnFlix team.</p>' +
-      (lists.length ? '<ul class="nwlist">' + lists.map(p => '<li><a href="/lists/' + esc(p.slug) + '">' + esc(p.title) + '</a> <span class="note">· ' + itemsOf(p).length + ' titles</span>' + (p.summary ? '<br><span class="note">' + esc(p.summary) + '</span>' : '') + '</li>').join('') + '</ul>' : '<p class="note">No lists yet. Check back soon.</p>');
+      (lists.length ? '<ul class="nwlist">' + lists.map(p => '<li><a href="/lists/' + esc(p.slug) + '">' + esc(p.title) + '</a> <span class="note cnt">· ' + itemsOf(p).length + ' titles</span>' + (p.summary ? '<br><span class="note">' + esc(p.summary) + '</span>' : '') + '</li>').join('') + '</ul>' : '<p class="note">No lists yet. Check back soon.</p>');
     writeHub('lists.html', { title: 'Movie Lists: What to Watch by Language & OTT | MoodnFlix', description: 'Hand-picked lists of Indian films and series to stream, by language, genre and platform, from the MoodnFlix team.',
       canonical: '/lists', ogPath: '/lists', route: 'lists', body: hubBody, robots: lists.length ? undefined : 'noindex,follow',
       jsonld: [crumbLd(['Home', '/'], ['Lists', '/lists'])].concat(lists.length ? [listLd('MoodnFlix lists', lists.map(p => '/lists/' + p.slug))] : []) });

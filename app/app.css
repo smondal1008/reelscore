@@ -2042,3 +2042,6 @@ body.tsopen { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .tsposter { transition: none; } .tsfilm:hover .tsposter { transform: none; } .tsfilm:hover .tsposter::after { animation: none; } }
 .tsposter .pfade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(11,10,15,.92), rgba(11,10,15,0) 60%); }
 .tsposter .ptitle { position: absolute; left: 10px; right: 10px; bottom: 10px; font-family: Anton, "Anton Fallback", Impact, sans-serif; font-size: 20px; line-height: 1.02; text-transform: uppercase; }
+
+/* Counts (films, songs, trailers, people) show for signed-in admins only. */
+body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt .pcwk { display: none !important; }
