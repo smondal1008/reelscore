@@ -6636,6 +6636,8 @@
       Object.keys(baseP).forEach(function (id) { if (!goneP[id] && !dead('people', id, baseP[id])) ppl[id] = baseP[id]; });
       Object.keys(dp).forEach(function (id) { if (!dead('people', id, dp[id])) ppl[id] = dp[id]; });
       S.people = ppl; setMovies(out);
+      // Setup's film pool was built from the core catalogue; rebuild it once the older films (most of the well-known ones) have arrived.
+      if (S.ts && !S.partial && !S.ts.rebuilt && S.ts.step === 0 && S.ts.redraw && !myVerdCount()) { S.ts.rebuilt = 1; tsBuildPool(); S.ts.redraw(); }
     }
     function track(store, gone) {
       return function (snap) {
@@ -6825,13 +6827,30 @@
     var n = {}; S.movies.forEach(function (m) { if (isTv(m) || !released(m)) return; var l = langOf(m.data); if (l) n[l] = (n[l] || 0) + 1; });
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 9);
   }
+  function tsNorm(t) { return String(t || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ''); }
+  // Films most people know, used to rank the setup's "rate films" step until enough ratings exist. [title, year]; the year only guards against remakes sharing a title.
+  var TS_CLASSICS = [['Baahubali: The Beginning', 2015], ['Baahubali 2: The Conclusion', 2017], ['RRR', 2022], ['KGF: Chapter 1', 2018], ['KGF: Chapter 2', 2022], ['Pushpa: The Rise', 2021], ['Pushpa 2: The Rule', 2024], ['Kalki 2898 AD', 2024], ['Sita Ramam', 2022], ['Hi Nanna', 2023], ['Magadheera', 2009], ['Eega', 2012], ['Arjun Reddy', 2017], ['Ala Vaikunthapurramuloo', 2020], ['Salaar: Part 1 – Ceasefire', 2023], ['Kantara', 2022], ['Vikram', 2022], ['Jailer', 2023], ['Master', 2021], ['Kaithi', 2019], ['Super Deluxe', 2019], ['Premam', 2015], ['Drishyam', 2015], ['Manjummel Boys', 2024], ['Lucifer', 2019], ['Bangalore Days', 2014], ['Dangal', 2016], ['3 Idiots', 2009], ['PK', 2014], ['Lagaan', 2001], ['Dilwale Dulhania Le Jayenge', 1995], ['Sholay', 1975], ['Zindagi Na Milegi Dobara', 2011], ['Queen', 2014], ['Barfi!', 2012], ['Gully Boy', 2019], ['Andhadhun', 2018], ['Stree', 2018], ['Stree 2', 2024], ['Pathaan', 2023], ['Jawan', 2023], ['Animal', 2023], ['12th Fail', 2023], ['Kabir Singh', 2019], ['Bajrangi Bhaijaan', 2015], ['Sultan', 2016], ['Padmaavat', 2018], ['Bajirao Mastani', 2015], ['Kahaani', 2012], ['Tumbbad', 2018], ['Laapataa Ladies', 2023], ['Gangs of Wasseypur', 2012], ['Haider', 2014], ['Piku', 2015], ['Swades', 2004], ['Taare Zameen Par', 2007], ['Dhoom 2', 2006], ['Kuch Kuch Hota Hai', 1998], ['Kabhi Khushi Kabhie Gham', 2001], ['Munna Bhai M.B.B.S.', 2003], ['Hera Pheri', 2000], ['Mughal-e-Azam', 1960], ['Gadar: Ek Prem Katha', 2001], ['Uri: The Surgical Strike', 2019], ['Shershaah', 2021], ['Brahmastra: Part One – Shiva', 2022], ['War', 2019], ['Tiger Zinda Hai', 2017], ['Sanju', 2018], ['Raazi', 2018], ['Article 15', 2019], ['Badhaai Ho', 2018], ['Tanu Weds Manu', 2011], ['Rockstar', 2011], ['Yeh Jawaani Hai Deewani', 2013], ['Dil Chahta Hai', 2001], ['Rang De Basanti', 2006], ['Devdas', 2002], ['Om Shanti Om', 2007], ['Chennai Express', 2013], ['Dhurandhar', 2025], ['Chhaava', 2025], ['Kantara: Chapter 1', 2025], ['Saiyaara', 2025], ['Border', 1997], ['Anand', 1971]];
+  var tsCl = null;
+  function tsIsClassic(m) {
+    if (!tsCl) { tsCl = {}; TS_CLASSICS.forEach(function (c) { tsCl[tsNorm(c[0])] = c[1]; }); }
+    var k = tsNorm(m.data.title), y = +(m.data.releaseDate || '').slice(0, 4);
+    return tsCl.hasOwnProperty(k) && (!tsCl[k] || Math.abs(tsCl[k] - y) <= 1);
+  }
   function tsBuildPool() {
     var ts = S.ts, cnt = {}; Object.keys(S.verdicts).forEach(function (u) { Object.keys((S.verdicts[u] || {}).v || {}).forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); });
     var list = S.movies.filter(function (m) {
-      return !isTv(m) && released(m) && m.data.section !== 'In theatres' && m.data.section !== 'Coming soon' && nowPlayingOf(m.data) !== 'theatres' && m.data.published !== false && artUrl(m, 'poster') && langsOf(m.data).some(function (l) { return ts.langs.indexOf(l) !== -1; });
+      return !isTv(m) && released(m) && m.data.section !== 'In theatres' && m.data.section !== 'Coming soon' && nowPlayingOf(m.data) !== 'theatres' && m.data.published !== false && (artUrl(m, 'poster') || tsIsClassic(m)) && langsOf(m.data).some(function (l) { return ts.langs.indexOf(l) !== -1; });
     });
-    list.forEach(function (m) { m._ts = (cnt[m.id] || 0) * 3 + Math.max(0, +(m.data.releaseDate || '').slice(0, 4) - 2005) * 0.15; });
+    // Popularity = people's ratings here, a small recency lift, box office where we have it, and a hand-picked list of films most people know,
+    // so older favourites show up before many people have rated them. Then the selected languages take turns, so one language doesn't fill the page.
+    list.forEach(function (m) {
+      var d = m.data, y = +(d.releaseDate || '').slice(0, 4), w = parseFloat(String(d.boWorld || '').replace(/[^0-9.]/g, '')) || 0, pick = tsIsClassic(m);
+      m._ts = (cnt[m.id] || 0) * 3 + Math.max(0, y - 2005) * 0.15 + Math.min(3, Math.log10(1 + w)) + (pick ? 6 : 0);
+    });
     list.sort(function (a, b) { return b._ts - a._ts; });
+    var buckets = {}, order = [];
+    list.forEach(function (m) { var l = langsOf(m.data).filter(function (x) { return ts.langs.indexOf(x) !== -1; })[0]; (buckets[l] = buckets[l] || []).push(m); if (order.indexOf(l) === -1) order.push(l); });
+    list = []; for (var r = 0, more = true; more && list.length < 400; r++) { more = false; order.forEach(function (l) { if (buckets[l][r]) { list.push(buckets[l][r]); more = true; } }); }
     ts.pool = list.slice(0, 120).map(function (m) { return m.id; }); ts.offset = 0; ts.shown = null;
   }
   // The next film for a card that was just rated or marked not seen: not rated, not hidden, not already on screen.
@@ -6855,7 +6874,7 @@
     try { tn = (JSON.parse(localStorage.getItem('rs_tonight') || '{}') || {}).langs || []; } catch (e) {}
     var langs = (t.langs && t.langs.length ? t.langs : tn).slice(); if (!langs.length) langs = tsLangChoices().slice(0, 2);
     S.ts = { step: 0, how: how || 'menu', langs: langs, hidden: {}, love: (t.love || []).slice(), nope: (t.nope || []).slice(), fmt: t.fmt || 'both', who: t.with || '', q: '', pool: [], shown: null, offset: 0, prev: document.activeElement };
-    tsBuildPool();
+    tsBuildPool(); if (S.partial && S.kickOlder) S.kickOlder();
     var ov = h('div', { class: 'tsu', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set up your taste' }); S.ts.el = ov;
     document.body.appendChild(ov); document.body.classList.add('tsopen');
     S.ts.key = function (e) { if (e.key === 'Escape') tsClose('skipped'); };
@@ -6935,6 +6954,7 @@
       var i = ts.langs.indexOf(k); if (i === -1) ts.langs.push(k); else ts.langs.splice(i, 1);
       tsBuildPool(); fill();
     });
+    ts.redraw = function () { ts.shown = null; ts.log = []; fill(); setCount(); };
     var more = h('button', { type: 'button', class: 'btn', text: 'Show me other films' }); more.addEventListener('click', function () { ts.shown = null; fill(); });
     body.appendChild(h('div', { class: 'tslab', text: 'Languages you watch' })); body.appendChild(langs);
     body.appendChild(grid); body.appendChild(strip); drawLog(); setCount(); fill();
