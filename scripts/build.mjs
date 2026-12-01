@@ -1514,7 +1514,7 @@ async function main() {
       '<p class="note">Last updated ' + TERMS_UPDATED + '.</p>' +
       '<p>MoodnFlix is a small independent site. By signing in or using it, you agree to these terms and to our <a href="/privacy">privacy policy</a>. If you don’t agree, please don’t sign in; you can still read the site.</p>' +
       '<h2>Your account</h2>' +
-      '<p>You sign in with your Google or Apple account. You are responsible for what is done with your account on MoodnFlix. You can ask us to delete it at any time through the <a href="/contact">contact form</a>.</p>' +
+      '<p>You sign in with your Google account (or, where offered, your Apple account). You are responsible for what is done with your account on MoodnFlix. You can ask us to delete it at any time through the <a href="/contact">contact form</a>.</p>' +
       '<h2>What you post</h2>' +
       '<p>Verdicts and reviews you post are public and shown with your name and profile photo. You keep ownership of what you write, and you give MoodnFlix permission to show it on the site for as long as it is posted. You can edit or delete your own verdicts and reviews at any time.</p>' +
       '<p>Post only your own opinion about the title. Reviews that are abusive, hateful, spam, copied from elsewhere, or that reveal spoilers without the spoiler mark can be removed, and accounts that keep posting them can be closed.</p>' +
