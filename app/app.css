@@ -1993,7 +1993,9 @@ body.tsopen { overflow: hidden; }
 .tsstats span { font-size: 12px; color: var(--muted); }
 .tspicks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 700px) { .tspicks { grid-template-columns: repeat(5, 1fr); } }
-.tspick .pc { width: auto; min-width: 0; }
+.tspick { align-items: stretch; }
+.tspick .pc { width: auto; min-width: 0; flex: 1 1 auto; }
+.tspick .pc > :last-child { margin-top: auto; }
 .tspwhy { color: var(--accent); }
 .tslog { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; min-height: 34px; padding-top: 12px; border-top: 1px solid var(--line); }
 .tslogc { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line2); background: var(--panel2); font-size: 13px; font-weight: 600; }
