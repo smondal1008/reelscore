@@ -5227,6 +5227,8 @@
   var GEN = window.MNF_GENRES || { TOP: [], tops: function () { return []; } };
   var GENRES = GEN.TOP;
   function genreTags(d) { return GEN.tops(d.genre); }
+  // A title is under genre g: a top genre in any way, a finer genre when tagged with it (Browse links from search use these).
+  function genreHas(d, g) { return GEN.has ? GEN.has(d.genre, g) : genreTags(d).indexOf(g) !== -1; }
   function langOf(d) { return ((d.languages || '').split(/[,;]/)[0] || '').trim(); }
   // "Streaming on" filter: where a title streams, by service. TV channels count under the service that streams them now.
   var OTTS = [['netflix', 'Netflix', /netflix/i], ['prime-video', 'Prime Video', /prime video|amazon prime/i],
@@ -5671,7 +5673,7 @@
       if (skip !== 'status' && B.status === 'Coming soon' && soonTba(m)) return false; // TBA titles stay off Browse > Coming soon
       if (skip !== 'lang' && langs.length && langs.indexOf(langOf(d)) === -1) return false;
       if (skip !== 'ott' && otts.length && !ottsOf(d).some(function (o) { return otts.indexOf(o) !== -1; })) return false;
-      if (skip !== 'genre' && gens.length && !genreTags(d).some(function (g) { return gens.indexOf(g) !== -1; })) return false;
+      if (skip !== 'genre' && gens.length && !gens.some(function (g) { return genreHas(d, g); })) return false;
       if (skip !== 'year' && !bYearOk(d, B.year)) return false;
       if (words.length) {
         var hay = m._bhay || (m._bhay = fold([d.title, d.director, (d.cast || []).slice(0, 10).map(function (c) { return c.name; }).join(' ')].join(' ')));
@@ -6366,13 +6368,57 @@
 
   // ---------- search ----------
   var sq = $('sq'), res = $('results');
+  // ---------- search by genre phrase ----------
+  // "courtroom drama", "rom-com in tamil", "heist movies on netflix": a language or a streaming service in the text
+  // narrows the list, and what is left is matched to a genre by its name or one of its phrases (js/genres.js PHRASES).
+  var LANG_ALIAS = { bollywood: 'Hindi', kollywood: 'Tamil', mollywood: 'Malayalam', sandalwood: 'Kannada', tollywood: 'Telugu', bangla: 'Bengali', oriya: 'Odia', ollywood: 'Odia', pollywood: 'Punjabi' };
+  function genreQuery(text) {
+    if (!GEN.match) return null;
+    var t = ' ' + String(text || '').toLowerCase() + ' ', lang = '', ott = '';
+    if (!S._langWords || S._langWords.n !== S.movies.length) {
+      var lw = {}; S.movies.forEach(function (m) { var l = langOf(m.data); if (l && /^[a-z ]+$/i.test(l)) lw[l.toLowerCase()] = l; });
+      Object.keys(LANG_ALIAS).forEach(function (a) { lw[a] = LANG_ALIAS[a]; });
+      S._langWords = { n: S.movies.length, map: lw };
+    }
+    var langs = S._langWords.map;
+    Object.keys(langs).forEach(function (w) { if (lang) return; var re = new RegExp('[^a-z]' + w.replace(/[^a-z]/g, '.') + '(-language)?[^a-z]'); if (re.test(t)) { lang = langs[w]; t = t.replace(re, ' '); } });
+    OTTS.some(function (o) { var re = new RegExp('(^|[^a-z])(?:' + o[2].source + ')(?=[^a-z]|$)', 'i'); if (re.test(t)) { ott = o[0]; t = t.replace(re, ' '); return true; } return false; });
+    var gs = GEN.match(t, 2);
+    if (!gs.length) return null;
+    var ok = function (m) { return (!lang || langOf(m.data) === lang) && (!ott || ottsOf(m.data).indexOf(ott) !== -1); };
+    return gs.map(function (g) {
+      var list = S.movies.filter(function (m) { return genreHas(m.data, g) && ok(m); });
+      // Nothing in that language or on that service: offer the whole genre rather than nothing.
+      if (!list.length && (lang || ott)) return { g: g, lang: '', ott: '', list: S.movies.filter(function (m) { return genreHas(m.data, g); }) };
+      return { g: g, lang: lang, ott: ott, list: list };
+    }).filter(function (x) { return x.list.length; });
+  }
   function drawResults() {
     var q = sq.value.trim().toLowerCase(); res.innerHTML = '';
     if (!q) { res.hidden = true; return; }
+    var gq = genreQuery(sq.value) || [], titlesLbl = false;
     var hit = S.movies.filter(function (m) { var d = m.data; return [d.title, d.subtitle, d.director, (d.cast || []).map(function (c) { return c.name; }).join(' ')].join(' ').toLowerCase().indexOf(q) !== -1; }).slice(0, 8);
     var idx = allPeopleIndex(), ppl = Object.keys(idx).map(function (k) { return idx[k]; }).filter(function (p) { var st = S.people[p.slug]; return (p.name + ' ' + ((st && st.aka) || []).join(' ')).toLowerCase().indexOf(q) !== -1; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 4);
     res.classList.add('presults');
-    if (!hit.length && !ppl.length) {
+    if (gq.length) {
+      res.appendChild(h('div', { class: 'lbl', text: gq.length > 1 ? 'Genres' : 'Genre' }));
+      gq.forEach(function (x) {
+        var n = x.list.length, where = (x.lang ? ' in ' + x.lang : '') + (x.ott ? ' on ' + ottName(x.ott) : '');
+        res.appendChild(h('a', { href: browseHref({ status: 'All', genre: x.g, lang: x.lang, ott: x.ott }, 1), class: 'gres', on: { click: function () { sq.value = ''; res.hidden = true; } } }, [
+          h('span', { class: 'thumb gthumb', 'aria-hidden': 'true', text: x.g.charAt(0) }),
+          h('span', {}, [h('div', { style: 'font-weight:600;font-size:14px', text: x.g + where }), h('div', { class: 'note', text: 'See all ' + n.toLocaleString('en-IN') + (n === 1 ? ' title' : ' titles') })])]));
+      });
+      // With no title or person matching the text itself, show the genre's newest titles.
+      if (!hit.length && !ppl.length) {
+        var seen = {};
+        hit = [].concat.apply([], gq.map(function (x) { return x.list; })).filter(function (m) { if (seen[m.id]) return false; seen[m.id] = 1; return true; })
+          .sort(function (a, b) { return String(b.data.releaseDate || '').localeCompare(String(a.data.releaseDate || '')); });
+        var today = new Date().toISOString().slice(0, 10), out = hit.filter(function (m) { return (m.data.releaseDate || '') <= today; });
+        hit = out.slice(0, 6);
+        if (hit.length) { res.appendChild(h('div', { class: 'lbl', text: 'Titles' })); titlesLbl = true; }
+      }
+    }
+    if (!hit.length && !ppl.length && !gq.length) {
       var said = sq.value.trim();
       res.appendChild(h('div', { class: 'note', style: 'padding:10px 10px 4px', text: 'No titles or people match.' }));
       res.appendChild(h('button', { type: 'button', class: 'linkbtn fbmiss', text: 'Can\u2019t find it? Tell us and we\u2019ll add it', on: { click: function () { res.hidden = true; openFeedback({ type: 'add', q: said }); } } }));
@@ -6386,7 +6432,7 @@
           h('span', {}, [h('div', { style: 'font-weight:600;font-size:14px', text: p.name }), h('div', { class: 'note', text: p.n + (p.n === 1 ? ' title' : ' titles') })])]));
       });
       if (hit.length) res.appendChild(h('div', { class: 'lbl', text: 'Titles' }));
-    }
+    } else if (gq.length && hit.length && !titlesLbl) res.appendChild(h('div', { class: 'lbl', text: 'Titles' }));
     hit.forEach(function (m) { res.appendChild(h('a', { href: movieUrl(m), on: { click: function () { sq.value = ''; res.hidden = true; } } }, [h('span', { class: 'thumb art', style: art(m, 'poster', 120) }), h('span', {}, [h('div', { style: 'font-weight:600;font-size:14px', text: m.data.title }), h('div', { class: 'note', text: m.data.section + ' · ' + fmtDate(m.data.releaseDate) })])])); });
     res.hidden = false;
   }

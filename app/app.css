@@ -520,6 +520,7 @@
   .pcard .pn { font-weight: 700; font-size: 15px; line-height: 1.25; }
   .pcard .pm { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
   @media (max-width: 760px) { .pgrid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); } .pcard .pfi { width: 92px; height: 92px; font-size: 30px; } }
+  .presults .gthumb { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: 16px; color: var(--text); background: rgba(255,255,255,.08); flex: 0 0 auto; }
   .presults .lbl { font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--dim); padding: 8px 8px 2px; }
   @media (max-width: 760px) { .ph { padding: 24px 16px 4px; gap: 18px; } .ph .pimg, .ph .pini { width: 112px; height: 112px; font-size: 40px; } }
   .wrapx { padding: 28px 40px 80px; }
