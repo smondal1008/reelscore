@@ -1040,7 +1040,9 @@ window.ReelAdmin = function (env) {
       dupCache = { sig: sig, map: dm };
     }
     var dupMap = dupCache.map;
-    function popOf(k) { return popState(k); }
+    // popState() rebuilds the whole pinned list on every call, which made this page quadratic. Build it once per draw.
+    var pinSet = {}; pinnedKeys().forEach(function (k) { pinSet[k] = 1; });
+    function popOf(k) { return pinSet[k] ? 'pin' : (people[k] && people[k].popular === 'hide') ? 'hide' : ''; }
     var pinN = list.filter(function (p) { return popOf(p.key) === 'pin'; }).length, hideN = list.filter(function (p) { return popOf(p.key) === 'hide'; }).length;
     // Google status per person: worked out once per draw (the filter, its count and each row use it).
     var seoMemo = {}, tCounts = personTitleCounts(); function seoOf(k) { return seoMemo[k] || (seoMemo[k] = personSeo(k, tCounts)); }
@@ -1056,7 +1058,8 @@ window.ReelAdmin = function (env) {
         (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1);
     });
     var search = h('input', { class: 'in', id: 'pplQ', type: 'search', placeholder: 'Search by name or URL' }); search.value = peopleQ;
-    search.addEventListener('input', function () { peopleQ = search.value; peoplePage = 1; var pos = search.selectionStart; renderPeople(); var n = $('pplQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+    var searchTimer = 0;
+    search.addEventListener('input', function () { peopleQ = search.value; peoplePage = 1; var pos = search.selectionStart; clearTimeout(searchTimer); searchTimer = setTimeout(function () { renderPeople(); var n = $('pplQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); });
     var withPhoto = list.filter(function (p) { return personPhoto(p.name); }).length, dupCount = Object.keys(dupMap).length;
     function chip(id, label) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!peopleFilters[id]), text: label, on: { click: function () { if (peopleFilters[id]) delete peopleFilters[id]; else peopleFilters[id] = true; peoplePage = 1; renderPeople(); } } }); }
     var gN = {}; list.forEach(function (p) { var g = genderOf(p.key); gN[g] = (gN[g] || 0) + 1; });
