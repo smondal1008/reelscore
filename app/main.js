@@ -6830,6 +6830,17 @@
   function tsNorm(t) { return String(t || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ''); }
   // Films most people know, used to rank the setup's "rate films" step until enough ratings exist. [title, year]; the year only guards against remakes sharing a title.
   var TS_CLASSICS = [['Baahubali: The Beginning', 2015], ['Baahubali 2: The Conclusion', 2017], ['RRR', 2022], ['KGF: Chapter 1', 2018], ['KGF: Chapter 2', 2022], ['Pushpa: The Rise', 2021], ['Pushpa 2: The Rule', 2024], ['Kalki 2898 AD', 2024], ['Sita Ramam', 2022], ['Hi Nanna', 2023], ['Magadheera', 2009], ['Eega', 2012], ['Arjun Reddy', 2017], ['Ala Vaikunthapurramuloo', 2020], ['Salaar: Part 1 – Ceasefire', 2023], ['Kantara', 2022], ['Vikram', 2022], ['Jailer', 2023], ['Master', 2021], ['Kaithi', 2019], ['Super Deluxe', 2019], ['Premam', 2015], ['Drishyam', 2015], ['Manjummel Boys', 2024], ['Lucifer', 2019], ['Bangalore Days', 2014], ['Dangal', 2016], ['3 Idiots', 2009], ['PK', 2014], ['Lagaan', 2001], ['Dilwale Dulhania Le Jayenge', 1995], ['Sholay', 1975], ['Zindagi Na Milegi Dobara', 2011], ['Queen', 2014], ['Barfi!', 2012], ['Gully Boy', 2019], ['Andhadhun', 2018], ['Stree', 2018], ['Stree 2', 2024], ['Pathaan', 2023], ['Jawan', 2023], ['Animal', 2023], ['12th Fail', 2023], ['Kabir Singh', 2019], ['Bajrangi Bhaijaan', 2015], ['Sultan', 2016], ['Padmaavat', 2018], ['Bajirao Mastani', 2015], ['Kahaani', 2012], ['Tumbbad', 2018], ['Laapataa Ladies', 2023], ['Gangs of Wasseypur', 2012], ['Haider', 2014], ['Piku', 2015], ['Swades', 2004], ['Taare Zameen Par', 2007], ['Dhoom 2', 2006], ['Kuch Kuch Hota Hai', 1998], ['Kabhi Khushi Kabhie Gham', 2001], ['Munna Bhai M.B.B.S.', 2003], ['Hera Pheri', 2000], ['Mughal-e-Azam', 1960], ['Gadar: Ek Prem Katha', 2001], ['Uri: The Surgical Strike', 2019], ['Shershaah', 2021], ['Brahmastra: Part One – Shiva', 2022], ['War', 2019], ['Tiger Zinda Hai', 2017], ['Sanju', 2018], ['Raazi', 2018], ['Article 15', 2019], ['Badhaai Ho', 2018], ['Tanu Weds Manu', 2011], ['Rockstar', 2011], ['Yeh Jawaani Hai Deewani', 2013], ['Dil Chahta Hai', 2001], ['Rang De Basanti', 2006], ['Devdas', 2002], ['Om Shanti Om', 2007], ['Chennai Express', 2013], ['Dhurandhar', 2025], ['Chhaava', 2025], ['Kantara: Chapter 1', 2025], ['Saiyaara', 2025], ['Border', 1997], ['Anand', 1971]];
+  // Star power, as in Admin: how many lead roles a title's first 2 billed actors have across the catalogue (crew, hosts, judges, narrators, guests, cameos and voices don't count).
+  var tsStarFor = null, tsStarSc = {};
+  function tsLeads(d) { return (d.cast || []).filter(function (c) { return c && String(c.name || '').trim() && !/(director|producer|music|writer|screenplay|composer|cinematograph|editor)/i.test(c.role || '') && !/^(host|co-host|judge|narrator|guest|presenter|cameo|voice)/i.test(String(c.role || '').trim()); }).slice(0, 2); }
+  function tsStar(id) {
+    if (tsStarFor !== S.movies) {
+      var roles = {}; tsStarSc = {}; tsStarFor = S.movies;
+      S.movies.forEach(function (m) { if (m.data.published !== false) tsLeads(m.data).forEach(function (c) { var k = personSlug(c.name); if (k) roles[k] = (roles[k] || 0) + 1; }); });
+      S.movies.forEach(function (m) { var t = 0; tsLeads(m.data).forEach(function (c) { t += roles[personSlug(c.name)] || 0; }); tsStarSc[m.id] = t; });
+    }
+    return tsStarSc[id] || 0;
+  }
   var tsCl = null;
   function tsIsClassic(m) {
     if (!tsCl) { tsCl = {}; TS_CLASSICS.forEach(function (c) { tsCl[tsNorm(c[0])] = c[1]; }); }
@@ -6845,7 +6856,8 @@
     // so older favourites show up before many people have rated them. Then the selected languages take turns, so one language doesn't fill the page.
     list.forEach(function (m) {
       var d = m.data, y = +(d.releaseDate || '').slice(0, 4), w = parseFloat(String(d.boWorld || '').replace(/[^0-9.]/g, '')) || 0, pick = tsIsClassic(m);
-      m._ts = (cnt[m.id] || 0) * 3 + Math.max(0, y - 2005) * 0.15 + Math.min(3, Math.log10(1 + w)) + (pick ? 6 : 0);
+      var st = tsStar(m.id), star = st >= 100 ? 4 : st >= 60 ? 3 : st >= 30 ? 1.5 : st >= 1 ? 0.5 : 0;
+      m._ts = (cnt[m.id] || 0) * 3 + Math.max(0, y - 2005) * 0.15 + Math.min(3, Math.log10(1 + w)) + star + (pick ? 6 : 0);
     });
     list.sort(function (a, b) { return b._ts - a._ts; });
     var buckets = {}, order = [];
@@ -6965,13 +6977,14 @@
     var d = m.data, pa = artLazy(m, 'poster', 300), cur = myVerdict(m.id), btns = [];
     var paint = function () { var v = myVerdict(m.id); btns.forEach(function (b) { var on = b.getAttribute('data-k') === v; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); }); };
     VERD.ott.forEach(function (x) {
-      var b = h('button', { type: 'button', class: 'tsv' + (cur === x[0] ? ' on' : ''), 'data-k': x[0], 'aria-pressed': String(cur === x[0]), 'aria-label': x[1], title: x[1] }, [icon(x[0] === 'a' ? 'star' : x[0] === 'b' ? 'thumb' : 'thumbdown', 18)]);
+      var b = h('button', { type: 'button', class: 'tsv' + (cur === x[0] ? ' on' : ''), 'data-k': x[0], 'aria-pressed': String(cur === x[0]), 'aria-label': x[1] }, [icon(x[0] === 'a' ? 'star' : x[0] === 'b' ? 'thumb' : 'thumbdown', 18), h('span', { class: 'qtip', 'aria-hidden': 'true', text: x[1] })]);
       b.addEventListener('click', function () { setVerdict(m.id, x[0]); paint(); setCount(); setTimeout(function () { if (S.ts && myVerdict(m.id) === x[0] && b.isConnected) flip(null, m.id, 'rated', x[0]); }, 380); }); btns.push(b);
     });
-    var eye = h('button', { type: 'button', class: 'tseye', 'aria-label': 'Haven’t seen ' + d.title, title: 'Haven’t seen it' }); eye.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.5 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.5 0 2.8-.4 4-.9"/></svg>';
+    var eye = h('button', { type: 'button', class: 'tseye', 'aria-label': 'Haven’t seen ' + d.title }); eye.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.5 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.5 0 2.8-.4 4-.9"/></svg>';
+    eye.appendChild(h('span', { class: 'qtip', 'aria-hidden': 'true', text: 'Haven’t seen it' }));
     eye.addEventListener('click', function () { flip(null, m.id, 'skip'); });
     return h('div', { class: 'tsfilm' }, [
-      h('div', { class: 'tsposter', style: pa.style + (pa.bg ? ';background-image:url("' + pa.bg.replace(/"/g, '%22') + '")' : '') }),
+      h('div', { class: 'tsposter', style: pa.style + (pa.bg ? ';background-image:url("' + pa.bg.replace(/"/g, '%22') + '")' : '') }, pa.bg ? null : [h('span', { class: 'pfade' }), h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title })]),
       h('div', { class: 'tsft', text: d.title }), h('div', { class: 'tsfy note', text: [(d.releaseDate || '').slice(0, 4), langOf(d)].filter(Boolean).join(' · ') }),
       h('div', { class: 'tsvs' }, btns.concat([eye]))
     ]);

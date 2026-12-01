@@ -2022,3 +2022,23 @@ body.tsopen { overflow: hidden; }
 .pfollowrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
 .pfollow { height: 40px; }
 .pfollow[aria-pressed="true"] { background: transparent; border-color: var(--accent); color: var(--accent); }
+
+/* Setup step 1 cards: the same hover as the home screen (lift, accent ring, sheen, title colour) and the same icon tooltips. */
+.tsposter { position: relative; overflow: hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s cubic-bezier(.2,.8,.2,1); box-shadow: 0 6px 16px rgba(0,0,0,.25); transform-origin: 50% 60%; }
+.tsposter::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.22) 50%, transparent 65%); transform: translateX(-120%); }
+.tsft { transition: color .2s; }
+.tsvs { position: relative; z-index: 2; }
+.tsv, .tseye { position: relative; overflow: visible; }
+.tsv[data-k="a"] { color: var(--accent); } .tsv[data-k="b"] { color: #7FB2FF; } .tsv[data-k="c"] { color: #A39FB0; }
+.tsv.on { color: #0B0A0F; } .tsv.on[data-k="b"] { background: #7FB2FF; border-color: #7FB2FF; }
+.tsvs .tsv:first-child .qtip { --tx: 0; left: 0; } .tsvs .tseye .qtip { --tx: 0; left: auto; right: 0; }
+.tsv:focus-visible .qtip, .tseye:focus-visible .qtip { opacity: 1; transform: translate(var(--tx), 0); }
+@media (hover: hover) {
+  .tsfilm:hover .tsposter, .tsfilm:focus-within .tsposter { transform: translateY(-6px) scale(1.035); box-shadow: 0 18px 38px rgba(0,0,0,.55), 0 0 0 2px var(--accent); }
+  .tsfilm:hover .tsposter::after { animation: rs-sheen .8s ease-out forwards; }
+  .tsfilm:hover .tsft { color: var(--accent); }
+  .tsv:hover .qtip, .tseye:hover .qtip { opacity: 1; transform: translate(var(--tx), 0); }
+}
+@media (prefers-reduced-motion: reduce) { .tsposter { transition: none; } .tsfilm:hover .tsposter { transform: none; } .tsfilm:hover .tsposter::after { animation: none; } }
+.tsposter .pfade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(11,10,15,.92), rgba(11,10,15,0) 60%); }
+.tsposter .ptitle { position: absolute; left: 10px; right: 10px; bottom: 10px; font-family: Anton, "Anton Fallback", Impact, sans-serif; font-size: 20px; line-height: 1.02; text-transform: uppercase; }
