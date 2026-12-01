@@ -7,3 +7,6 @@ window.REEL_FIREBASE_CONFIG = {
   messagingSenderId: "349643274853",
   appId: "1:349643274853:web:4c01b70d868a401b15a48c"
 };
+
+// Continue with Apple in the sign-in window: turn on only after Apple is set up (Apple Developer account + the Apple provider in Firebase Authentication).
+window.REEL_APPLE_SIGNIN = false;

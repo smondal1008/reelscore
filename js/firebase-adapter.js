@@ -10,7 +10,7 @@ const cfg = window.REEL_FIREBASE_CONFIG || {};
 const AUTH_FLAG = 'rs_auth';
 const flagged = () => { try { return localStorage.getItem(AUTH_FLAG) === '1'; } catch (e) { return false; } };
 const setFlag = (on) => { try { if (on) localStorage.setItem(AUTH_FLAG, '1'); else localStorage.removeItem(AUTH_FLAG); } catch (e) {} };
-let started = null, signInReady = null, authKnown = false;
+let started = null, signInReady = null, authKnown = false, providerSignIn = null;
 const signInWhenReady = new Promise((res) => { signInReady = res; });
 function go() {
   if (started) return started;
@@ -27,7 +27,9 @@ function go() {
 }
 window.__reelStartFirebase = go;
 // Until Firebase is in, sign-in starts it and then signs in (a popup, or a redirect if the browser blocks it).
-window.reelSignIn = async () => { setFlag(true); go(); const real = await signInWhenReady; if (real) return real(); };
+// Sign in opens the sign-in window (below); picking Google or Apple is what actually signs in. The window needs no Firebase,
+// so it appears at once, and loading Firebase starts as it opens (so the popup isn't delayed by it when a provider is tapped).
+window.reelSignIn = (reason) => { go(); openSignIn(reason); };
 if (/^\/admin(\/|$)/.test(location.pathname) || flagged()) go();
 else {
   const evs = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'wheel'];
@@ -192,13 +194,18 @@ async function start() {
   });
 
   // ---- sign-in / sign-out control in the header ----
-  const realSignIn = async () => {
+  // provider: 'google' (default) or 'apple'. A popup; if the browser blocks it, a redirect.
+  const signInWith = async (provider) => {
     setFlag(true);
-    const p = new A.GoogleAuthProvider();
+    const p = provider === 'apple' ? new A.OAuthProvider('apple.com') : new A.GoogleAuthProvider();
+    if (provider === 'apple') { p.addScope('email'); p.addScope('name'); }
     try { await A.signInWithPopup(auth, p); }
-    catch (e) { if (/popup-blocked|operation-not-supported/.test(e.code || '')) await A.signInWithRedirect(auth, p); else console.warn(e); }
+    catch (e) {
+      if (/popup-blocked|operation-not-supported/.test(e.code || '')) await A.signInWithRedirect(auth, p);
+      else { console.warn(e); if (!/popup-closed|cancelled-popup-request/.test(e.code || '')) signInFailed(); throw e; }
+    }
   };
-  window.reelSignIn = realSignIn; signInReady(realSignIn);
+  providerSignIn = signInWith; signInReady(signInWith);
   window.reelSignOut = () => { setFlag(false); return A.signOut(auth); };
   // The Sign in button usually went up before Firebase loaded (below): signed in, it goes; signed out after all, it comes back.
   if (user) { const b = document.getElementById('authBtn'); if (b) b.remove(); } else mountAuthUi();
@@ -223,3 +230,83 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 // hasn't answered after a few seconds (slow network, blocked storage, a session that ended elsewhere), show Sign in anyway;
 // it goes again if the check then finds them signed in.
 if (flagged()) setTimeout(() => { if (!authKnown) mountAuthUi(true); }, 5000);
+
+// ---- the sign-in window: Continue with Google / Apple on one side, why to sign in on the other (a bottom sheet on a phone) ----
+// Needs no Firebase to show. Apple is shown only when firebase-config.js sets window.REEL_APPLE_SIGNIN = true (it needs an
+// Apple Developer account and the Apple provider switched on in Firebase Authentication).
+const SI_CSS = '.si-ov{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,4,8,.72);font-family:Inter,Arial,sans-serif}' +
+  '.si{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;width:860px;max-width:100%;max-height:100%;overflow:auto;background:#15131B;color:#F4F1EA;border:1px solid #2A2633;border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.55)}' +
+  '.si-head{grid-column:1;grid-row:1;padding:44px 40px 0;display:flex;flex-direction:column;gap:8px}' +
+  '.si-brand{font-family:Anton,Impact,sans-serif;font-size:22px;letter-spacing:.02em;color:#F5A524;margin-bottom:6px}' +
+  '.si h2{margin:0;font-size:28px;line-height:1.2;font-weight:800}.si-sub{margin:0;font-size:15px;line-height:1.5;color:#B9B4C2}' +
+  '.si-act{grid-column:1;grid-row:2;padding:22px 40px 32px;display:flex;flex-direction:column;gap:10px}' +
+  '.si-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;border-radius:25px;font:600 15px Inter,Arial,sans-serif;cursor:pointer;border:1px solid transparent}' +
+  '.si-btn[disabled]{opacity:.6;cursor:default}.si-g{background:#fff;color:#1F1F1F}.si-a{background:#000;color:#fff;border-color:#4A4555}' +
+  '.si-btn svg{width:20px;height:20px;flex:none}' +
+  '.si-terms{margin:12px 0 0;font-size:12px;line-height:1.5;color:#9F99AA}.si-terms a{color:#F5A524;text-decoration:underline}.si-terms a:hover{color:#FFC35C}' +
+  '.si-err{margin:4px 0 0;font-size:13px;color:#FF9E8F}' +
+  '.si-later{align-self:flex-start;height:44px;padding:0;border:0;background:none;color:#D9D5DF;font:600 14px Inter,Arial,sans-serif;cursor:pointer}' +
+  '.si-why{grid-column:2;grid-row:1 / 3;padding:44px 40px 32px;background:#1B1922;border-left:1px solid #2A2633;display:flex;flex-direction:column;gap:22px;justify-content:center}' +
+  '.si-why h3{margin:0;font-size:18px;font-weight:800}.si-why ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:20px}' +
+  '.si-why li{display:flex;gap:14px;align-items:flex-start}.si-ic{flex:none;width:36px;height:36px;border-radius:10px;background:rgba(245,165,36,.14);display:flex;align-items:center;justify-content:center}' +
+  '.si-ic svg{width:20px;height:20px}.si-why b{display:block;font-size:15px;color:#F4F1EA}.si-why span.d{display:block;margin-top:3px;font-size:14px;line-height:1.45;color:#B9B4C2}' +
+  '.si-x{position:absolute;top:8px;right:8px;z-index:1;width:44px;height:44px;border:0;background:none;color:#B9B4C2;cursor:pointer;display:flex;align-items:center;justify-content:center}' +
+  '.si button:focus-visible,.si a:focus-visible{outline:2px solid #F5A524;outline-offset:2px}' +
+  '@media (max-width:719px){.si-ov{align-items:flex-end;padding:0}.si{display:flex;flex-direction:column;width:100%;border-radius:20px 20px 0 0;border-width:1px 0 0}' +
+  '.si-head{padding:14px 20px 0}.si-head:before{content:"";width:40px;height:4px;border-radius:2px;background:#3A3545;margin:0 auto 10px}.si h2{font-size:21px}.si-brand,.si-sub{display:none}' +
+  '.si-why{order:2;padding:16px 20px 4px;background:none;border:0;gap:14px;justify-content:flex-start}.si-why h3{display:none}.si-why ul{gap:14px}.si-ic{width:32px;height:32px;border-radius:9px}.si-ic svg{width:18px;height:18px}.si-why b{font-size:14px}.si-why span.d{font-size:13px}' +
+  '.si-act{order:3;padding:18px 20px calc(24px + env(safe-area-inset-bottom))}.si-terms{text-align:center}.si-later{align-self:center}.si-x{top:2px}}';
+
+const SI_GOOGLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 01-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.94H1.28v3.09A12 12 0 0012 24z"/><path fill="#FBBC05" d="M5.29 14.3A7.2 7.2 0 014.9 12c0-.8.14-1.57.39-2.3V6.61H1.28A12 12 0 000 12c0 1.94.46 3.77 1.28 5.39l4.01-3.09z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0A12 12 0 001.28 6.61l4.01 3.09C6.23 6.86 8.88 4.75 12 4.75z"/></svg>';
+const SI_APPLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
+const SI_WHY = [
+  ['<path d="M6 3h12v18l-6-4-6 4z"/>', 'My Watchlist', 'Keep every title you want to watch in one place.'],
+  ['<path d="M18 16V11a6 6 0 10-12 0v5l-2 2h16z"/><path d="M10 21h4"/>', 'Reminders that reach you', 'Get told when a film opens in theatres or lands on OTT.'],
+  ['<path d="M7 11v9H4v-9zM7 11l4-8c2 0 3 1 3 3v3h5a2 2 0 012 2l-1 6a2 2 0 01-2 2H7"/>', 'Your ratings, remembered', 'Mark Must watch, Liked it or Meh and keep the record.'],
+  ['<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>', 'Personalised recommendations', 'Tonight and Home suggest titles tailored to your taste.']
+];
+let siOpen = null, siErr = null;
+function signInFailed() { if (siErr) siErr.textContent = 'Couldn’t sign in. Please try again.'; }
+function openSignIn(reason) {
+  if (siOpen) return;
+  const el = (tag, attrs, kids) => { const n = document.createElement(tag); for (const k in attrs || {}) { if (k === 'text') n.textContent = attrs[k]; else if (k === 'html') n.innerHTML = attrs[k]; else n.setAttribute(k, attrs[k]); } (kids || []).forEach((c) => n.appendChild(c)); return n; };
+  if (!document.getElementById('si-css')) { const st = el('style', { id: 'si-css' }); st.textContent = SI_CSS; document.head.appendChild(st); }
+  const prev = document.activeElement, prevOverflow = document.body.style.overflow;
+  const close = () => { if (!siOpen) return; document.removeEventListener('keydown', onKey, true); ov.remove(); document.body.style.overflow = prevOverflow; siOpen = null; siErr = null; if (prev && prev.focus) try { prev.focus(); } catch (e) {} };
+  const btn = (cls, svg, label, provider) => {
+    const b = el('button', { type: 'button', class: 'si-btn ' + cls, html: svg }); b.appendChild(document.createTextNode(label));
+    b.addEventListener('click', async () => {
+      const all = ov.querySelectorAll('.si-btn'); all.forEach((x) => { x.disabled = true; }); siErr.textContent = '';
+      try { const fn = providerSignIn || await Promise.race([signInWhenReady, new Promise((_, no) => setTimeout(() => no(new Error('not ready')), 15000))]); await fn(provider); close(); }
+      catch (e) { all.forEach((x) => { x.disabled = false; }); if (!siErr.textContent) signInFailed(); }
+    });
+    return b;
+  };
+  const head = el('div', { class: 'si-head' }, [el('span', { class: 'si-brand', text: 'MoodnFlix' }), el('h2', { id: 'si-t', text: reason || 'Sign in to MoodnFlix' }), el('p', { class: 'si-sub', text: 'One tap and you’re in. No password to remember.' })]);
+  siErr = el('p', { class: 'si-err', role: 'alert' });
+  const x = el('button', { type: 'button', class: 'si-x', 'aria-label': 'Close', html: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l10 10M14 4L4 14"/></svg>' });
+  x.addEventListener('click', close);
+  const later = el('button', { type: 'button', class: 'si-later', text: 'Not now' }); later.addEventListener('click', close);
+  const act = el('div', { class: 'si-act' }, [btn('si-g', SI_GOOGLE, 'Continue with Google', 'google')]);
+  if (window.REEL_APPLE_SIGNIN === true) act.appendChild(btn('si-a', SI_APPLE, 'Continue with Apple', 'apple'));
+  act.appendChild(siErr);
+  act.appendChild(el('p', { class: 'si-terms', html: 'By signing in you agree to our <a href="/terms">terms of service</a> and <a href="/privacy">privacy policy</a>.' }));
+  act.appendChild(later);
+  const why = el('div', { class: 'si-why' }, [el('h3', { text: 'It’s so much better when you sign in' }), el('ul', {}, SI_WHY.map((w) => el('li', {}, [el('span', { class: 'si-ic', html: '<svg viewBox="0 0 24 24" fill="none" stroke="#F5A524" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + w[0] + '</svg>' }), el('div', {}, [el('b', { text: w[1] }), el('span', { class: 'd', text: w[2] })])])))]);
+  const box = el('section', { class: 'si', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'si-t' }, [x, head, why, act]);
+  const ov = el('div', { class: 'si-ov' }, [box]);
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
+  function onKey(e) {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = Array.from(box.querySelectorAll('button:not([disabled]),a[href]')); if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  }
+  document.addEventListener('keydown', onKey, true);
+  document.body.style.overflow = 'hidden';
+  document.body.appendChild(ov); siOpen = ov;
+  const g = box.querySelector('.si-g'); if (g) g.focus();
+}

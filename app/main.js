@@ -260,7 +260,7 @@
       else toast('Couldn’t save. Try again.');
     });
   }
-  function needUser() { if (!S.db || !S.uid) { if (window.reelSignIn) { toast('Sign in with Google to do that.'); window.reelSignIn(); } else toast('Sign in to do that.'); return false; } return true; }
+  function needUser() { if (!S.db || !S.uid) { if (window.reelSignIn) window.reelSignIn('Sign in to do that'); else toast('Sign in to do that.'); return false; } return true; }
   function setVerdict(mid, val) {
     if (!needUser() || writing.v || !verdictsReady()) return;
     var cur = clone(S.verdicts[S.uid] || { v: {} }); cur.v = cur.v || {};
@@ -802,6 +802,7 @@
     else if ((mm = path.match(/^\/(news|blog)(?:\/([a-z0-9-]+))?$/i))) { S.route = 'news'; S.newsKind = mm[1].toLowerCase(); S.param = mm[2] ? mm[2].toLowerCase() : null; }
     else if (path === '/about') { S.route = 'about'; S.param = null; }
     else if (path === '/privacy') { S.route = 'privacy'; S.param = null; }
+    else if (path === '/terms') { S.route = 'terms'; S.param = null; }
     else if (path === '/contact') { S.route = 'contact'; S.param = null; }
     else if ((window.RS_404 || document.querySelector('meta[name="rs-404"]')) && path !== '/') { S.route = 'notfound'; S.param = path; }
     else { S.route = 'home'; S.param = null; if (path !== '/') history.replaceState(null, '', '/'); }
@@ -822,6 +823,7 @@
     else if (S.route === 'news') { if (!S.param) document.title = POSTS[S.newsKind].title; }
     else if (S.route === 'lists') { if (!S.param) document.title = LISTS_TITLE; } // a story's page keeps its own title until drawNews sets it
     else if (S.route === 'privacy') document.title = 'Privacy Policy | MoodnFlix';
+    else if (S.route === 'terms') document.title = 'Terms of Service | MoodnFlix';
     else if (S.route === 'contact') document.title = 'Contact | MoodnFlix';
     else if (S.route === 'tonight') document.title = 'Tonight: what to watch now | MoodnFlix';
     else if (S.route === 'ottdates') document.title = OTTD_TITLE;
@@ -970,6 +972,7 @@
     else if (S.route === 'news') drawNews();
     else if (S.route === 'lists') drawLists();
     else if (S.route === 'privacy') drawAbout('privacy');
+    else if (S.route === 'terms') drawAbout('terms');
     else if (S.route === 'contact') drawContact();
     applyAdsRule();
     if (Object.keys(keep).length) {
@@ -2921,7 +2924,7 @@
   // <meta name="rs-ads" content="off"> (thin titles and anything kept out of Google, video pages and hubs, the site's own
   // pages). After in-app navigation the same rule is worked out here, the meta tag is kept in step, and body.noads hides
   // any ad already on screen. Any ad script added later must call window.reelAdsAllowed() first.
-  var ADS_OFF_ROUTES = { video: 1, vids: 1, about: 1, privacy: 1, contact: 1, list: 1, tonight: 1, admin: 1, notfound: 1 };
+  var ADS_OFF_ROUTES = { video: 1, vids: 1, about: 1, privacy: 1, terms: 1, contact: 1, list: 1, tonight: 1, admin: 1, notfound: 1 };
   // The title a pre-built page arrived with (its canonical points at this address). Title pages keep it on first load,
   // so the app doesn't swap it for one worked out before verdicts have loaded.
   var builtHead = (function () { var c = document.querySelector('link[rel="canonical"]'), p = location.pathname.replace(/\/+$/, ''); try { return c && new URL(c.href).pathname.replace(/\/+$/, '') === p ? { path: p, title: document.title } : {}; } catch (e) { return {}; } })();
@@ -3235,7 +3238,7 @@
     var nRem = (S.mine.reminders || []).length;
     rail.appendChild(h('div', { class: 'odbox' }, [h('h3', { text: 'Never miss a release' }), h('p', { text: 'Tap the bell on any title and it goes on your list with a reminder for the day it starts streaming.' }),
       S.uid ? h('a', { class: 'chip', href: '/my-list', 'aria-pressed': 'true', text: nRem ? n(nRem, 'reminder', 'reminders') + ' set · My List' : 'Your reminders · My List' })
-        : h('button', { type: 'button', class: 'chip', 'aria-pressed': 'true', text: 'Sign in to set reminders', on: { click: function () { if (window.reelSignIn) window.reelSignIn(); else toast('Sign in to do that.'); } } })]));
+        : h('button', { type: 'button', class: 'chip', 'aria-pressed': 'true', text: 'Sign in to set reminders', on: { click: function () { if (window.reelSignIn) window.reelSignIn('Sign in to set reminders'); else toast('Sign in to do that.'); } } })]));
     page.appendChild(rail);
     v.appendChild(footer());
   }
@@ -3821,7 +3824,7 @@
     openFeedback({ type: el.getAttribute('data-feedback') || '' });
   }, true);
   function footer() {
-    return h('footer', { class: 'ft' }, [h('span', { text: 'MoodnFlix · Verdicts and reviews are public.' }), h('a', { href: '/about', text: 'About & how scores work' }), h('a', { href: '/news', text: 'News' }), h('a', { href: '/lists', text: 'Lists' }), h('a', { href: '/blog', text: 'Blog' }), h('a', { href: '/privacy', text: 'Privacy' }), h('a', { href: '/contact', text: 'Contact' }), h('a', { href: '/contact', 'data-feedback': '', text: 'Send feedback' }), h('span', { class: 'note', text: 'Some data: Wikidata (CC0) and TVmaze (CC BY-SA 4.0)' })]);
+    return h('footer', { class: 'ft' }, [h('span', { text: 'MoodnFlix · Verdicts and reviews are public.' }), h('a', { href: '/about', text: 'About & how scores work' }), h('a', { href: '/news', text: 'News' }), h('a', { href: '/lists', text: 'Lists' }), h('a', { href: '/blog', text: 'Blog' }), h('a', { href: '/privacy', text: 'Privacy' }), h('a', { href: '/terms', text: 'Terms' }), h('a', { href: '/contact', text: 'Contact' }), h('a', { href: '/contact', 'data-feedback': '', text: 'Send feedback' }), h('span', { class: 'note', text: 'Some data: Wikidata (CC0) and TVmaze (CC BY-SA 4.0)' })]);
   }
 
   // ---------- title ----------

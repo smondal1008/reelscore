@@ -25,6 +25,7 @@ import vm from 'node:vm';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist');
 // The "About" text for titles and people comes from the same file the app runs (app/about.js), so both say the same thing.
+const TERMS_UPDATED = '1 December 2026'; // change when the terms text changes
 const PRIVACY_UPDATED = '1 December 2026'; // change when the privacy policy text changes
 const ABOUT = (() => { const w = {}; new Function('window', fs.readFileSync(path.join(ROOT, 'app', 'about.js'), 'utf8'))(w); return w.RS_ABOUT; })();
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -490,7 +491,7 @@ const OG_DEFAULT = '/og-default.png';
 // person pages without enough content, empty video hubs), every video page and hub, and the site's own pages
 // (about, privacy, contact) carry <meta name="rs-ads" content="off">; app/main.js applies the same rule after in-app
 // navigation. There is no ad code yet: whatever ad script is added later must check this first (see seo/README.md).
-const ADS_OFF_ROUTES = new Set(['video', 'vids', 'about', 'privacy', 'contact', 'list', 'tonight', 'admin', 'notfound']);
+const ADS_OFF_ROUTES = new Set(['video', 'vids', 'about', 'privacy', 'terms', 'contact', 'list', 'tonight', 'admin', 'notfound']);
 function page(shell, { title, description, canonical, ogPath, ogType, image, wide, jsonld, route, body, robots, seed, hero, heroHtml }) {
   const adsOff = ADS_OFF_ROUTES.has(route) || /noindex/.test(robots || '');
   // Pages without a poster or photo share the site-wide card (1200x630).
@@ -1170,7 +1171,7 @@ async function main() {
   homeBody += '<h2>Genres</h2><ul>' + genreLinks() + '</ul>';
   { const ny = new Date().getFullYear(), ys = []; for (let k = ny; k > ny - 10; k--) ys.push(k);
     homeBody += '<h2>Movies by year</h2><ul>' + ys.map(k => '<li><a href="/year/' + k + '">' + k + '</a></li>').join('') + '</ul>'; }
-  homeBody += '<p><a href="/about">About MoodnFlix and how scores work</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Contact</a></p>';
+  homeBody += '<p><a href="/about">About MoodnFlix and how scores work</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/contact">Contact</a></p>';
   // The home page's seed: its featured titles (the hero carousel), so the hero draws before the catalogue arrives.
   const byIdPub = new Map(movies.map(m => [m.id, m]));
   const featured = (data.featured || []).map(id => byIdPub.get(id)).filter(Boolean);
@@ -1476,7 +1477,7 @@ async function main() {
       '<h2>Browsing without signing in</h2>' +
       '<p>You can read every page without an account. We use Google Analytics to understand how the site is used: which pages are visited, how people arrive, and the kind of device, browser and approximate location (city or region, not your exact location). Google Analytics sets its own cookies (named _ga) in your browser for this. We don’t set advertising cookies. Your browser keeps a few of your choices on your own device (local storage) so the site remembers them next time: your language and city, your streaming apps, your Tonight answers, and the titles you marked “Not for me”. These never leave your device unless you sign in, and you can clear them by clearing your browser’s site data.</p>' +
       '<h2>Signing in</h2>' +
-      '<p>Signing in is optional and uses your Google account through Google Firebase. We receive your name, your profile photo and an account ID from Google. We never see your Google password.</p>' +
+      '<p>Signing in is optional and uses your Google account (or, where offered, your Apple account) through Google Firebase. We receive your name, your email address, your profile photo (Google) and an account ID. We never see your password. Apple may give us a private relay address instead of your real email if you choose to hide it.</p>' +
       '<p>When you’re signed in, we store:</p>' +
       '<ul><li><b>Public:</b> your name and profile photo, your verdicts and your reviews. Anyone can see these, which is how scores and Peer Scores work.</li>' +
       '<li><b>Private, only you can see them:</b> your watchlist, the people you follow, your release reminders, your streaming apps and your “Not for me” list.</li></ul>' +
@@ -1504,6 +1505,28 @@ async function main() {
     writeHub('privacy.html', { title: 'Privacy Policy | MoodnFlix', description: 'What MoodnFlix collects, why, who else is involved, and how to see, change or delete your information.', canonical: '/privacy', ogPath: '/privacy', route: 'privacy', body,
       jsonld: [crumbLd(['Home', '/'], ['Privacy', '/privacy'])] });
     sitemap.push({ loc: '/privacy', pri: '0.2' });
+  }
+
+  // ----- Terms of service (plain-language; kept in step with the About page's rules for verdicts and reviews) -----
+  {
+    const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Terms</nav>' +
+      '<h1>Terms of service</h1>' +
+      '<p class="note">Last updated ' + TERMS_UPDATED + '.</p>' +
+      '<p>MoodnFlix is a small independent site. By signing in or using it, you agree to these terms and to our <a href="/privacy">privacy policy</a>. If you don’t agree, please don’t sign in; you can still read the site.</p>' +
+      '<h2>Your account</h2>' +
+      '<p>You sign in with your Google or Apple account. You are responsible for what is done with your account on MoodnFlix. You can ask us to delete it at any time through the <a href="/contact">contact form</a>.</p>' +
+      '<h2>What you post</h2>' +
+      '<p>Verdicts and reviews you post are public and shown with your name and profile photo. You keep ownership of what you write, and you give MoodnFlix permission to show it on the site for as long as it is posted. You can edit or delete your own verdicts and reviews at any time.</p>' +
+      '<p>Post only your own opinion about the title. Reviews that are abusive, hateful, spam, copied from elsewhere, or that reveal spoilers without the spoiler mark can be removed, and accounts that keep posting them can be closed.</p>' +
+      '<h2>Using the site</h2>' +
+      '<p>Please don’t try to break the site, scrape it in bulk, create several accounts to push a title’s score, or post verdicts you were paid or asked to give. The site is provided as it is, without promises that it will always be available or that every date, cast list or streaming detail is correct. Release and streaming dates change; check with the theatre or the service before you plan around one.</p>' +
+      '<h2>Other people’s content</h2>' +
+      '<p>Titles, posters, trailers and songs belong to their owners. Posters are shown with permission or under a licence, and trailers and songs play from the official channels that published them. If something of yours is shown and shouldn’t be, <a href="/contact">tell us</a> and we will look at it quickly.</p>' +
+      '<h2>Changes</h2>' +
+      '<p>When these terms change, the date at the top changes too. For significant changes, we’ll say so on the home page. Questions about these terms: <a href="/contact">contact us</a>.</p>';
+    writeHub('terms.html', { title: 'Terms of Service | MoodnFlix', description: 'The rules for using MoodnFlix: your account, what you post, using the site and other people’s content.', canonical: '/terms', ogPath: '/terms', route: 'terms', body,
+      jsonld: [crumbLd(['Home', '/'], ['Terms', '/terms'])] });
+    sitemap.push({ loc: '/terms', pri: '0.2' });
   }
 
   // ----- Contact: the text is static; app/main.js adds the form (messages go to Firestore "contact", read in the admin panel) -----
