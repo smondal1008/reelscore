@@ -27,7 +27,7 @@ window.ReelAdmin = function (env) {
   var page = 'titles', wantSlug = null, go = function (u) { location.href = u; };
   var featuredMode = false, featured = [], featLoaded = false, featWriting = false;
   var popularMode = false, popOrder = [], popLoaded = false, popWriting = false, popDragging = false, popVerdicts = null, popShowAll = false;
-  var peopleMode = false, people = {}, peopleQ = '', peopleMissingOnly = false, peopleFilter = 'all', peoplePage = 1, PEOPLE_PAGE = 50, dupCache = { sig: null, map: {} };
+  var peopleMode = false, people = {}, peopleQ = '', peopleMissingOnly = false, peopleFilters = {}, peoplePage = 1, PEOPLE_PAGE = 50, dupCache = { sig: null, map: {} };
   function personKey(name) { return (name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); }
   function personPhoto(name) { var p = people[personKey(name)]; return p && safeUrl(p.photoUrl) ? p.photoUrl : ''; }
   function pickPhoto(name, btn) {
@@ -1045,16 +1045,22 @@ window.ReelAdmin = function (env) {
     // Google status per person: worked out once per draw (the filter, its count and each row use it).
     var seoMemo = {}, tCounts = personTitleCounts(); function seoOf(k) { return seoMemo[k] || (seoMemo[k] = personSeo(k, tCounts)); }
     var notGoogleN = list.filter(function (p) { return seoOf(p.key).page; }).length, inGoogleN = list.filter(function (p) { return seoOf(p.key).on; }).length;
+    // Filters combine: every ticked filter must match; the gender chips are alternatives (Female or Male).
+    function genderOf(k) { return (people[k] && people[k].gender) || 'unset'; }
+    var gSel = ['Female', 'Male', 'Non-binary', 'unset'].filter(function (g) { return peopleFilters['g_' + g]; });
     var shown = list.filter(function (p) {
       return (!q || p.name.toLowerCase().indexOf(q) !== -1 || p.key.indexOf(q) !== -1 || ((people[p.key] && people[p.key].aka) || []).join(' ').toLowerCase().indexOf(q) !== -1) &&
-        (peopleFilter !== 'nophoto' || !personPhoto(p.name)) && (peopleFilter !== 'dupes' || dupMap[p.key]) &&
-        (peopleFilter !== 'pin' || popOf(p.key) === 'pin') && (peopleFilter !== 'hide' || popOf(p.key) === 'hide') &&
-        (peopleFilter !== 'notgoogle' || seoOf(p.key).page) && (peopleFilter !== 'ingoogle' || seoOf(p.key).on);
+        (!peopleFilters.nophoto || !personPhoto(p.name)) && (!peopleFilters.dupes || dupMap[p.key]) &&
+        (!peopleFilters.pin || popOf(p.key) === 'pin') && (!peopleFilters.hide || popOf(p.key) === 'hide') &&
+        (!peopleFilters.notgoogle || seoOf(p.key).page) && (!peopleFilters.ingoogle || seoOf(p.key).on) &&
+        (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1);
     });
     var search = h('input', { class: 'in', id: 'pplQ', type: 'search', placeholder: 'Search by name or URL' }); search.value = peopleQ;
     search.addEventListener('input', function () { peopleQ = search.value; peoplePage = 1; var pos = search.selectionStart; renderPeople(); var n = $('pplQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
     var withPhoto = list.filter(function (p) { return personPhoto(p.name); }).length, dupCount = Object.keys(dupMap).length;
-    function chip(id, label) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(peopleFilter === id), text: label, on: { click: function () { peopleFilter = peopleFilter === id ? 'all' : id; peoplePage = 1; renderPeople(); } } }); }
+    function chip(id, label) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!!peopleFilters[id]), text: label, on: { click: function () { if (peopleFilters[id]) delete peopleFilters[id]; else peopleFilters[id] = true; peoplePage = 1; renderPeople(); } } }); }
+    var gN = {}; list.forEach(function (p) { var g = genderOf(p.key); gN[g] = (gN[g] || 0) + 1; });
+    var anyFilter = Object.keys(peopleFilters).length > 0;
     var card = h('section', { class: 'card' }, [
       h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: list.length + ' people · ' + withPhoto + ' with photos' }), h('h1', { text: 'Cast & crew' })]),
         h('button', { type: 'button', class: 'btn primary', text: '+ New person', disabled: !canWrite, on: { click: function () { openPersonForm({ onSaved: function () { renderPeople(); } }); } } })]),
@@ -1062,7 +1068,13 @@ window.ReelAdmin = function (env) {
       h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center' }, [
         h('label', { class: 'sr', for: 'pplQ', text: 'Search people' }), h('span', { style: 'flex:1;min-width:200px' }, [search]),
         chip('nophoto', 'Missing photo'), chip('ingoogle', 'People in Google (' + inGoogleN + ')'), chip('notgoogle', 'People not in Google (' + notGoogleN + ')'), chip('dupes', 'Possible duplicates' + (dupCount ? ' (' + dupCount + ')' : '')), chip('pin', 'Always popular' + (pinN ? ' (' + pinN + ')' : '')), chip('hide', 'Never popular' + (hideN ? ' (' + hideN + ')' : ''))
-      ])
+      ]),
+      h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px', role: 'group', 'aria-label': 'Filter by gender' }, [
+        h('span', { class: 'note', style: 'margin:0', text: 'Gender' }),
+        chip('g_Female', 'Female (' + (gN.Female || 0) + ')'), chip('g_Male', 'Male (' + (gN.Male || 0) + ')'), chip('g_Non-binary', 'Non-binary (' + (gN['Non-binary'] || 0) + ')'), chip('g_unset', 'Gender not set (' + (gN.unset || 0) + ')'),
+        anyFilter ? h('button', { type: 'button', class: 'btn small', text: 'Clear filters', on: { click: function () { peopleFilters = {}; peoplePage = 1; renderPeople(); } } }) : null
+      ]),
+      h('div', { class: 'note', text: 'Filters add up: for example, Female + Missing photo lists women without a photo. Ticking several genders shows any of them.' })
     ]);
     var pages = Math.max(1, Math.ceil(shown.length / PEOPLE_PAGE));
     if (peoplePage > pages) peoplePage = pages;
