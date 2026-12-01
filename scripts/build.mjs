@@ -598,7 +598,7 @@ async function main() {
     const syn = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'synopses.json'), 'utf8'));
     let n = 0;
     for (const m of data.movies) {
-      const s = syn[m.id];
+      const s = syn[m.id] || syn[m.data.slug];
       if (!s || m.id.startsWith('_') || typeof s !== 'string') continue;
       if (!m.data.synopsis || m.data._synFile) { m.data = { ...m.data, synopsis: s, _synFile: true }; n++; }
     }
