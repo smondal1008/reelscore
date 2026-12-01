@@ -192,5 +192,186 @@
  "maruva-tarama-2025": {
   "runtime": "1h 52m",
   "certificate": "UA 13+"
+ },
+ "ondimuniyum-nallapadanum-2025": {
+  "runtime": "2h 1m",
+  "certificate": "U"
+ },
+ "paatashaala-2025": {
+  "runtime": "2h 27m",
+  "certificate": "UA 13+"
+ },
+ "tantra-2025": {
+  "runtime": "1h 48m",
+  "certificate": "UA 16+"
+ },
+ "vellakuthira-2025": {
+  "runtime": "2h 5m",
+  "certificate": "U"
+ },
+ "victoria-2025": {
+  "runtime": "1h 25m",
+  "certificate": "U"
+ },
+ "rajini-gaang-2025": {
+  "runtime": "2h 6m",
+  "certificate": "UA 13+"
+ },
+ "congratulations-brother-2025": {
+  "runtime": "2h 15m",
+  "certificate": "UA 16+"
+ },
+ "iravin-vizhigal-2025": {
+  "runtime": "2h 6m",
+  "certificate": "UA"
+ },
+ "itlu-mee-yedava-2025": {
+  "runtime": "2h 12m",
+  "certificate": "UA"
+ },
+ "last-stop-khanda-2025": {
+  "runtime": "2h 25m",
+  "certificate": "UA 16+"
+ },
+ "poonga-2025": {
+  "runtime": "2h 3m",
+  "certificate": "U"
+ },
+ "premante-2025": {
+  "runtime": "2h 26m",
+  "certificate": "UA"
+ },
+ "raja-veetu-kannukutty-2025": {
+  "runtime": "2h 12m",
+  "certificate": "UA 13+"
+ },
+ "shades-of-life-2025": {
+  "runtime": "1h 48m"
+ },
+ "the-task-2025": {
+  "runtime": "2h 15m",
+  "certificate": "UA 16+"
+ },
+ "uut-2025": {
+  "runtime": "2h 0m",
+  "certificate": "UA"
+ },
+ "yellow-2025": {
+  "runtime": "2h 16m",
+  "certificate": "UA"
+ },
+ "cmantham-2025": {
+  "runtime": "1h 51m",
+  "certificate": "A"
+ },
+ "dawood-2025": {
+  "runtime": "2h 2m",
+  "certificate": "UA 16+"
+ },
+ "gopi-galla-goa-trip-2025": {
+  "runtime": "1h 44m",
+  "certificate": "A"
+ },
+ "jigris-2025": {
+  "runtime": "2h 30m",
+  "certificate": "UA 16+"
+ },
+ "kinaru-2025": {
+  "runtime": "1h 48m",
+  "certificate": "UA 7+"
+ },
+ "kundaalu-2025": {
+  "runtime": "2h 4m",
+  "certificate": "UA 16+"
+ },
+ "madharas-mafia-company-2025": {
+  "runtime": "2h 6m",
+  "certificate": "UA 16+"
+ },
+ "nidhiyum-bhoothavum-2025": {
+  "runtime": "2h 3m",
+  "certificate": "UA 7+"
+ },
+ "oru-start-action-story-2025": {
+  "runtime": "1h 50m",
+  "certificate": "UA 13+"
+ },
+ "oru-wayanadan-kadha-2025": {
+  "runtime": "2h 12m",
+  "certificate": "UA 13+"
+ },
+ "page-2025": {
+  "runtime": "1h 41m",
+  "certificate": "U"
+ },
+ "reel-star-2025": {
+  "runtime": "2h 35m",
+  "certificate": "UA 13+"
+ },
+ "rolugunta-suri-2025": {
+  "runtime": "1h 53m",
+  "certificate": "A"
+ },
+ "sargam-2025": {
+  "runtime": "1h 55m",
+  "certificate": "UA"
+ },
+ "seetha-prayanam-krishna-tho-2025": {
+  "runtime": "2h 13m",
+  "certificate": "UA 13+"
+ },
+ "soothattam-2025": {
+  "runtime": "1h 54m",
+  "certificate": "UA 16+"
+ },
+ "yenugu-thondam-ghatikachalam-2025": {
+  "certificate": "UA"
+ },
+ "cristina-kathirvelan-2025": {
+  "runtime": "2h 15m",
+  "certificate": "UA 13+"
+ },
+ "ddd-2025": {
+  "runtime": "2h 5m",
+  "certificate": "UA"
+ },
+ "hey-prabhu-2025": {
+  "runtime": "2h 14m",
+  "certificate": "U"
+ },
+ "i-am-god-2025": {
+  "runtime": "2h 35m"
+ },
+ "jai-gadakesari-2025": {
+  "runtime": "2h 0m",
+  "certificate": "UA"
+ },
+ "kadhipatta-2025": {
+  "runtime": "2h 9m",
+  "certificate": "UA 13+"
+ },
+ "love-u-muddu-2025": {
+  "runtime": "2h 5m",
+  "certificate": "UA 13+"
+ },
+ "rona-2025": {
+  "runtime": "2h 6m",
+  "certificate": "UA 13+"
+ },
+ "vattakhanal-2025": {
+  "runtime": "2h 10m",
+  "certificate": "UA 16+"
+ },
+ "madhuram-jeevamruthabindu-2025": {
+  "runtime": "1h 55m",
+  "certificate": "U"
+ },
+ "messenger-2025": {
+  "runtime": "1h 46m",
+  "certificate": "UA 16+"
+ },
+ "omen-2025": {
+  "runtime": "1h 50m",
+  "certificate": "UA 16+"
  }
 }
