@@ -237,7 +237,7 @@ if (flagged()) setTimeout(() => { if (!authKnown) mountAuthUi(true); }, 5000);
 const SI_CSS = '.si-ov{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,4,8,.72);font-family:Inter,Arial,sans-serif}' +
   '.si{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;width:860px;max-width:100%;max-height:100%;overflow:auto;background:#15131B;color:#F4F1EA;border:1px solid #2A2633;border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.55)}' +
   '.si-head{grid-column:1;grid-row:1;padding:44px 40px 0;display:flex;flex-direction:column;gap:8px}' +
-  '.si-brand{font-family:Anton,Impact,sans-serif;font-size:22px;letter-spacing:.02em;color:#F5A524;margin-bottom:6px}' +
+  '.si-brand{display:block;height:30px;width:auto;margin-bottom:10px}' +
   '.si h2{margin:0;font-size:28px;line-height:1.2;font-weight:800}.si-sub{margin:0;font-size:15px;line-height:1.5;color:#B9B4C2}' +
   '.si-act{grid-column:1;grid-row:2;padding:22px 40px 32px;display:flex;flex-direction:column;gap:10px}' +
   '.si-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:50px;border-radius:25px;font:600 15px Inter,Arial,sans-serif;cursor:pointer;border:1px solid transparent}' +
@@ -282,7 +282,7 @@ function openSignIn(reason) {
     });
     return b;
   };
-  const head = el('div', { class: 'si-head' }, [el('span', { class: 'si-brand', text: 'MoodnFlix' }), el('h2', { id: 'si-t', text: reason || 'Sign in to MoodnFlix' }), el('p', { class: 'si-sub', text: 'One tap and you’re in. No password to remember.' })]);
+  const head = el('div', { class: 'si-head' }, [el('img', { class: 'si-brand', src: '/logo.webp', alt: 'MoodnFlix', width: 148, height: 30 }), el('h2', { id: 'si-t', text: reason || 'Sign in to MoodnFlix' }), el('p', { class: 'si-sub', text: 'One tap and you’re in. No password to remember.' })]);
   siErr = el('p', { class: 'si-err', role: 'alert' });
   const x = el('button', { type: 'button', class: 'si-x', 'aria-label': 'Close', html: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l10 10M14 4L4 14"/></svg>' });
   x.addEventListener('click', close);
