@@ -373,5 +373,271 @@
  "omen-2025": {
   "runtime": "1h 50m",
   "certificate": "UA 16+"
+ },
+ "ram-abdullah-antony-2025": {
+  "runtime": "2h 2m",
+  "certificate": "UA 16+"
+ },
+ "thadai-athai-udai-2025": {
+  "runtime": "2h 9m",
+  "certificate": "UA"
+ },
+ "tu-maza-kinara-2025": {
+  "runtime": "1h 57m",
+  "certificate": "U"
+ },
+ "well-done-aai-2025": {
+  "runtime": "2h 22m",
+  "certificate": "UA 7+"
+ },
+ "desiya-thalaivar-2025": {
+  "runtime": "2h 23m"
+ },
+ "dilmaar-2025": {
+  "runtime": "2h 21m",
+  "certificate": "UA 16+"
+ },
+ "green-2025": {
+  "runtime": "1h 54m",
+  "certificate": "UA 16+"
+ },
+ "ias-kannamma-2025": {
+  "runtime": "2h 6m",
+  "certificate": "UA 7+"
+ },
+ "vidhrohi-2025": {
+  "runtime": "2h 14m",
+  "certificate": "A"
+ },
+ "aridra-2025": {
+  "runtime": "2h 11m",
+  "certificate": "UA 16+"
+ },
+ "kambi-katna-kathai-2025": {
+  "runtime": "2h 19m",
+  "certificate": "UA 16+"
+ },
+ "premigala-gamanakke-2025": {
+  "runtime": "2h 11m",
+  "certificate": "UA 16+"
+ },
+ "theatre-2025": {
+  "runtime": "2h 18m"
+ },
+ "ari-my-name-is-nobody-2025": {
+  "runtime": "1h 52m",
+  "certificate": "UA"
+ },
+ "constable-2025": {
+  "runtime": "2h 10m",
+  "certificate": "UA 16+"
+ },
+ "irudhi-muyarchi-2025": {
+  "runtime": "2h 1m",
+  "certificate": "UA 16+"
+ },
+ "marutham-2025": {
+  "runtime": "1h 43m",
+  "certificate": "UA"
+ },
+ "private-2025": {
+  "runtime": "2h 17m",
+  "certificate": "UA"
+ },
+ "maria-2025": {
+  "runtime": "2h 15m",
+  "certificate": "A"
+ },
+ "right-2025": {
+  "runtime": "2h 0m",
+  "certificate": "UA 13+"
+ },
+ "sareeram-2025": {
+  "runtime": "2h 5m",
+  "certificate": "UA 16+"
+ },
+ "valsala-club-2025": {
+  "runtime": "1h 38m",
+  "certificate": "UA 7+"
+ },
+ "chhabi-2025": {
+  "runtime": "1h 51m",
+  "certificate": "UA 16+"
+ },
+ "aranya-2025": {
+  "runtime": "1h 45m",
+  "certificate": "UA 13+"
+ },
+ "daksha-2025": {
+  "runtime": "1h 39m",
+  "certificate": "UA 13+"
+ },
+ "ilanti-cinema-meereppudu-chusundaru-2025": {
+  "runtime": "1h 45m",
+  "certificate": "UA 16+"
+ },
+ "jerriyude-aanmakkal-2025": {
+  "runtime": "2h 26m",
+  "certificate": "UA 16+"
+ },
+ "jotheyagi-hithavagi-2025": {
+  "runtime": "2h 28m",
+  "certificate": "U"
+ },
+ "odiyangam-2025": {
+  "runtime": "1h 42m",
+  "certificate": "UA 16+"
+ },
+ "tango-malhar-2025": {
+  "runtime": "1h 35m",
+  "certificate": "UA 13+"
+ },
+ "thandakaaranyam-2025": {
+  "runtime": "2h 9m",
+  "certificate": "UA 16+"
+ },
+ "vala-story-of-a-bangle-2025": {
+  "runtime": "2h 11m",
+  "certificate": "UA 16+"
+ },
+ "guri-2025": {
+  "runtime": "2h 6m",
+  "certificate": "UA 13+"
+ },
+ "kaayal-2025": {
+  "runtime": "1h 44m",
+  "certificate": "UA 7+"
+ },
+ "kumaara-sambavam-2025": {
+  "runtime": "2h 5m",
+  "certificate": "U"
+ },
+ "lahari-2025": {
+  "runtime": "2h 3m",
+  "certificate": "UA 13+"
+ },
+ "maayavi-2025": {
+  "runtime": "1h 47m",
+  "certificate": "UA 16+"
+ },
+ "madurai-16-2025": {
+  "runtime": "1h 43m",
+  "certificate": "UA 16+"
+ },
+ "midnight-in-mullankolli-2025": {
+  "runtime": "2h 6m",
+  "certificate": "UA 16+"
+ },
+ "ramanagara-2025": {
+  "runtime": "2h 19m",
+  "certificate": "UA 13+"
+ },
+ "s-o-muthanna-2025": {
+  "runtime": "2h 15m",
+  "certificate": "UA 13+"
+ },
+ "uruttu-uruttu-2025": {
+  "runtime": "1h 51m",
+  "certificate": "UA 13+"
+ },
+ "yolo-2025": {
+  "runtime": "2h 4m",
+  "certificate": "U"
+ },
+ "elumale-2025": {
+  "runtime": "2h 13m",
+  "certificate": "UA 13+"
+ },
+ "jhor-2025": {
+  "runtime": "2h 17m",
+  "certificate": "UA 16+"
+ },
+ "naankhatai-2025": {
+  "runtime": "2h 40m",
+  "certificate": "UA 13+"
+ },
+ "naanu-matthu-gunda-2-2025": {
+  "runtime": "2h 34m",
+  "certificate": "UA 13+"
+ },
+ "gauri-2025": {
+  "runtime": "2h 27m",
+  "certificate": "UA 16+"
+ },
+ "gift-2025": {
+  "runtime": "1h 50m",
+  "certificate": "UA 16+"
+ },
+ "gowrishankara-2025": {
+  "runtime": "1h 46m",
+  "certificate": "UA"
+ },
+ "kadukka-2025": {
+  "runtime": "2h 3m",
+  "certificate": "UA 13+"
+ },
+ "kuttram-pudhithu-2025": {
+  "runtime": "1h 57m",
+  "certificate": "A"
+ },
+ "pei-kathai-2025": {
+  "runtime": "2h 2m",
+  "certificate": "UA 13+"
+ },
+ "saralakkho-holmes-2025": {
+  "runtime": "2h 13m",
+  "certificate": "UA 16+"
+ },
+ "sotta-sotta-nanaiyuthu-2025": {
+  "runtime": "2h 7m",
+  "certificate": "UA 13+"
+ },
+ "delivery-boy-2-2025": {
+  "runtime": "2h 13m",
+  "certificate": "UA 16+"
+ },
+ "hacche-2025": {
+  "runtime": "2h 13m",
+  "certificate": "A"
+ },
+ "love-matteru-2025": {
+  "runtime": "2h 13m",
+  "certificate": "UA 16+"
+ },
+ "meghalu-cheppina-prema-katha-2025": {
+  "runtime": "2h 23m",
+  "certificate": "UA 13+"
+ },
+ "tobuo-bhalobashi-2025": {
+  "runtime": "2h 15m",
+  "certificate": "UA 13+"
+ },
+ "balu-gadi-love-story-2025": {
+  "runtime": "2h 13m",
+  "certificate": "UA 16+"
+ },
+ "bharavase-2025": {
+  "runtime": "2h 10m",
+  "certificate": "UA"
+ },
+ "kathuvaakula-oru-kadhal-2025": {
+  "runtime": "2h 5m",
+  "certificate": "UA"
+ },
+ "challenge-2025": {
+  "runtime": "2h 53m",
+  "certificate": "A"
+ },
+ "kunte-bille-2025": {
+  "runtime": "2h 4m",
+  "certificate": "UA 16+"
+ },
+ "kutram-thavir-2025": {
+  "runtime": "2h 17m",
+  "certificate": "UA 13+"
+ },
+ "moonnam-nombaram-2025": {
+  "runtime": "1h 50m",
+  "certificate": "U"
  }
 }
