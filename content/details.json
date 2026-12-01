@@ -46,5 +46,72 @@
  "suyodhana-2026": {
   "runtime": "2h 10m",
   "certificate": "UA 13+"
+ },
+ "99-66-2026": {
+  "runtime": "2h 8m",
+  "certificate": "UA 13+"
+ },
+ "mension-house-mallesh-2026": {
+  "runtime": "2h 1m",
+  "certificate": "A"
+ },
+ "sampradayini-suppini-suddapoosani-2026": {
+  "runtime": "2h 24m",
+  "certificate": "UA 16+"
+ },
+ "aazhi-2026": {
+  "runtime": "1h 56m",
+  "certificate": "UA 13+"
+ },
+ "nawab-cafe-2026": {
+  "runtime": "2h 17m",
+  "certificate": "UA 16+"
+ },
+ "trishanku-2026": {
+  "runtime": "1h 51m",
+  "certificate": "UA"
+ },
+ "amaravathiki-aahvanam-2026": {
+  "runtime": "2h 21m",
+  "certificate": "UA 16+"
+ },
+ "nilave-2026": {
+  "runtime": "2h 16m",
+  "certificate": "UA 16+"
+ },
+ "dakshina-kali-2026": {
+  "runtime": "1h 52m",
+  "certificate": "UA 16+"
+ },
+ "erracheera-2026": {
+  "runtime": "2h 12m",
+  "certificate": "A"
+ },
+ "sri-chidambaram-garu-2026": {
+  "runtime": "2h 13m",
+  "certificate": "UA 7+"
+ },
+ "trimukha-2026": {
+  "runtime": "2h 10m",
+  "certificate": "A"
+ },
+ "bmw-2026": {
+  "runtime": "2h 10m",
+  "certificate": "UA"
+ },
+ "anali-2026": {
+  "runtime": "1h 58m",
+  "certificate": "UA 13+"
+ },
+ "ghantasala-the-great-2026": {
+  "runtime": "2h 42m",
+  "certificate": "U"
+ },
+ "nilakanta-2026": {
+  "runtime": "2h 34m",
+  "certificate": "UA"
+ },
+ "psych-siddhartha-2026": {
+  "runtime": "2h 0m"
  }
 }
