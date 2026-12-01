@@ -406,8 +406,11 @@ window.ReelAdmin = function (env) {
     cred.forEach(function (x) { if (x.crew) { var w = String(x.c.role || 'Director').replace(/\s*\(.*?\)/g, '').replace(/^(co-|executive )/i, '').trim(); w = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); if (roleWords.indexOf(w) === -1) roleWords.push(w); } });
     var wrap = h('div', { class: 'pe', 'data-k': key }); main.appendChild(wrap);
 
-    // Crumbs: back, previous / next person (most titles first, as on Cast & crew), public page.
-    var prev = li > 0 ? list[li - 1] : null, next = li !== -1 && li < list.length - 1 ? list[li + 1] : null;
+    // Crumbs: back, previous / next person (most titles first, in the Cast & crew list you came from), public page.
+    // With a search or filters on in Cast & crew, step through that same list (this person stays in it even if an edit moves them out).
+    var keep = filteredPeopleKeys(list), navList = keep ? list.filter(function (p) { return keep[p.key] || p.key === key; }) : list;
+    var ni = navList.map(function (p) { return p.key; }).indexOf(key);
+    var prev = ni > 0 ? navList[ni - 1] : null, next = ni !== -1 && ni < navList.length - 1 ? navList[ni + 1] : null;
     wrap.appendChild(h('div', { class: 'crumbs' }, [h('a', { href: '/admin/people', text: '← All cast & crew' }),
       h('span', { class: 'tnav' }, [prev ? h('a', { class: 'tnav-a', href: '/admin/people/' + prev.key, title: 'Previous: ' + prev.name, text: '‹ ' + prev.name }) : null, next ? h('a', { class: 'tnav-a', href: '/admin/people/' + next.key, title: 'Next: ' + next.name, text: next.name + ' ›' }) : null]),
       h('a', { href: '/person/' + key, target: '_blank', rel: 'noopener', text: 'View public page ↗' })]));
@@ -889,6 +892,30 @@ window.ReelAdmin = function (env) {
   function copyToClipboard(t, done) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { setStatus(done || 'Copied'); }, function () { setStatus(t); });
     else setStatus(t);
+  }
+  // Keys of the people the Cast & crew list is showing with the current search and filters, or null when none are on.
+  // The person screen uses it so Previous / Next walk the same filtered list.
+  function filteredPeopleKeys(list) {
+    var q = peopleQ.trim().toLowerCase(), any = Object.keys(peopleFilters).length > 0;
+    if (!q && !any) return null;
+    var sig = list.map(function (p) { return p.key + '=' + p.name; }).join('|');
+    if (peopleFilters.dupes && dupCache.sig !== sig) dupCache = { sig: sig, map: findDupes(list) };
+    var dupMap = dupCache.sig === sig ? dupCache.map : {};
+    var pinSet = {}; pinnedKeys().forEach(function (k) { pinSet[k] = 1; });
+    var popOf = function (k) { return pinSet[k] ? 'pin' : (people[k] && people[k].popular === 'hide') ? 'hide' : ''; };
+    var seoMemo = {}, tCounts = (peopleFilters.notgoogle || peopleFilters.ingoogle) ? personTitleCounts() : null;
+    var seoOf = function (k) { return seoMemo[k] || (seoMemo[k] = personSeo(k, tCounts)); };
+    var genderOf = function (k) { return (people[k] && people[k].gender) || 'unset'; };
+    var gSel = ['Female', 'Male', 'Non-binary', 'unset'].filter(function (g) { return peopleFilters['g_' + g]; });
+    var out = {};
+    list.forEach(function (p) {
+      if ((!q || p.name.toLowerCase().indexOf(q) !== -1 || p.key.indexOf(q) !== -1 || ((people[p.key] && people[p.key].aka) || []).join(' ').toLowerCase().indexOf(q) !== -1) &&
+        (!peopleFilters.nophoto || !personPhoto(p.name)) && (!peopleFilters.dupes || dupMap[p.key]) &&
+        (!peopleFilters.pin || popOf(p.key) === 'pin') && (!peopleFilters.hide || popOf(p.key) === 'hide') &&
+        (!peopleFilters.notgoogle || seoOf(p.key).page) && (!peopleFilters.ingoogle || seoOf(p.key).on) &&
+        (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1)) out[p.key] = 1;
+    });
+    return out;
   }
   function renderPeople() {
     var main = $('main'); main.innerHTML = '';
