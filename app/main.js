@@ -2829,7 +2829,7 @@
         cover ? h('img', { class: 'nwcover', src: cover, alt: p.coverAlt || '', width: 1280, height: 720 }) : null,
         h('div', { class: 'nwbody' }, newsBody(newsAutoLink(p.body, linked)))
       ]));
-      var rs = linked.length ? rowSection(linked.length === 1 ? 'In this ' + K.what : 'Titles in this ' + K.what, linked, null) : null;
+      var rs = linked.length ? rowSection(linked.length === 1 ? 'In this ' + K.what : 'Titles in this ' + K.what, linked, actOpts) : null; // same card icons as the home rows
       if (rs) w.appendChild(rs);
       if (more.length) w.appendChild(h('section', { class: 'nwmore', 'aria-labelledby': 'h-nwmore' }, [h('h2', { id: 'h-nwmore', text: K.more }), h('div', { class: 'card news' }, more.map(newsItem))]));
       w.appendChild(footer());
