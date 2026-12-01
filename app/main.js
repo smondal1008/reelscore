@@ -6935,7 +6935,7 @@
       head, h('p', { class: 'lede tssub', text: TS_STEPS[st][1] }), body,
       st < 3 ? h('div', { class: 'tsfoot' }, [back, next]) : null
     ]));
-    ov.scrollTop = 0; head.focus({ preventScroll: true });
+    ov.scrollTop = 0; var tin = ov.querySelector('.tsin'); if (tin) tin.scrollTop = 0; head.focus({ preventScroll: true });
   }
   function tsStep1(body) {
     var ts = S.ts, count = h('div', { class: 'tscount', 'aria-live': 'polite' }), grid = h('div', { class: 'tsgrid' }), strip = h('div', { class: 'tslog', 'aria-label': 'Your ratings so far' });

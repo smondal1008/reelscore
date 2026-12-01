@@ -1942,7 +1942,7 @@ textarea.fbin { resize: vertical; min-height: 96px; }
   .catband .rowx { padding-left: 16px; padding-right: 16px; scroll-padding-inline: 16px; }
 }
 
-/* ---- Taste setup (full-screen, phone and desktop) and Follow on people ---- */
+/* ---- Taste setup (full-screen on phone, popup on desktop) and Follow on people ---- */
 body.tsopen { overflow: hidden; }
 .tsu { position: fixed; inset: 0; z-index: 1200; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .tsin { max-width: 980px; margin: 0 auto; padding: 18px 20px 48px; }
@@ -2045,3 +2045,20 @@ body.tsopen { overflow: hidden; }
 
 /* Counts (films, songs, trailers, people) show for signed-in admins only. */
 body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt .pcwk { display: none !important; }
+
+/* Taste setup as a popup over the page on desktop; phones keep it full-screen */
+@media (min-width: 900px) {
+  .tsu { display: flex; align-items: center; justify-content: center; overflow: hidden; background: rgba(11,10,15,.74); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .tsin { width: min(1040px, calc(100% - 48px)); max-width: none; margin: 0; max-height: min(820px, 94vh); overflow-y: auto; background: var(--panel); border: 1px solid var(--line2); border-radius: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.6); padding: 26px 40px 0; }
+  .tstop { margin-bottom: 22px; }
+  .tssub { margin: 10px 0 26px; font-size: 17px; }
+  .tsgrid { gap: 22px 20px; margin-top: 24px; }
+  .tsft { font-size: 15px; margin-top: 12px; }
+  .tsvs { gap: 6px; }
+  .tsvs .tsv, .tsvs .tseye { height: 40px; }
+  .tsgenre .chip { height: 46px; padding: 0 20px; font-size: 16px; }
+  .tsch { gap: 12px; }
+  .tslab { margin: 32px 0 12px; }
+  .tsfoot { position: sticky; bottom: 0; margin: 28px -40px 0; padding: 20px 40px; background: var(--panel); border-top: 1px solid var(--line); }
+  .tsin > :last-child:not(.tsfoot) { margin-bottom: 36px; }
+}
