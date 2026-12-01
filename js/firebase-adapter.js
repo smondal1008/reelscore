@@ -197,6 +197,17 @@ async function start() {
   // provider: 'google' (default) or 'apple'. A popup; if the browser blocks it, a redirect.
   const signInWith = async (provider) => {
     setFlag(true);
+    // Google: the account chooser appears on this page (Google Identity Services). If the browser or Google won't show it
+    // (blocked script, an unsupported browser, one-tap paused after a few dismissals), the Google popup below is used.
+    if (provider !== 'apple') {
+      let cred = null;
+      try { cred = await gisCredential(); }
+      catch (e) { if (e && e.gisCancelled) { const c = new Error('closed'); c.code = 'auth/popup-closed-by-user'; throw c; } console.info('Google account chooser not shown, using the popup:', e && e.message); }
+      if (cred) {
+        try { await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(cred)); return; }
+        catch (e) { console.warn(e); signInFailed(); throw e; }
+      }
+    }
     const p = provider === 'apple' ? new A.OAuthProvider('apple.com') : new A.GoogleAuthProvider();
     if (provider === 'apple') { p.addScope('email'); p.addScope('name'); }
     try { await A.signInWithPopup(auth, p); }
@@ -212,6 +223,30 @@ async function start() {
 
   window.__reelProvide({ db, assets, user: userNs });
 }
+
+// Google Identity Services, loaded only when someone taps Continue with Google. The Web client is the one Firebase made for
+// Google sign-in (its authorised origins include moodnflix.com). Resolves with Google's ID token; rejects with gisCancelled
+// when the person closes the chooser, or with a plain error when it can't be shown (the caller then uses the popup).
+const GIS_CLIENT = '349643274853-rb0b49u73m0giq6inc1sjipmvfqdpr3i.apps.googleusercontent.com';
+let gisP = null;
+const gisLoad = () => gisP || (gisP = new Promise((res, rej) => {
+  if (window.google && window.google.accounts && window.google.accounts.id) return res(window.google.accounts.id);
+  const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+  sc.onload = () => (window.google && window.google.accounts && window.google.accounts.id ? res(window.google.accounts.id) : rej(new Error('gis missing')));
+  sc.onerror = () => { gisP = null; rej(new Error('gis blocked')); };
+  document.head.appendChild(sc); setTimeout(() => rej(new Error('gis slow')), 8000);
+}));
+const gisCredential = () => gisLoad().then((gid) => new Promise((res, rej) => {
+  let done = false; const fin = (f, v) => { if (!done) { done = true; f(v); } };
+  gid.initialize({ client_id: GIS_CLIENT, use_fedcm_for_prompt: true, cancel_on_tap_outside: false, itp_support: true, auto_select: false,
+    callback: (r) => (r && r.credential ? fin(res, r.credential) : fin(rej, new Error('no credential'))) });
+  gid.prompt((n) => {
+    if (n.isNotDisplayed && n.isNotDisplayed()) fin(rej, new Error('gis not shown: ' + (n.getNotDisplayedReason ? n.getNotDisplayedReason() : '')));
+    else if (n.isSkippedMoment && n.isSkippedMoment()) fin(rej, new Error('gis skipped: ' + (n.getSkippedReason ? n.getSkippedReason() : '')));
+    else if (n.isDismissedMoment && n.isDismissedMoment() && n.getDismissedReason() !== 'credential_returned') { const e = new Error('gis closed'); e.gisCancelled = true; fin(rej, e); }
+  });
+  setTimeout(() => fin(rej, new Error('gis timeout')), 120000);
+}));
 
 // Signed out: a Sign in button, shown at once (it starts Firebase when tapped). Signed in: the profile picture opens a menu
 // with Sign out (app/main.js). Visitors we know are signed in get no button; the menu appears once Firebase is in.
