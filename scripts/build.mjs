@@ -318,7 +318,7 @@ function pinFirst(list, ids) {
 
 // The home page's row order, hidden rows and the admin's own categories (settings/layout, Admin › Home page › Categories).
 // Same rules as app/main.js cleanLayout: built-in rows keep their keys, a category is 'c:<id>' and gets a page at /category/<slug>.
-const HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'because', 'songs', 'rate', 'friends', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+const HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'because', 'taste', 'songs', 'rate', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
 const catSlug = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 function cleanLayout(d) {
   d = d || {};

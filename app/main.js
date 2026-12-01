@@ -14,7 +14,7 @@
   // ---------- state ----------
   var S = {
     db: null, assets: null, user: null, uid: null, canEdit: false, canWrite: true,
-    featured: Array.isArray(window.RS_FEATURED) ? window.RS_FEATURED.slice() : [], popOrder: [], people: {}, movies: [], byId: {}, verdicts: {}, reviews: {}, mine: { watchlist: [], following: [], reminders: [], wtw: [], seen: [] }, mineLoaded: false,
+    featured: Array.isArray(window.RS_FEATURED) ? window.RS_FEATURED.slice() : [], popOrder: [], people: {}, movies: [], byId: {}, verdicts: {}, reviews: {}, mine: { watchlist: [], following: [], faces: [], reminders: [], wtw: [], seen: [] }, mineLoaded: false,
     route: 'home', param: null, slide: 0, rtab: 'all', reviewDraft: {}, spoilerShown: {}, peopleQuery: '', peopleHits: [],
     browse: { status: 'All', lang: '', genre: '', year: '', ott: '', sort: 'new', page: 1 }, cat: { movies: { status: 'All', lang: '', genre: '', year: '', ott: '', sort: 'new', page: 1 }, tv: { status: 'All', lang: '', genre: '', year: '', ott: '', sort: 'new', page: 1 } }, ppl: { q: '', role: 'Popular', lang: '', sort: 'popular', page: 1 }, gen: { genre: '', lang: '', page: 1 }, yr: { year: '', lang: '', page: 1 }, loaded: false, pending: false, adminStarted: false, planPick: {}
   };
@@ -455,7 +455,7 @@
     btn.focus({ preventScroll: true });
   }
   // The list keys a tap can add to. Before the saved list loads, everything in them came from taps on this page.
-  var MINE_KEYS = ['watchlist', 'following', 'reminders', 'wtw', 'nope', 'seen', 'unseen', 'loved'];
+  var MINE_KEYS = ['watchlist', 'following', 'faces', 'reminders', 'wtw', 'nope', 'seen', 'unseen', 'loved'];
   function mergeMine(saved, local) {
     var out = {};
     MINE_KEYS.forEach(function (k) {
@@ -1308,7 +1308,7 @@
   // Taste profile from the watchlist and verdicts (same weights as "More like what you love").
   function tasteModel() {
     var vv = S.uid && S.verdicts[S.uid] ? S.verdicts[S.uid].v || {} : {};
-    var ck = (S.mine.watchlist || []).join(',') + '|' + JSON.stringify(vv) + '|' + S.movies.length;
+    var tb = tasteBias(), ck = (S.mine.watchlist || []).join(',') + '|' + JSON.stringify(vv) + '|' + S.movies.length + '|' + tb.sig;
     if (tasteModel.ck === ck) return tasteModel.m;
     var seeds = {}, add = function (id, w, why) { if (!S.byId[id]) return; var s = seeds[id]; if (!s || Math.abs(w) > Math.abs(s.w)) seeds[id] = { w: w, why: why }; };
     (S.mine.watchlist || []).forEach(function (id) { add(id, 1, 'saved'); });
@@ -1320,6 +1320,7 @@
       Object.keys(f.l).forEach(function (k) { pl[k] = (pl[k] || 0) + s.w; });
       Object.keys(f.p).forEach(function (k) { pp[k] = (pp[k] || 0) + s.w; });
     });
+    Object.keys(tb.g).forEach(function (k) { pg[k] = (pg[k] || 0) + tb.g[k]; }); Object.keys(tb.l).forEach(function (k) { pl[k] = (pl[k] || 0) + 1; }); Object.keys(tb.p).forEach(function (k) { pp[k] = (pp[k] || 0) + tb.p[k]; }); W += tb.w;
     var pos = ids.filter(function (id) { return seeds[id].w > 0; });
     var model = {
       vv: vv,
@@ -1916,6 +1917,7 @@
     // Only the home seed is in (the featured titles): the hero now, the rows once the catalogue arrives.
     if (S.seedOnly) { v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty', text: 'Loading titles…' })])); return; }
 
+    var tcard = tasteCard(); if (tcard) v.appendChild(tcard);
     var friendPicks = S.movies.filter(function (x) { return S.mine.following.length && score(x.id, S.mine.following).tot > 0; });
     var mine = myListRow();
     // Rows below the first screen are built as they come near it (lazySection): the home page holds thousands of
@@ -1929,6 +1931,8 @@
         if (ra !== rb) return ra ? -1 : 1;
         return ra ? (b.data.releaseDate || '').localeCompare(a.data.releaseDate || '') : (a.data.releaseDate || '').localeCompare(b.data.releaseDate || '');
       }), rowPins('In theatres')), { book: true, max: 24, inTheatresList: true, seen3: true }, h('span', { class: 'sub' }, ['Now showing, plus this week’s releases · ', h('a', { href: '/browse/movies-in-theatres', text: 'All films in theatres' })])); }, 3); },
+      'taste': function () { return lazySection(function () { var p = tastePicks(14); return p.length ? rowSection('Matched to your taste', p.map(function (x) { return x.m; }), actOpts) : null; }, 16); },
+      'faces': function () { return lazySection(function () { var fs = S.mine.faces || []; if (!fs.length) return null; var l = S.movies.filter(function (m) { if (m.data.published === false || myVerdict(m.id)) return false; var p = tasteFeatures(m).p; return fs.some(function (x) { return p[x]; }) && (isUpcoming(m) || (released(m) && daysSince(m.data.releaseDate) <= 400)); }).sort(function (a, b) { return String(b.data.releaseDate || '').localeCompare(String(a.data.releaseDate || '')); }); return rowSection('New from people you follow', l, actOpts); }, 17); },
       'because': function () { return lazySection(function () { return becauseListSection(); }, 1); },
       'songs': function () { return lazySection(function () { return songSection(); }, 7); },
       'rate': function () { return lazySection(function () { return rateSection(); }, 4); },
@@ -1956,7 +1960,7 @@
   // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
   // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
   // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
-  var HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'because', 'songs', 'rate', 'friends', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  var HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'because', 'taste', 'songs', 'rate', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
   function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
   function cleanLayout(d) {
     d = d || {};
@@ -5286,6 +5290,12 @@
       aka.length ? h('div', {}, [h('span', { class: 'note', text: 'Also known as ' }), aka.join(', ')]) : null
     ]);
   }
+  function followFaceBtn(slug, name) {
+    var b = h('button', { type: 'button', class: 'btn pfollow', 'aria-pressed': String(isFaced(slug)) });
+    var paint = function () { var on = isFaced(slug); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Following' : 'Follow'; b.setAttribute('aria-label', (on ? 'Unfollow ' : 'Follow ') + name); };
+    b.addEventListener('click', function () { if (toggleFace(slug)) paint(); }); paint();
+    return h('div', { class: 'pfollowrow' }, [b, h('span', { class: 'note', text: 'Their new films show up in your picks.' })]);
+  }
   function drawPerson() {
     var v = $('view-person');
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
@@ -5361,6 +5371,7 @@
         h('h1', { class: 'display', style: 'font-size:clamp(36px,5vw,64px);margin-top:6px', text: name }),
         stored && stored.bio ? h('p', { class: 'lede', style: 'margin:10px 0 0;max-width:720px', text: stored.bio }) : null,
         personFacts(stored),
+        followFaceBtn(slug, name),
         h('div', { class: 'pstats' }, [
           stat(titles.length, titles.length === 1 ? 'title on MoodnFlix' : 'titles on MoodnFlix'),
           years.length ? stat(years[0] === years[years.length - 1] ? years[0] : years[0] + '–' + years[years.length - 1], 'years listed') : null,
@@ -6727,6 +6738,277 @@
     }
   }
 
+  // ---------- Follow people (actors, directors) and Taste setup ----------
+  // Chips for step 2: [key, label, genre words they stand for (the words in a title's genre line)].
+  var TASTE_CHIPS = [
+    ['thrill', 'Edge-of-seat thrillers', ['thriller', 'mystery']], ['mass', 'Mass action', ['action', 'masala']],
+    ['family', 'Family dramas', ['family', 'melodrama']], ['laugh', 'Laugh-out-loud comedy', ['comedy']],
+    ['romance', 'Romance', ['romance', 'romantic']], ['horror', 'Horror', ['horror']],
+    ['feel', 'Feel-good', ['family', 'musical', 'coming-of-age']], ['true', 'True stories', ['biopic', 'historical', 'social']],
+    ['dark', 'Dark & gritty', ['crime', 'gangster', 'psychological']], ['spectacle', 'Big-screen spectacle', ['adventure', 'sci-fi', 'superhero', 'fantasy', 'war', 'period']],
+    ['myth', 'Mythology', ['mythological', 'devotional']], ['cops', 'Crime & cops', ['crime', 'legal', 'spy', 'heist']],
+    ['slow', 'Slow-burn', ['drama', 'psychological', 'mystery']], ['sports', 'Sports', ['sports']], ['anim', 'Animation', ['animated', 'animation']]
+  ];
+  function tasteChip(k) { return TASTE_CHIPS.filter(function (c) { return c[0] === k; })[0]; }
+  function isFaced(slug) { return (S.mine.faces || []).indexOf(slug) !== -1; }
+  function faceName(slug) {
+    var st = S.people[slug]; if (st && st.name) return st.name;
+    for (var i = 0; i < S.movies.length; i++) { var c = (S.movies[i].data.cast || []).filter(function (x) { return x && personSlug(x.name) === slug; })[0]; if (c) return c.name; }
+    return slug.replace(/-/g, ' ');
+  }
+  // Follow or unfollow an actor or director. Kept in your private list (profile.faces), apart from following reviewers.
+  function toggleFace(slug) {
+    if (!needUser()) return false;
+    S.mine.faces = S.mine.faces || [];
+    var i = S.mine.faces.indexOf(slug), nm = faceName(slug);
+    if (i === -1) S.mine.faces.push(slug); else S.mine.faces.splice(i, 1);
+    saveMine(i === -1 ? 'Following ' + nm : 'Unfollowed ' + nm);
+    return true;
+  }
+  // What taste setup and follows add to the taste model: genre words you love or skip, your languages, followed people.
+  function tasteBias() {
+    var t = S.taste || {}, g = {}, l = {}, p = {}, w = 0;
+    (t.love || []).forEach(function (k) { var c = tasteChip(k); if (c) c[2].forEach(function (x) { g[x] = (g[x] || 0) + 1; }); if (c) w += 1; });
+    (t.nope || []).forEach(function (k) { var c = tasteChip(k); if (c) c[2].forEach(function (x) { g[x] = (g[x] || 0) - 1.5; }); });
+    (t.langs || []).forEach(function (x) { l[String(x).toLowerCase()] = 1; });
+    (S.mine.faces || []).forEach(function (s) { p[s] = 1.5; w += 1.5; });
+    return { g: g, l: l, p: p, w: w, sig: JSON.stringify([t.love, t.nope, t.langs, t.fmt, S.mine.faces]) };
+  }
+  // Picks from your answers: films and series you haven't rated, in your languages, each with the reason it was chosen.
+  function tastePicks(n) {
+    var t = S.taste || {}, faces = S.mine.faces || [];
+    if (!S.uid || (!(t.love || []).length && !faces.length && !(t.langs || []).length)) return [];
+    var vv = S.verdicts[S.uid] && S.verdicts[S.uid].v || {}, ck = tasteBias().sig + '|' + Object.keys(vv).length + '|' + S.movies.length + '|' + (S.mine.watchlist || []).length;
+    if (tastePicks.ck !== ck) {
+      var tm = tasteModel(), nope = (S.mine.nope || []).concat(tnSkipped()), langs = (t.langs || []).map(function (x) { return x.toLowerCase(); });
+      var out = [];
+      S.movies.forEach(function (m) {
+        var d = m.data; if (d.published === false || vv[m.id] || inList(m.id) || nope.indexOf(m.id) !== -1 || !artUrl(m, 'poster')) return;
+        if (t.fmt === 'films' && isTv(m)) return;
+        var f = tasteFeatures(m);
+        if (langs.length && !Object.keys(f.l).some(function (k) { return langs.indexOf(k) !== -1; })) return;
+        var s = tm.score(m), fp = faces.filter(function (x) { return f.p[x]; })[0], loved = null, skip = false;
+        (t.love || []).forEach(function (k) { var c = tasteChip(k); if (c && !loved && c[2].some(function (x) { return f.g[x]; })) loved = c; });
+        (t.nope || []).forEach(function (k) { var c = tasteChip(k); if (c && c[2].some(function (x) { return f.g[x]; }) && !(loved && loved[2].some(function (x) { return f.g[x]; }))) skip = true; });
+        if (skip) return;
+        var recent = isUpcoming(m) || (released(m) && daysSince(d.releaseDate) <= 365);
+        if (t.fmt === 'series' && isTv(m)) s += 1;
+        if (recent) s += 0.6;
+        if (s <= 0.3 && !fp) return;
+        var why = fp ? (recent ? 'New from ' : 'With ') + faceName(fp) : (tm.reason(m) || (loved ? 'Matches your love of ' + loved[1].toLowerCase() : ''));
+        out.push({ m: m, s: s + (fp ? 2 : 0), why: why });
+      });
+      out.sort(function (a, b) { return b.s - a.s; });
+      tastePicks.ck = ck; tastePicks.v = out;
+    }
+    return tastePicks.v.slice(0, n);
+  }
+
+  // The 4-step setup. One full-screen overlay for phone and desktop; every step can be skipped.
+  var TS_STEPS = [['Rate films you’ve seen', 'Tap a verdict on films you know. Skip any you haven’t seen.'], ['What are you into?', 'Tap once for love, twice for “not for me”.'], ['Who do you watch for?', 'Follow actors and directors. We’ll put their new films in your picks.'], ['Your taste', 'Here’s what we’ve got. You can change any of it later.']];
+  function myVerdCount() { return S.uid && S.verdicts[S.uid] ? Object.keys(S.verdicts[S.uid].v || {}).length : 0; }
+  function tsLangChoices() {
+    var n = {}; S.movies.forEach(function (m) { if (isTv(m) || !released(m)) return; var l = langOf(m.data); if (l) n[l] = (n[l] || 0) + 1; });
+    return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 9);
+  }
+  function tsBuildPool() {
+    var ts = S.ts, cnt = {}; Object.keys(S.verdicts).forEach(function (u) { Object.keys((S.verdicts[u] || {}).v || {}).forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); });
+    var list = S.movies.filter(function (m) {
+      return !isTv(m) && released(m) && m.data.published !== false && artUrl(m, 'poster') && langsOf(m.data).some(function (l) { return ts.langs.indexOf(l) !== -1; });
+    });
+    list.forEach(function (m) { m._ts = (cnt[m.id] || 0) * 3 + Math.max(0, +(m.data.releaseDate || '').slice(0, 4) - 2005) * 0.15; });
+    list.sort(function (a, b) { return b._ts - a._ts; });
+    ts.pool = list.slice(0, 120).map(function (m) { return m.id; }); ts.offset = 0; ts.shown = null;
+  }
+  function tsPage() {
+    var ts = S.ts;
+    if (!ts.shown) {
+      var take = [], i = ts.offset, guard = 0;
+      while (take.length < 6 && guard++ < ts.pool.length) { var id = ts.pool[i % ts.pool.length]; i++; if (!ts.hidden[id] && !myVerdict(id) && take.indexOf(id) === -1) take.push(id); }
+      ts.offset = i; ts.shown = take;
+    }
+    return ts.shown;
+  }
+  function openTaste(how) {
+    if (!needUser() || S.ts) return;
+    var t = S.taste || {}, tn = [];
+    try { tn = (JSON.parse(localStorage.getItem('rs_tonight') || '{}') || {}).langs || []; } catch (e) {}
+    var langs = (t.langs && t.langs.length ? t.langs : tn).slice(); if (!langs.length) langs = tsLangChoices().slice(0, 2);
+    S.ts = { step: 0, how: how || 'menu', langs: langs, hidden: {}, love: (t.love || []).slice(), nope: (t.nope || []).slice(), fmt: t.fmt || 'both', who: t.with || '', q: '', pool: [], shown: null, offset: 0, prev: document.activeElement };
+    tsBuildPool();
+    var ov = h('div', { class: 'tsu', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Set up your taste' }); S.ts.el = ov;
+    document.body.appendChild(ov); document.body.classList.add('tsopen');
+    S.ts.key = function (e) { if (e.key === 'Escape') tsClose('skipped'); };
+    document.addEventListener('keydown', S.ts.key);
+    tsDraw();
+  }
+  function tsSave(done) {
+    if (!S.uid || !S.db) return;
+    var ts = S.ts, ch = [];
+    if (done) { S.taste = { love: ts.love.slice(), nope: ts.nope.slice(), fmt: ts.fmt, with: ts.who, langs: ts.langs.slice() }; ch.push({ field: 'taste', value: S.taste }); }
+    S.tasteDone = done ? new Date().toISOString() : (S.tasteDone || 'skipped'); ch.push({ field: 'tasteDone', value: S.tasteDone });
+    try { localStorage.setItem('rs_tsskip:' + S.uid, '1'); } catch (e) {}
+    S.db.doc('data/users/' + S.uid + '/profile').edit(ch).catch(function () { toast('Couldn’t save your taste. Try again from the account menu.'); });
+  }
+  function tsClose(how, dest) {
+    var ts = S.ts; if (!ts) return;
+    if (how === 'skipped' || how === 'done') tsSave(how === 'done');
+    document.removeEventListener('keydown', ts.key);
+    if (ts.el.parentNode) ts.el.parentNode.removeChild(ts.el);
+    document.body.classList.remove('tsopen'); S.ts = null; tastePicks.ck = null;
+    if (dest) go(dest); else render();
+    if (ts.prev && ts.prev.focus && document.body.contains(ts.prev)) try { ts.prev.focus(); } catch (e) {}
+  }
+  function tsChips(items, on, pick) {
+    return h('div', { class: 'chips tsch', role: 'group' }, items.map(function (x) {
+      var b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(on(x[0])), text: x[1] });
+      b.addEventListener('click', function () { pick(x[0]); b.setAttribute('aria-pressed', String(on(x[0]))); }); return b;
+    }));
+  }
+  function tsDraw() {
+    var ts = S.ts, ov = ts.el, st = ts.step, body = h('div', { class: 'tsbody' });
+    ov.innerHTML = '';
+    var skip = h('button', { type: 'button', class: 'tsskip', text: 'Skip setup' }); skip.addEventListener('click', function () { tsClose('skipped', ts.how === 'first' ? '/' : null); });
+    var dots = h('div', { class: 'tsdots', 'aria-label': 'Step ' + (st + 1) + ' of 4' }, [0, 1, 2, 3].map(function (i) { return h('i', { class: i < st ? 'done' : i === st ? 'cur' : '' }); }));
+    var head = h('h2', { class: 'display tsh', tabindex: '-1', text: TS_STEPS[st][0] });
+    var next = h('button', { type: 'button', class: 'btn tsnext', text: st === 2 ? 'See my picks' : 'Continue' });
+    next.addEventListener('click', function () { ts.step = st + 1; ts.q = ''; tsDraw(); });
+    var back = st > 0 && st < 3 ? h('button', { type: 'button', class: 'btn tsback', text: 'Back' }) : null;
+    if (back) back.addEventListener('click', function () { ts.step = st - 1; tsDraw(); });
+    if (st === 0) tsStep1(body); else if (st === 1) tsStep2(body); else if (st === 2) tsStep3(body); else tsStep4(body);
+    ov.appendChild(h('div', { class: 'tsin' }, [
+      h('div', { class: 'tstop' }, [h('span', { class: 'kicker acc', text: st < 3 ? 'Step ' + (st + 1) + ' of 4 · about a minute' : 'Done' }), dots, skip]),
+      head, h('p', { class: 'lede tssub', text: TS_STEPS[st][1] }), body,
+      st < 3 ? h('div', { class: 'tsfoot' }, [back, next]) : null
+    ]));
+    ov.scrollTop = 0; head.focus({ preventScroll: true });
+  }
+  function tsStep1(body) {
+    var ts = S.ts, count = h('div', { class: 'tscount', 'aria-live': 'polite' }), grid = h('div', { class: 'tsgrid' });
+    var setCount = function () {
+      var n = myVerdCount();
+      count.textContent = n + ' rated' + (n < 5 ? ' · ' + (5 - n) + ' more for good picks' : n < 10 ? ' · picks get better at 10' : ' · nice, that’s plenty');
+    };
+    var fill = function () {
+      grid.innerHTML = '';
+      tsPage().forEach(function (id) { var c = tsFilm(S.byId[id], setCount, function () { ts.hidden[id] = 1; ts.shown = null; fill(); }); if (c) grid.appendChild(c); });
+      if (!grid.children.length) grid.appendChild(h('div', { class: 'empty', text: 'No more films in these languages. Pick another language above.' }));
+    };
+    var langs = tsChips(tsLangChoices().map(function (l) { return [l, l]; }), function (k) { return ts.langs.indexOf(k) !== -1; }, function (k) {
+      var i = ts.langs.indexOf(k); if (i === -1) ts.langs.push(k); else ts.langs.splice(i, 1);
+      tsBuildPool(); fill();
+    });
+    var more = h('button', { type: 'button', class: 'btn', text: 'Show me other films' }); more.addEventListener('click', function () { ts.shown = null; fill(); });
+    body.appendChild(h('div', { class: 'tslab', text: 'Languages you watch' })); body.appendChild(langs);
+    body.appendChild(grid); setCount(); fill();
+    body.appendChild(h('div', { class: 'tsrow' }, [count, more]));
+  }
+  function tsFilm(m, setCount, drop) {
+    if (!m) return null;
+    var d = m.data, pa = artLazy(m, 'poster', 300), cur = myVerdict(m.id), btns = [];
+    var paint = function () { var v = myVerdict(m.id); btns.forEach(function (b) { var on = b.getAttribute('data-k') === v; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); }); };
+    VERD.ott.forEach(function (x) {
+      var b = h('button', { type: 'button', class: 'tsv' + (cur === x[0] ? ' on' : ''), 'data-k': x[0], 'aria-pressed': String(cur === x[0]), text: x[1] });
+      b.addEventListener('click', function () { setVerdict(m.id, x[0]); paint(); setCount(); }); btns.push(b);
+    });
+    var eye = h('button', { type: 'button', class: 'tseye', 'aria-label': 'Haven’t seen ' + d.title, title: 'Haven’t seen it' }); eye.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.5 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.5 0 2.8-.4 4-.9"/></svg>';
+    eye.addEventListener('click', drop);
+    return h('div', { class: 'tsfilm' }, [
+      h('div', { class: 'tsposter', style: pa.style + (pa.bg ? ';background-image:url("' + pa.bg.replace(/"/g, '%22') + '")' : '') }),
+      h('div', { class: 'tsft', text: d.title }), h('div', { class: 'tsfy note', text: [(d.releaseDate || '').slice(0, 4), langOf(d)].filter(Boolean).join(' · ') }),
+      h('div', { class: 'tsvs' }, btns.concat([eye]))
+    ]);
+  }
+  function tsStep2(body) {
+    var ts = S.ts, count = h('div', { class: 'tscount', 'aria-live': 'polite' });
+    var setCount = function () { count.textContent = ts.love.length + ' loved · ' + ts.nope.length + ' not for me'; };
+    var chips = h('div', { class: 'chips tsch tsgenre' }, TASTE_CHIPS.map(function (c) {
+      var b = h('button', { type: 'button', class: 'chip' });
+      var paint = function () { var l = ts.love.indexOf(c[0]) !== -1, n = ts.nope.indexOf(c[0]) !== -1; b.className = 'chip' + (l ? ' love' : n ? ' skipg' : ''); b.setAttribute('aria-pressed', String(l || n)); b.textContent = (l ? '♥ ' : n ? '✕ ' : '') + c[1]; b.setAttribute('aria-label', c[1] + (l ? ', loved' : n ? ', not for me' : '')); };
+      b.addEventListener('click', function () {
+        var l = ts.love.indexOf(c[0]), n = ts.nope.indexOf(c[0]);
+        if (l !== -1) { ts.love.splice(l, 1); ts.nope.push(c[0]); } else if (n !== -1) ts.nope.splice(n, 1); else ts.love.push(c[0]);
+        paint(); setCount();
+      }); paint(); return b;
+    }));
+    var seg = function (label, opts, get, set) {
+      return h('div', { class: 'tsseg' }, [h('div', { class: 'tslab', text: label }), h('div', { class: 'chips tsch', role: 'group' }, opts.map(function (o) {
+        var b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(get() === o[0]), text: o[1] });
+        b.addEventListener('click', function () { set(get() === o[0] && o[0] !== 'both' ? '' : o[0]); b.parentNode.querySelectorAll('.chip').forEach(function (x, i) { x.setAttribute('aria-pressed', String(get() === opts[i][0])); }); }); return b;
+      }))]);
+    };
+    setCount(); body.appendChild(chips); body.appendChild(count);
+    body.appendChild(seg('Films or series?', [['films', 'Mostly films'], ['both', 'Both'], ['series', 'Mostly series']], function () { return ts.fmt; }, function (v) { ts.fmt = v || 'both'; }));
+    body.appendChild(seg('Usually watching with', [['me', 'Just me'], ['partner', 'Partner'], ['family', 'Family & kids']], function () { return ts.who; }, function (v) { ts.who = v; }));
+  }
+  function faceRow(slug, note) {
+    var nm = faceName(slug), b = h('button', { type: 'button', class: 'chip tsfollow', 'aria-pressed': String(isFaced(slug)), text: isFaced(slug) ? 'Following' : 'Follow', 'aria-label': (isFaced(slug) ? 'Unfollow ' : 'Follow ') + nm });
+    b.addEventListener('click', function () { if (!toggleFace(slug)) return; var on = isFaced(slug); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Following' : 'Follow'; b.setAttribute('aria-label', (on ? 'Unfollow ' : 'Follow ') + nm); if (S.ts && S.ts.setFc) S.ts.setFc(); });
+    return h('div', { class: 'tsface' }, [h('span', { class: 'pini', 'aria-hidden': 'true', style: 'background:' + PAL[hash(slug) % PAL.length][1], text: initials(nm) }), h('span', { class: 'tsfn' }, [h('b', { text: nm }), h('small', { class: 'note', text: note || '' })]), b]);
+  }
+  function roleOf(slug) {
+    var cr = creditsOf(slug), dir = cr.filter(function (c) { return /director/i.test(c.role || ''); }).length;
+    return (dir > cr.length / 2 ? 'Director' : 'Actor') + ' · ' + cr.length + (cr.length === 1 ? ' title' : ' titles');
+  }
+  function tsStep3(body) {
+    var ts = S.ts, fc = h('div', { class: 'tscount', 'aria-live': 'polite' }), list = h('div', { class: 'tsfaces' });
+    ts.setFc = function () { var n = (S.mine.faces || []).length; fc.textContent = n + ' following'; };
+    var q = h('input', { type: 'search', class: 'tsq', placeholder: 'Search actors and directors', 'aria-label': 'Search actors and directors', value: ts.q });
+    var idx = allPeopleIndex(), draw = function () {
+      list.innerHTML = '';
+      var term = personSlug(ts.q).replace(/-/g, ''), slugs;
+      if (term) {
+        slugs = Object.keys(idx).filter(function (k) { var nm = (S.people[k] && S.people[k].name) || idx[k].name; return personSlug(nm).replace(/-/g, '').indexOf(term) !== -1; }).sort(function (a, b) { return idx[b].n - idx[a].n; }).slice(0, 8);
+        list.appendChild(h('div', { class: 'tslab', text: slugs.length ? 'Results' : 'No one found. Try another spelling.' }));
+      } else {
+        var mine = {}, vv = S.verdicts[S.uid] && S.verdicts[S.uid].v || {};
+        Object.keys(vv).forEach(function (id) { if (vv[id] === 'c' || !S.byId[id]) return; Object.keys(tasteFeatures(S.byId[id]).p).forEach(function (k) { mine[k] = (mine[k] || 0) + (vv[id] === 'a' ? 2 : 1); }); });
+        slugs = Object.keys(mine).sort(function (a, b) { return mine[b] - mine[a]; }).slice(0, 6);
+        if (slugs.length) list.appendChild(h('div', { class: 'tslab', text: 'From the films you rated' }));
+        slugs.forEach(function (s) { list.appendChild(faceRow(s, roleOf(s))); });
+        var more = Object.keys(idx).filter(function (k) { return slugs.indexOf(k) === -1 && (S.people[k] || {}).popular !== 'hide'; }).sort(function (a, b) { var pa = S.popOrder.indexOf(a), pb = S.popOrder.indexOf(b); if (pa !== -1 || pb !== -1) return (pa === -1 ? 9999 : pa) - (pb === -1 ? 9999 : pb); return idx[b].n - idx[a].n; }).slice(0, 8);
+        list.appendChild(h('div', { class: 'tslab', text: 'Popular on MoodnFlix' })); slugs = more;
+      }
+      slugs.forEach(function (s) { list.appendChild(faceRow(s, roleOf(s))); });
+    };
+    q.addEventListener('input', function () { ts.q = q.value; draw(); });
+    body.appendChild(q); body.appendChild(list); body.appendChild(fc); ts.setFc(); draw();
+  }
+  function tsStep4(body) {
+    var ts = S.ts; ts.love = ts.love.slice(); S.taste = { love: ts.love.slice(), nope: ts.nope.slice(), fmt: ts.fmt, with: ts.who, langs: ts.langs.slice() }; tastePicks.ck = null;
+    var lab = function (k) { return tasteChip(k)[1].toLowerCase().replace('edge-of-seat ', '').replace('laugh-out-loud ', ''); };
+    var join = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
+    var must = 0, vv = S.verdicts[S.uid] && S.verdicts[S.uid].v || {}; Object.keys(vv).forEach(function (id) { if (vv[id] === 'a') must++; });
+    var faces = (S.mine.faces || []).length, parts = [];
+    if (ts.langs.length) parts.push('You watch ' + join(ts.langs));
+    if (ts.love.length) parts.push((parts.length ? '' : 'You ') + 'love ' + join(ts.love.slice(0, 3).map(lab)));
+    if (ts.nope.length) parts.push((parts.length ? '' : 'You ') + 'skip ' + join(ts.nope.slice(0, 3).map(lab)));
+    var line = parts.length ? parts.join(', ').replace(/, (love|skip)/g, function (m, w, i, s) { return (s.indexOf(', love') !== -1 && w === 'skip' ? ', and ' : ', ') + w; }) + '.' : 'You haven’t told us much yet. Edit to add some.';
+    var edit = h('button', { type: 'button', class: 'tsedit', text: 'Edit' }); edit.addEventListener('click', function () { ts.step = 0; tsDraw(); });
+    body.appendChild(h('div', { class: 'tssum' }, [h('p', { class: 'tsline', text: line }), edit]));
+    body.appendChild(h('div', { class: 'tsstats' }, [h('div', {}, [h('b', { text: String(must) }), h('span', { text: 'Must watch' })]), h('div', {}, [h('b', { text: String(faces) }), h('span', { text: 'following' })]), h('div', {}, [h('b', { text: String(myVerdCount()) }), h('span', { text: 'rated' })])]));
+    var picks = tastePicks(3);
+    body.appendChild(h('div', { class: 'tslab', text: picks.length ? 'Your first picks' : 'Rate or follow a few more and your picks will show up here.' }));
+    if (picks.length) body.appendChild(h('div', { class: 'tspicks' }, picks.map(function (p) {
+      var pa = artLazy(p.m, 'poster', 300);
+      return h('a', { class: 'tspick', href: movieUrl(p.m) }, [h('span', { class: 'tsposter', style: pa.style + (pa.bg ? ';background-image:url("' + pa.bg.replace(/"/g, '%22') + '")' : '') }), h('b', { text: p.m.data.title }), p.why ? h('small', { class: 'note', text: p.why }) : null]);
+    })));
+    var go1 = h('button', { type: 'button', class: 'btn tsnext', text: 'Go to my home' }); go1.addEventListener('click', function () { tsClose('done', '/'); });
+    body.appendChild(h('div', { class: 'tsfoot' }, [go1]));
+    body.appendChild(h('p', { class: 'note tsfine', text: 'Your ratings show on My List. Change your answers any time from the account menu: Tune my taste.' }));
+  }
+  // A first-time visitor (no saved list yet) gets setup once; anyone else finds it in the account menu or on the home card.
+  function maybeAutoTaste() {
+    if (!S.tasteAuto || S.ts || !S.uid || !S.movies.length || S.seedOnly) return;
+    try { if (localStorage.getItem('rs_tsskip:' + S.uid)) { S.tasteAuto = false; return; } } catch (e) {}
+    S.tasteAuto = false; openTaste('first');
+  }
+  function tasteCard() {
+    if (!S.uid || !S.mineLoaded || S.tasteDone || myVerdCount() >= 5) return null;
+    var b = h('button', { type: 'button', class: 'btn tscardbtn', text: 'Rate 5 films' }); b.addEventListener('click', function () { openTaste('card'); });
+    return h('div', { class: 'wrapx' }, [h('div', { class: 'tscard' }, [h('div', {}, [h('b', { text: 'Get picks that fit you' }), h('p', { class: 'note', text: 'Rate 5 films you’ve seen, it takes about a minute.' })]), b])]);
+  }
+
   // Profile picture in the header: opens a small menu with your name, My List and Sign out.
   function setupMeMenu(me) {
     var wrap = $('meWrap'), btn = $('meBtn'), menu = $('meMenu'), av = $('meAvatar'), ini = $('meIni');
@@ -6735,6 +7017,7 @@
     else { ini.textContent = initials(me.name || 'You'); ini.hidden = false; av.hidden = true; }
     $('meName').textContent = me.name || 'Signed in';
     btn.setAttribute('aria-label', (me.name || 'Your account') + ' · account menu');
+    var tune = $('meTaste'); if (tune) tune.addEventListener('click', function () { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); openTaste('menu'); });
     var out = $('meOut'); if (!window.reelSignOut) out.hidden = true;
     out.addEventListener('click', function () { if (window.reelSignOut) window.reelSignOut(); });
     var close = function () { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
@@ -6843,14 +7126,16 @@
       var d = snap.exists ? snap.data() : {};
       if (d.ratedAt && typeof d.ratedAt === 'object') S.ratedAt = Object.assign({}, d.ratedAt, S.ratedAt || {});
       if (d.ratedOffDone) S.ratedOffDone = true;
-      var key = function (o) { return JSON.stringify([o.watchlist || [], o.following || [], o.reminders || [], o.wtw || [], o.nope || [], o.seen || []]); };
+      if (d.taste && typeof d.taste === 'object') S.taste = d.taste; if (d.tasteDone) S.tasteDone = d.tasteDone;
+      if (!snap.exists && !d.tasteDone && !S.mineLoaded) S.tasteAuto = true;
+      var key = function (o) { return JSON.stringify([o.watchlist || [], o.following || [], o.faces || [], o.reminders || [], o.wtw || [], o.nope || [], o.seen || []]); };
       // Our own save coming back unchanged: nothing to redraw (a full home redraw here caused a second flicker).
       if (S.mineLoaded && key(d) === key(S.mine) && (!Array.isArray(d.apps) || JSON.stringify(d.apps) === JSON.stringify(S.mine.apps || []))) return;
       var pending = !S.mineLoaded && S.minePending ? S.mine : null;
       S.mine = mergeMine(d, pending || {});
       S.mineSynced = mergeMine(d, {}); if (Array.isArray(d.apps)) S.mineSynced.apps = d.apps.slice();
       if (Array.isArray(d.apps)) S.mine.apps = d.apps.slice(); else { var la = myApps(); if (la.length) { S.mine.apps = la; } }
-      S.mineLoaded = true; S.minePending = false; render();
+      S.mineLoaded = true; S.minePending = false; render(); maybeAutoTaste(); setTimeout(maybeAutoTaste, 1500); setTimeout(maybeAutoTaste, 4000);
       if (pending) saveMine(null);
       checkMineBackup();
     }, function () { if (S.minePending) toast('Couldn’t load your list, so your last change wasn’t saved. Reload to try again.'); });
