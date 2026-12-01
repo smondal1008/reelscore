@@ -2062,3 +2062,18 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
   .tsfoot { position: sticky; bottom: 0; margin: 28px -40px 0; padding: 20px 40px; background: var(--panel); border-top: 1px solid var(--line); }
   .tsin > :last-child:not(.tsfoot) { margin-bottom: 36px; }
 }
+
+/* Taste setup, phone: more room, to match the phone design */
+@media (max-width: 899px) {
+  .tsin { padding: 22px 20px 56px; }
+  .tstop { margin-bottom: 22px; }
+  .tssub { margin: 10px 0 22px; font-size: 15px; }
+  .tsgrid { grid-template-columns: repeat(2, 1fr); gap: 24px 14px; margin-top: 22px; }
+  .tsft { font-size: 15px; margin-top: 10px; }
+  .tsvs { gap: 8px; }
+  .tsvs .tsv, .tsvs .tseye { height: 40px; }
+  .tsgenre .chip { height: 46px; padding: 0 18px; font-size: 16px; }
+  .tsch { gap: 12px; }
+  .tslab { margin: 28px 0 12px; }
+  .tsfoot { margin-top: 32px; }
+}
