@@ -113,5 +113,84 @@
  },
  "psych-siddhartha-2026": {
   "runtime": "2h 0m"
+ },
+ "ladhei-2025": {
+  "runtime": "2h 31m",
+  "certificate": "A"
+ },
+ "gotya-gangster-2025": {
+  "runtime": "1h 52m",
+  "certificate": "UA 13+"
+ },
+ "aghosham-2025": {
+  "runtime": "2h 43m",
+  "certificate": "UA 13+"
+ },
+ "haal-2025": {
+  "runtime": "2h 7m",
+  "certificate": "UA 16+"
+ },
+ "eliza-2025": {
+  "runtime": "1h 43m"
+ },
+ "saayavanam-2025": {
+  "runtime": "1h 55m",
+  "certificate": "A"
+ },
+ "adinaasam-vellapokkam-2025": {
+  "runtime": "2h 6m",
+  "certificate": "UA 13+"
+ },
+ "ambalamukkile-visheshangal-2025": {
+  "runtime": "1h 45m",
+  "certificate": "U"
+ },
+ "galatta-family-2025": {
+  "runtime": "2h 15m",
+  "certificate": "U"
+ },
+ "game-of-loans-2025": {
+  "runtime": "1h 28m",
+  "certificate": "UA"
+ },
+ "kempu-haladi-hasiru-2025": {
+  "runtime": "1h 43m",
+  "certificate": "UA 13+"
+ },
+ "khajuraho-dreams-2025": {
+  "runtime": "2h 8m",
+  "certificate": "UA"
+ },
+ "konja-naal-poru-thalaiva-2025": {
+  "runtime": "2h 12m",
+  "certificate": "UA 13+"
+ },
+ "samaya-2025": {
+  "runtime": "1h 40m",
+  "certificate": "UA"
+ },
+ "the-ride-2025": {
+  "runtime": "1h 40m",
+  "certificate": "UA"
+ },
+ "asa-mee-ashi-mee-2025": {
+  "runtime": "1h 56m",
+  "certificate": "UA 16+"
+ },
+ "ayyappanum-vapuranum-2025": {
+  "runtime": "1h 45m",
+  "certificate": "U"
+ },
+ "deri-hoye-geche-2025": {
+  "runtime": "1h 48m",
+  "certificate": "UA 16+"
+ },
+ "friday-2025": {
+  "runtime": "2h 0m",
+  "certificate": "UA 16+"
+ },
+ "maruva-tarama-2025": {
+  "runtime": "1h 52m",
+  "certificate": "UA 13+"
  }
 }
