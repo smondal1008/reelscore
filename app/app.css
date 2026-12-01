@@ -1431,7 +1431,8 @@ body.r-about .pr > ul > li, body.r-privacy .pr > ul > li { margin: 0 0 8px; line
 /* ---------- News (/news, /news/<slug>) ---------- */
 .nwpage { padding-top: 28px; padding-bottom: 40px; }
 .nwpage .gcrumbs { margin-bottom: 12px; }
-.nwart { max-width: 760px; }
+.nwart { max-width: 760px; margin-left: auto; margin-right: auto; }
+.nwpage .gcrumbs:has(+ .nwart) { max-width: 760px; margin-left: auto; margin-right: auto; }
 .nwart .nwh { font-family: Anton, "Anton Fallback", Impact, sans-serif; font-weight: 400; font-size: 44px; letter-spacing: .5px; line-height: 1.1; margin: 0 0 12px; }
 .nwdek { font-size: 18px; line-height: 1.5; color: #D9D5DF; margin: 0 0 10px; }
 .nwmeta { margin: 0 0 18px; }
