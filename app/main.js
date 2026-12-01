@@ -5665,6 +5665,11 @@
     B.q = B.q || '';
     var fold = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
     var langs = bVals(B.lang), otts = bVals(B.ott), gens = bVals(B.genre), words = fold(B.q).split(/\s+/).filter(Boolean);
+    // A genre phrase in the search ("courtroom drama", "rom-com in tamil") also brings in that genre's titles, in the
+    // language and on the service it names. If that leaves none, the genre alone.
+    var qg = words.length && S.loaded ? parseGenreQuery(B.q) : null;
+    var qgOk = function (d, lo) { return qg.genres.some(function (g) { return genreHas(d, g); }) && (lo || ((!qg.lang || langOf(d) === qg.lang) && (!qg.ott || ottsOf(d).indexOf(qg.ott) !== -1))); };
+    if (qg && (qg.lang || qg.ott) && !S.movies.some(function (m) { return qgOk(m.data); })) { qg.lang = ''; qg.ott = ''; }
     // One test per filter; `skip` leaves one out, for that group's counts.
     function pass(m, skip) {
       var d = m.data;
@@ -5677,7 +5682,7 @@
       if (skip !== 'year' && !bYearOk(d, B.year)) return false;
       if (words.length) {
         var hay = m._bhay || (m._bhay = fold([d.title, d.director, (d.cast || []).slice(0, 10).map(function (c) { return c.name; }).join(' ')].join(' ')));
-        if (!words.every(function (wd) { return hay.indexOf(wd) !== -1; })) return false;
+        if (!words.every(function (wd) { return hay.indexOf(wd) !== -1; }) && !(qg && qgOk(d))) return false;
       }
       return true;
     }
@@ -5698,7 +5703,7 @@
       h('div', {}, [h('h1', { class: 'display', style: 'font-size:44px;margin:0', text: LP ? LP.h1 : 'Browse' }),
         h('p', { class: 'sub', style: 'margin:8px 0 0', text: LP ? 'Newest first, with where to watch and whether each is worth it. Change the filters to see more.' : 'Every film and series on MoodnFlix, from classics to what’s coming next.' })])
     ]);
-    var qIn = h('input', { class: 'in', id: 'bQ', type: 'search', placeholder: 'Titles, cast or directors', autocomplete: 'off' }); qIn.value = B.q;
+    var qIn = h('input', { class: 'in', id: 'bQ', type: 'search', placeholder: 'Titles, cast, directors or genres', autocomplete: 'off' }); qIn.value = B.q;
     var qt = null;
     qIn.addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { go({ q: qIn.value }, 'q'); }, 250); });
     head.appendChild(h('div', { class: 'field bq' }, [h('label', { class: 'l', for: 'bQ', text: 'Search in Browse' }), qIn]));
@@ -5791,6 +5796,14 @@
       h('div', { class: 'bsort' }, [h('label', { for: 'bSort', text: 'Sort' }), so])
     ]));
 
+    if (qg) {
+      var qwhere = (qg.lang ? ' in ' + qg.lang : '') + (qg.ott ? ' on ' + ottName(qg.ott) : '');
+      main.appendChild(h('div', { class: 'bgenreq note', role: 'note' }, [
+        'Includes ' + qg.genres.join(' and ') + ' titles' + qwhere + '. ',
+        h('button', { type: 'button', class: 'linkbtn', text: 'Use as filter', on: { click: function () {
+          go({ q: '', genre: qg.genres.join(','), lang: qg.lang || B.lang, ott: qg.ott || B.ott });
+        } } })]));
+    }
     if (!S.loaded) { main.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
     var list = all, scm = {}; list.forEach(function (m) { scm[m.id] = score(m.id); });
     list.sort(function (a, b) {
@@ -6372,7 +6385,8 @@
   // "courtroom drama", "rom-com in tamil", "heist movies on netflix": a language or a streaming service in the text
   // narrows the list, and what is left is matched to a genre by its name or one of its phrases (js/genres.js PHRASES).
   var LANG_ALIAS = { bollywood: 'Hindi', kollywood: 'Tamil', mollywood: 'Malayalam', sandalwood: 'Kannada', tollywood: 'Telugu', bangla: 'Bengali', oriya: 'Odia', ollywood: 'Odia', pollywood: 'Punjabi' };
-  function genreQuery(text) {
+  // The genres, language and service a search text asks for, or null when it names no genre.
+  function parseGenreQuery(text) {
     if (!GEN.match) return null;
     var t = ' ' + String(text || '').toLowerCase() + ' ', lang = '', ott = '';
     if (!S._langWords || S._langWords.n !== S.movies.length) {
@@ -6384,7 +6398,12 @@
     Object.keys(langs).forEach(function (w) { if (lang) return; var re = new RegExp('[^a-z]' + w.replace(/[^a-z]/g, '.') + '(-language)?[^a-z]'); if (re.test(t)) { lang = langs[w]; t = t.replace(re, ' '); } });
     OTTS.some(function (o) { var re = new RegExp('(^|[^a-z])(?:' + o[2].source + ')(?=[^a-z]|$)', 'i'); if (re.test(t)) { ott = o[0]; t = t.replace(re, ' '); return true; } return false; });
     var gs = GEN.match(t, 2);
-    if (!gs.length) return null;
+    return gs.length ? { genres: gs, lang: lang, ott: ott } : null;
+  }
+  function genreQuery(text) {
+    var p = parseGenreQuery(text);
+    if (!p) return null;
+    var gs = p.genres, lang = p.lang, ott = p.ott;
     var ok = function (m) { return (!lang || langOf(m.data) === lang) && (!ott || ottsOf(m.data).indexOf(ott) !== -1); };
     return gs.map(function (g) {
       var list = S.movies.filter(function (m) { return genreHas(m.data, g) && ok(m); });
