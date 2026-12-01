@@ -6749,6 +6749,20 @@
     ['myth', 'Mythology', ['mythological', 'devotional']], ['cops', 'Crime & cops', ['crime', 'legal', 'spy', 'heist']],
     ['slow', 'Slow-burn', ['drama', 'psychological', 'mystery']], ['sports', 'Sports', ['sports']], ['anim', 'Animation', ['animated', 'animation']]
   ];
+  // Setup shows these in two groups. Old saved keys (e.g. 'thrill', 'laugh') keep working through TASTE_CHIPS; the 4th item is the word used in the summary line.
+  var TS_TOP = [['g_action', 'Action', ['action'], 'action'], ['g_thriller', 'Thriller', ['thriller'], 'thrillers'], ['g_comedy', 'Comedy', ['comedy'], 'comedy'], ['g_drama', 'Drama', ['drama'], 'drama'],
+    ['romance', 'Romance', ['romance', 'romantic'], 'romance'], ['horror', 'Horror', ['horror'], 'horror'], ['g_family', 'Family', ['family'], 'family films'], ['g_crime', 'Crime', ['crime'], 'crime'],
+    ['g_mystery', 'Mystery', ['mystery'], 'mysteries'], ['g_scifi', 'Sci-fi', ['sci-fi'], 'sci-fi'], ['g_fantasy', 'Fantasy', ['fantasy'], 'fantasy'], ['g_adventure', 'Adventure', ['adventure'], 'adventure'],
+    ['anim', 'Animation', ['animated', 'animation'], 'animation'], ['g_bio', 'Biography', ['biopic'], 'biographies'], ['g_musical', 'Musical', ['musical'], 'musicals'], ['g_war', 'War', ['war'], 'war films'],
+    ['sports', 'Sports', ['sports'], 'sports'], ['g_doc', 'Documentary', ['documentary'], 'documentaries']];
+  var TS_FINE = [['mass', 'Mass action'], ['g_psych', 'Psychological thriller', ['psychological', 'thriller'], 'psychological thrillers'], ['g_heist', 'Heist', ['heist'], 'heist films'], ['g_court', 'Courtroom drama', ['legal'], 'courtroom dramas'],
+    ['g_darkcom', 'Dark comedy', ['dark comedy', 'black comedy'], 'dark comedy'], ['g_romcom', 'Rom-com', ['romantic comedy', 'rom-com'], 'rom-coms'], ['g_coming', 'Coming-of-age', ['coming-of-age'], 'coming-of-age stories'],
+    ['g_period', 'Period drama', ['period', 'historical'], 'period dramas'], ['myth', 'Mythology'], ['g_political', 'Political drama', ['political'], 'political dramas'], ['g_revenge', 'Revenge', ['revenge'], 'revenge stories'],
+    ['slow', 'Slow-burn'], ['feel', 'Feel-good'], ['true', 'True stories'], ['cops', 'Crime & cops'], ['g_gangster', 'Gangster', ['gangster'], 'gangster films'], ['g_spy', 'Spy', ['spy'], 'spy films'],
+    ['g_survival', 'Survival', ['survival'], 'survival stories'], ['g_super', 'Supernatural', ['supernatural'], 'supernatural stories'], ['g_satire', 'Satire', ['satire'], 'satire'], ['g_social', 'Social drama', ['social'], 'social dramas'],
+    ['spectacle', 'Big-screen spectacle'], ['g_road', 'Buddy road trip', ['road movie', 'buddy'], 'road trips']];
+  TS_TOP.concat(TS_FINE).forEach(function (c) { if (c[2] && !TASTE_CHIPS.some(function (x) { return x[0] === c[0]; })) TASTE_CHIPS.push([c[0], c[1], c[2], c[3]]); });
+  function tasteWord(k) { var c = tasteChip(k), t = TS_TOP.concat(TS_FINE).filter(function (x) { return x[0] === k; })[0]; return (t && t[3]) || c[1].toLowerCase().replace('edge-of-seat ', '').replace('laugh-out-loud ', ''); }
   function tasteChip(k) { return TASTE_CHIPS.filter(function (c) { return c[0] === k; })[0]; }
   function isFaced(slug) { return (S.mine.faces || []).indexOf(slug) !== -1; }
   function faceName(slug) {
@@ -6814,11 +6828,17 @@
   function tsBuildPool() {
     var ts = S.ts, cnt = {}; Object.keys(S.verdicts).forEach(function (u) { Object.keys((S.verdicts[u] || {}).v || {}).forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); });
     var list = S.movies.filter(function (m) {
-      return !isTv(m) && released(m) && m.data.published !== false && artUrl(m, 'poster') && langsOf(m.data).some(function (l) { return ts.langs.indexOf(l) !== -1; });
+      return !isTv(m) && released(m) && m.data.section !== 'In theatres' && m.data.section !== 'Coming soon' && nowPlayingOf(m.data) !== 'theatres' && m.data.published !== false && artUrl(m, 'poster') && langsOf(m.data).some(function (l) { return ts.langs.indexOf(l) !== -1; });
     });
     list.forEach(function (m) { m._ts = (cnt[m.id] || 0) * 3 + Math.max(0, +(m.data.releaseDate || '').slice(0, 4) - 2005) * 0.15; });
     list.sort(function (a, b) { return b._ts - a._ts; });
     ts.pool = list.slice(0, 120).map(function (m) { return m.id; }); ts.offset = 0; ts.shown = null;
+  }
+  // The next film for a card that was just rated or marked not seen: not rated, not hidden, not already on screen.
+  function tsNextId() {
+    var ts = S.ts, n = ts.pool.length, g = 0;
+    while (g++ < n) { var id = ts.pool[ts.offset % n]; ts.offset++; if (!ts.hidden[id] && !myVerdict(id) && (ts.shown || []).indexOf(id) === -1) return id; }
+    return null;
   }
   function tsPage() {
     var ts = S.ts;
@@ -6884,14 +6904,31 @@
     ov.scrollTop = 0; head.focus({ preventScroll: true });
   }
   function tsStep1(body) {
-    var ts = S.ts, count = h('div', { class: 'tscount', 'aria-live': 'polite' }), grid = h('div', { class: 'tsgrid' });
+    var ts = S.ts, count = h('div', { class: 'tscount', 'aria-live': 'polite' }), grid = h('div', { class: 'tsgrid' }), strip = h('div', { class: 'tslog', 'aria-label': 'Your ratings so far' });
+    ts.log = ts.log || [];
+    var drawLog = function () {
+      strip.innerHTML = ''; if (!ts.log.length) return;
+      strip.appendChild(h('span', { class: 'tslab', text: 'Your ratings' }));
+      ts.log.slice(0, 8).forEach(function (e) { strip.appendChild(h('span', { class: 'tslogc' + (e.k === 'a' ? ' on' : ''), text: (e.k === 'a' ? '★ ' : e.k === 'c' ? '− ' : '') + e.t })); });
+    };
     var setCount = function () {
       var n = myVerdCount();
-      count.textContent = n + ' rated' + (n < 5 ? ' · ' + (5 - n) + ' more for good picks' : n < 10 ? ' · picks get better at 10' : ' · nice, that’s plenty');
+      count.textContent = n + ' rated' + (ts.skips ? ' · ' + ts.skips + ' not seen' : '') + (n < 5 ? ' · ' + (5 - n) + ' more for good picks' : n < 10 ? ' · picks get better at 10' : ' · nice, that’s plenty');
+    };
+    // A rated or not-seen card flips over to the next film, so there is always something new to rate.
+    var flip = function (slot, id, why, k) {
+      var m = S.byId[id]; if (why === 'rated' && m) { ts.log.unshift({ t: m.data.title, k: k }); drawLog(); } else ts.skips = (ts.skips || 0) + 1;
+      if (why !== 'rated') ts.hidden[id] = 1;
+      var nid = tsNextId(), i = ts.shown.indexOf(id);
+      if (nid) { if (i !== -1) ts.shown[i] = nid; } else if (i !== -1) ts.shown.splice(i, 1);
+      var old = grid.children[i], nu = nid ? tsFilm(S.byId[nid], setCount, flip) : null;
+      if (old && nu) { nu.classList.add('tsflip'); grid.replaceChild(nu, old); } else if (old) grid.removeChild(old);
+      setCount();
+      if (!grid.children.length) grid.appendChild(h('div', { class: 'empty', text: 'That’s every film we have in these languages. Pick another language above, or continue.' }));
     };
     var fill = function () {
       grid.innerHTML = '';
-      tsPage().forEach(function (id) { var c = tsFilm(S.byId[id], setCount, function () { ts.hidden[id] = 1; ts.shown = null; fill(); }); if (c) grid.appendChild(c); });
+      tsPage().forEach(function (id) { var c = tsFilm(S.byId[id], setCount, flip); if (c) grid.appendChild(c); });
       if (!grid.children.length) grid.appendChild(h('div', { class: 'empty', text: 'No more films in these languages. Pick another language above.' }));
     };
     var langs = tsChips(tsLangChoices().map(function (l) { return [l, l]; }), function (k) { return ts.langs.indexOf(k) !== -1; }, function (k) {
@@ -6900,19 +6937,20 @@
     });
     var more = h('button', { type: 'button', class: 'btn', text: 'Show me other films' }); more.addEventListener('click', function () { ts.shown = null; fill(); });
     body.appendChild(h('div', { class: 'tslab', text: 'Languages you watch' })); body.appendChild(langs);
-    body.appendChild(grid); setCount(); fill();
+    body.appendChild(h('p', { class: 'note tsnote', text: 'Popular films that are already out. Tap a verdict, or the eye if you haven’t seen it, and the card flips to the next film.' }));
+    body.appendChild(grid); body.appendChild(strip); drawLog(); setCount(); fill();
     body.appendChild(h('div', { class: 'tsrow' }, [count, more]));
   }
-  function tsFilm(m, setCount, drop) {
+  function tsFilm(m, setCount, flip) {
     if (!m) return null;
     var d = m.data, pa = artLazy(m, 'poster', 300), cur = myVerdict(m.id), btns = [];
     var paint = function () { var v = myVerdict(m.id); btns.forEach(function (b) { var on = b.getAttribute('data-k') === v; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); }); };
     VERD.ott.forEach(function (x) {
-      var b = h('button', { type: 'button', class: 'tsv' + (cur === x[0] ? ' on' : ''), 'data-k': x[0], 'aria-pressed': String(cur === x[0]), text: x[1] });
-      b.addEventListener('click', function () { setVerdict(m.id, x[0]); paint(); setCount(); }); btns.push(b);
+      var b = h('button', { type: 'button', class: 'tsv' + (cur === x[0] ? ' on' : ''), 'data-k': x[0], 'aria-pressed': String(cur === x[0]), 'aria-label': x[1], title: x[1] }, [icon(x[0] === 'a' ? 'star' : x[0] === 'b' ? 'thumb' : 'thumbdown', 18)]);
+      b.addEventListener('click', function () { setVerdict(m.id, x[0]); paint(); setCount(); setTimeout(function () { if (S.ts && myVerdict(m.id) === x[0] && b.isConnected) flip(null, m.id, 'rated', x[0]); }, 380); }); btns.push(b);
     });
     var eye = h('button', { type: 'button', class: 'tseye', 'aria-label': 'Haven’t seen ' + d.title, title: 'Haven’t seen it' }); eye.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.5 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.5 0 2.8-.4 4-.9"/></svg>';
-    eye.addEventListener('click', drop);
+    eye.addEventListener('click', function () { flip(null, m.id, 'skip'); });
     return h('div', { class: 'tsfilm' }, [
       h('div', { class: 'tsposter', style: pa.style + (pa.bg ? ';background-image:url("' + pa.bg.replace(/"/g, '%22') + '")' : '') }),
       h('div', { class: 'tsft', text: d.title }), h('div', { class: 'tsfy note', text: [(d.releaseDate || '').slice(0, 4), langOf(d)].filter(Boolean).join(' · ') }),
@@ -6922,7 +6960,7 @@
   function tsStep2(body) {
     var ts = S.ts, count = h('div', { class: 'tscount', 'aria-live': 'polite' });
     var setCount = function () { count.textContent = ts.love.length + ' loved · ' + ts.nope.length + ' not for me'; };
-    var chips = h('div', { class: 'chips tsch tsgenre' }, TASTE_CHIPS.map(function (c) {
+    var mkChip = function (c) {
       var b = h('button', { type: 'button', class: 'chip' });
       var paint = function () { var l = ts.love.indexOf(c[0]) !== -1, n = ts.nope.indexOf(c[0]) !== -1; b.className = 'chip' + (l ? ' love' : n ? ' skipg' : ''); b.setAttribute('aria-pressed', String(l || n)); b.textContent = (l ? '♥ ' : n ? '✕ ' : '') + c[1]; b.setAttribute('aria-label', c[1] + (l ? ', loved' : n ? ', not for me' : '')); };
       b.addEventListener('click', function () {
@@ -6930,14 +6968,15 @@
         if (l !== -1) { ts.love.splice(l, 1); ts.nope.push(c[0]); } else if (n !== -1) ts.nope.splice(n, 1); else ts.love.push(c[0]);
         paint(); setCount();
       }); paint(); return b;
-    }));
+    };
+    var chipsTop = h('div', { class: 'chips tsch tsgenre' }, TS_TOP.map(mkChip)), chipsFine = h('div', { class: 'chips tsch tsgenre' }, TS_FINE.map(function (c) { return mkChip(tasteChip(c[0])); }));
     var seg = function (label, opts, get, set) {
       return h('div', { class: 'tsseg' }, [h('div', { class: 'tslab', text: label }), h('div', { class: 'chips tsch', role: 'group' }, opts.map(function (o) {
         var b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(get() === o[0]), text: o[1] });
         b.addEventListener('click', function () { set(get() === o[0] && o[0] !== 'both' ? '' : o[0]); b.parentNode.querySelectorAll('.chip').forEach(function (x, i) { x.setAttribute('aria-pressed', String(get() === opts[i][0])); }); }); return b;
       }))]);
     };
-    setCount(); body.appendChild(chips); body.appendChild(count);
+    setCount(); body.appendChild(h('div', { class: 'tslab', text: 'Top genres' })); body.appendChild(chipsTop); body.appendChild(h('div', { class: 'tslab', text: 'Finer tastes' })); body.appendChild(chipsFine); body.appendChild(count);
     body.appendChild(seg('Films or series?', [['films', 'Mostly films'], ['both', 'Both'], ['series', 'Mostly series']], function () { return ts.fmt; }, function (v) { ts.fmt = v || 'both'; }));
     body.appendChild(seg('Usually watching with', [['me', 'Just me'], ['partner', 'Partner'], ['family', 'Family & kids']], function () { return ts.who; }, function (v) { ts.who = v; }));
   }
@@ -6976,7 +7015,7 @@
   }
   function tsStep4(body) {
     var ts = S.ts; ts.love = ts.love.slice(); S.taste = { love: ts.love.slice(), nope: ts.nope.slice(), fmt: ts.fmt, with: ts.who, langs: ts.langs.slice() }; tastePicks.ck = null;
-    var lab = function (k) { return tasteChip(k)[1].toLowerCase().replace('edge-of-seat ', '').replace('laugh-out-loud ', ''); };
+    var lab = tasteWord;
     var join = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
     var must = 0, vv = S.verdicts[S.uid] && S.verdicts[S.uid].v || {}; Object.keys(vv).forEach(function (id) { if (vv[id] === 'a') must++; });
     var faces = (S.mine.faces || []).length, parts = [];
@@ -6987,12 +7026,13 @@
     var edit = h('button', { type: 'button', class: 'tsedit', text: 'Edit' }); edit.addEventListener('click', function () { ts.step = 0; tsDraw(); });
     body.appendChild(h('div', { class: 'tssum' }, [h('p', { class: 'tsline', text: line }), edit]));
     body.appendChild(h('div', { class: 'tsstats' }, [h('div', {}, [h('b', { text: String(must) }), h('span', { text: 'Must watch' })]), h('div', {}, [h('b', { text: String(faces) }), h('span', { text: 'following' })]), h('div', {}, [h('b', { text: String(myVerdCount()) }), h('span', { text: 'rated' })])]));
-    var picks = tastePicks(3);
-    body.appendChild(h('div', { class: 'tslab', text: picks.length ? 'Your first picks' : 'Rate or follow a few more and your picks will show up here.' }));
+    var picks = tastePicks(5);
+    body.appendChild(h('div', { class: 'tslab', text: picks.length ? 'Picked for you' : 'Rate or follow a few more and your picks will show up here.' }));
     if (picks.length) body.appendChild(h('div', { class: 'tspicks' }, picks.map(function (p) {
-      var pa = artLazy(p.m, 'poster', 300);
-      return h('a', { class: 'tspick', href: movieUrl(p.m) }, [h('span', { class: 'tsposter', style: pa.style + (pa.bg ? ';background-image:url("' + pa.bg.replace(/"/g, '%22') + '")' : '') }), h('b', { text: p.m.data.title }), p.why ? h('small', { class: 'note', text: p.why }) : null]);
+      var o = actOpts(p.m); o.tag = p.why || null; o.tagClass = 'tspwhy';
+      return h('div', { class: 'tspick' }, [posterCard(p.m, o)]);
     })));
+    if (picks.length) body.appendChild(h('p', { class: 'note tsnote', text: 'Each pick says why. Add it to your watchlist with the +, watch the trailer, mark it seen, or tell us it’s not for you.' }));
     var go1 = h('button', { type: 'button', class: 'btn tsnext', text: 'Go to my home' }); go1.addEventListener('click', function () { tsClose('done', '/'); });
     body.appendChild(h('div', { class: 'tsfoot' }, [go1]));
     body.appendChild(h('p', { class: 'note tsfine', text: 'Your ratings show on My List. Change your answers any time from the account menu: Tune my taste.' }));

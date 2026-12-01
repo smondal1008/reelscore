@@ -1991,7 +1991,18 @@ body.tsopen { overflow: hidden; }
 .tsstats > div { flex: 1; padding: 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
 .tsstats b { font-size: 26px; }
 .tsstats span { font-size: 12px; color: var(--muted); }
-.tspicks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tspicks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 700px) { .tspicks { grid-template-columns: repeat(5, 1fr); } }
+.tspick .pc { width: auto; min-width: 0; }
+.tspwhy { color: var(--accent); }
+.tslog { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; min-height: 34px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tslogc { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line2); background: var(--panel2); font-size: 13px; font-weight: 600; }
+.tslogc.on { border-color: var(--accent); color: var(--accent); }
+.tsnote { margin: 10px 0 0; }
+@keyframes tsflip { from { transform: perspective(900px) rotateY(90deg); opacity: 0; } to { transform: perspective(900px) rotateY(0); opacity: 1; } }
+.tsflip { animation: tsflip .45s ease both; }
+@media (prefers-reduced-motion: reduce) { .tsflip { animation: none; } }
+.tsv { display: inline-flex; align-items: center; justify-content: center; }
 .tspick { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--text); min-width: 0; font-size: 13px; }
 .tspick small { font-size: 12px; color: var(--accent); }
 .tsfine { margin-top: 14px; }
