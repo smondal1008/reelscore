@@ -605,6 +605,20 @@ async function main() {
     console.log(`[seo] synopses applied from content/synopses.json: ${n}`);
   } catch (e) { if (e.code !== 'ENOENT') throw e; }
 
+  // Runtime and certificate from content/details.json fill titles whose database fields are empty; an admin edit always wins.
+  try {
+    const det = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'details.json'), 'utf8'));
+    let n = 0;
+    for (const m of data.movies) {
+      const o = det[m.id] || det[m.data.slug];
+      if (!o || typeof o !== 'object' || m.id.startsWith('_')) continue;
+      const up = {};
+      for (const f of ['runtime', 'certificate']) if (typeof o[f] === 'string' && o[f] && !String(m.data[f] || '').trim()) up[f] = o[f];
+      if (Object.keys(up).length) { m.data = { ...m.data, ...up }; n++; }
+    }
+    console.log(`[seo] details applied from content/details.json: ${n}`);
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+
   // Albums for song credits (see trackFor). Missing file: no song credits yet.
   // Imported albums live in the database (settings/soundtracks, written by scripts/import-soundtracks.browser.js);
   // content/soundtracks.json can add or correct single titles and wins over the import.

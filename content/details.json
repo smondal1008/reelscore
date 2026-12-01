@@ -1,0 +1,50 @@
+{
+ "_note": "Runtime and certificate for titles whose database fields are empty. The build fills them in only when the database has none, so an admin edit always wins. Keys are title ids or slugs.",
+ "purushaha-2026": {
+  "runtime": "2h 17m",
+  "certificate": "UA 16+"
+ },
+ "ramani-kalyanam-2026": {
+  "runtime": "2h 6m",
+  "certificate": "UA 7+"
+ },
+ "ugly-story-2026": {
+  "runtime": "2h 3m",
+  "certificate": "A"
+ },
+ "dooradarshini-2026": {
+  "runtime": "2h 5m",
+  "certificate": "UA 16+"
+ },
+ "harudu-2026": {
+  "runtime": "2h 10m",
+  "certificate": "UA 16+"
+ },
+ "m4m-motive-for-murder-2026": {
+  "runtime": "1h 40m",
+  "certificate": "UA 16+"
+ },
+ "razor-2026": {
+  "runtime": "2h 10m",
+  "certificate": "A"
+ },
+ "sathi-leelavathi-2026": {
+  "runtime": "2h 11m",
+  "certificate": "U"
+ },
+ "gedela-raju-kakinada-taluka-2026": {
+  "runtime": "2h 1m",
+  "certificate": "A"
+ },
+ "paramapadha-sopanam-2026": {
+  "runtime": "1h 46m",
+  "certificate": "UA 16+"
+ },
+ "thimmarajupalli-tv-2026": {
+  "runtime": "2h 4m"
+ },
+ "suyodhana-2026": {
+  "runtime": "2h 10m",
+  "certificate": "UA 13+"
+ }
+}
