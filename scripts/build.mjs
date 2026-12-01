@@ -1522,6 +1522,8 @@ async function main() {
       '<p>Please don’t try to break the site, scrape it in bulk, create several accounts to push a title’s score, or post verdicts you were paid or asked to give. The site is provided as it is, without promises that it will always be available or that every date, cast list or streaming detail is correct. Release and streaming dates change; check with the theatre or the service before you plan around one.</p>' +
       '<h2>Other people’s content</h2>' +
       '<p>Titles, posters, trailers and songs belong to their owners. Posters are shown with permission or under a licence, and trailers and songs play from the official channels that published them. If something of yours is shown and shouldn’t be, <a href="/contact">tell us</a> and we will look at it quickly.</p>' +
+      '<h2>Governing law</h2>' +
+      '<p>These terms are governed by the laws of India. Any dispute about them or about using MoodnFlix is subject to the courts at Bangalore, India.</p>' +
       '<h2>Changes</h2>' +
       '<p>When these terms change, the date at the top changes too. For significant changes, we’ll say so on the home page. Questions about these terms: <a href="/contact">contact us</a>.</p>';
     writeHub('terms.html', { title: 'Terms of Service | MoodnFlix', description: 'The rules for using MoodnFlix: your account, what you post, using the site and other people’s content.', canonical: '/terms', ogPath: '/terms', route: 'terms', body,
