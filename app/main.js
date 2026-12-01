@@ -5817,6 +5817,8 @@
       return (Bd.releaseDate || '').localeCompare(A.releaseDate || '');
     });
     if (B.sort === 'new' && !B.q.trim()) list = pinFirst(list, rowPins(B.status));
+    // A Browse search with no other filters that finds nothing counts as a miss too.
+    if (!list.length && B.q.trim() && B.status === 'All' && !langs.length && !otts.length && !gens.length && !B.year) logMiss(B.q, 'browse');
     if (!list.length) {
       // What was asked for, sent with a "Missing film" message: the search words and the filters picked.
       var askedFor = [B.q.trim() ? '\u201c' + B.q.trim() + '\u201d' : '', B.status !== 'All' ? B.status : '', bVals(B.lang).join(', '), bVals(B.ott).join(', '), bVals(B.genre).join(', '), B.year].filter(Boolean).join(' \u00b7 ');
@@ -6381,6 +6383,26 @@
 
   // ---------- search ----------
   var sq = $('sq'), res = $('results');
+  // ---------- searches that found nothing (Firestore "searchMisses", read in Admin › Home page › Genres) ----------
+  // Only the text that was typed, where (top bar or Browse) and when: no account, no address. Logged once the person
+  // has stopped typing for 2 seconds and the whole catalogue is in, at most once per text per visit.
+  var missSeen = {}, missTimer = null;
+  function logMiss(text, where) {
+    clearTimeout(missTimer);
+    var q = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (q.length < 3 || q.length > 60 || missSeen[q] || S.canEdit) return;
+    missTimer = setTimeout(function () {
+      if (!S.loaded || S.partial || missSeen[q]) return;
+      missSeen[q] = 1;
+      var id = 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      if (window.__reelStartFirebase) window.__reelStartFirebase();
+      (S.db ? Promise.resolve(S.db) : window.claude.use('db')).then(function (db) {
+        if (db) return db.doc('searchMisses/' + id).set({ q: q, where: where, at: new Date().toISOString() });
+      }).catch(function () {});
+    }, 2000);
+  }
+  function stopMiss() { clearTimeout(missTimer); }
+
   // ---------- search by genre phrase ----------
   // "courtroom drama", "rom-com in tamil", "heist movies on netflix": a language or a streaming service in the text
   // narrows the list, and what is left is matched to a genre by its name or one of its phrases (js/genres.js PHRASES).
@@ -6437,6 +6459,7 @@
         if (hit.length) { res.appendChild(h('div', { class: 'lbl', text: 'Titles' })); titlesLbl = true; }
       }
     }
+    if (!hit.length && !ppl.length && !gq.length) logMiss(sq.value, 'top'); else stopMiss();
     if (!hit.length && !ppl.length && !gq.length) {
       var said = sq.value.trim();
       res.appendChild(h('div', { class: 'note', style: 'padding:10px 10px 4px', text: 'No titles or people match.' }));
@@ -6759,6 +6782,11 @@
       // After the first load, verdict changes only update scores and buttons on a drawn home page.
       if (S.verdictsIn && S.route === 'home' && S.lastDrawn === 'home:' && S.loaded) patchVerdicts(); else if (!(S.verdictsIn && S.loaded && patchTitleBits())) render();
       S.verdictsIn = true;
+    }, function () {});
+    // Search phrases edited in Admin › Home page › Genres; without the doc the built-in list in js/genres.js stays.
+    db.doc('settings/genres').onSnapshot(function (snap) {
+      var d = snap.exists ? snap.data() : {};
+      if (GEN.setPhrases) GEN.setPhrases(d && typeof d.phrases === 'object' ? d.phrases : {});
     }, function () {});
     db.doc('settings/home').onSnapshot(function (snap) {
       var d = snap.exists ? snap.data() : {};

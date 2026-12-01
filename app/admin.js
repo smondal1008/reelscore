@@ -1783,6 +1783,136 @@ window.ReelAdmin = function (env) {
       h('thead', {}, [h('tr', {}, [h('th', { scope: 'col', style: 'text-align:left;padding:8px 10px', text: 'Page' }), h('th', { scope: 'col', style: 'text-align:left;padding:8px 10px', text: '🎟 Book tickets' }), h('th', { scope: 'col', style: 'text-align:left;padding:8px 10px', text: '▶ Watch now' })])]),
       tb])]));
   }
+
+  // ---------- Genres: search phrases per genre (settings/genres) and searches that found nothing (searchMisses) ----------
+  // js/genres.js holds the built-in phrases; settings/genres.phrases keeps only the genres whose phrases differ from
+  // them. The site's search reads the doc live, so a saved phrase works straight away. Visitors' searches that matched
+  // no title, person or genre are logged (text, where, when) for review here; entries over 90 days old are cleared.
+  var genMode = false, genSaved = {}, genLoaded = false, genDraft = null, genWriting = false, genTry = '', genAdded = {};
+  var missDocs = [], missLoaded = false, missErr = '', missCleaned = false;
+  var MISS_DAYS = 90;
+  function genDay(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
+  function genText(g) { return genDraft ? genDraft[g] : (genSaved[g] !== undefined ? genSaved[g] : GEN.BUILTIN[g] || ''); }
+  function genTidy(t) {
+    var seen = {}, out = [];
+    String(t || '').split(/[,\n]/).forEach(function (x) { x = x.trim().replace(/\s+/g, ' '); var k = x.toLowerCase(); if (x && !seen[k]) { seen[k] = 1; out.push(x); } });
+    return out.join(', ');
+  }
+  function genApply() { var m = {}; GEN.ALL.forEach(function (g) { m[g] = genText(g); }); GEN.setPhrases(m); }
+  function missGroups() {
+    var by = {}, cut = new Date(Date.now() - MISS_DAYS * 864e5).toISOString();
+    missDocs.forEach(function (x) { var q = x.d.q; if (!q || (x.d.at || '') < cut) return; var b = by[q] || (by[q] = { q: q, n: 0, last: '', ids: [], where: {} }); b.n++; b.ids.push(x.id); b.where[x.d.where] = 1; if ((x.d.at || '') > b.last) b.last = x.d.at || ''; });
+    return Object.keys(by).map(function (k) { return by[k]; }).filter(function (b) { return !genAdded[b.q]; })
+      .sort(function (a, b) { return b.n - a.n || b.last.localeCompare(a.last); });
+  }
+  function renderGenCount() { var el = $('genreCount'); if (!el) return; var n = missGroups().length; el.textContent = n ? n + ' to review' : ''; }
+  function missCleanup() {
+    if (missCleaned || !canWrite) return; missCleaned = true;
+    var cut = new Date(Date.now() - MISS_DAYS * 864e5).toISOString();
+    missDocs.filter(function (x) { return (x.d.at || '') < cut; }).forEach(function (x) { db.doc('searchMisses/' + x.id).delete().catch(function () {}); });
+  }
+  function missDismiss(b) {
+    Promise.all(b.ids.map(function (id) { return db.doc('searchMisses/' + id).delete(); }))
+      .then(function () { setStatus('Dismissed “' + b.q + '”'); }).catch(function (e) { setStatus('Couldn’t dismiss' + (e && e.message ? ': ' + e.message : '') + '.'); });
+  }
+  function genEdit(g, text) {
+    if (!genDraft) { var cur = {}; GEN.ALL.forEach(function (x) { cur[x] = genText(x); }); genDraft = cur; }
+    genDraft[g] = text; genApply();
+  }
+  function genSave() {
+    if (!genDraft || genWriting) return;
+    var phrases = {};
+    GEN.ALL.forEach(function (g) { var t = genTidy(genDraft[g]); if (t !== genTidy(GEN.BUILTIN[g] || '')) phrases[g] = t; });
+    genWriting = true; renderGenres();
+    db.doc('settings/genres').set({ phrases: phrases, updatedAt: new Date().toISOString() }).then(function () {
+      genWriting = false; genSaved = phrases; genDraft = null; genApply();
+      var ids = []; Object.keys(genAdded).forEach(function (q) { ids = ids.concat(genAdded[q]); }); genAdded = {};
+      ids.forEach(function (id) { db.doc('searchMisses/' + id).delete().catch(function () {}); });
+      setStatus('Phrases saved. Search on the site uses them now.'); renderGenres(); renderGenCount();
+    }).catch(function (e) { genWriting = false; setStatus('Couldn’t save' + (e && e.message ? ': ' + e.message : '') + '.'); renderGenres(); });
+  }
+  function genDiscard() { genDraft = null; genAdded = {}; genApply(); renderGenres(); renderGenCount(); }
+  function renderGenres() {
+    var main = $('main'); main.innerHTML = '';
+    var dirty = !!genDraft, n = function (x) { return Number(x || 0).toLocaleString('en-IN'); };
+    // Save / Discard, at the top and the bottom. Editing a phrase box switches them on without redrawing the page.
+    var syncs = [];
+    var mkActs = function (withNote) {
+      var save = h('button', { type: 'button', class: 'btn primary', text: genWriting ? 'Saving…' : 'Save phrases', on: { click: genSave } });
+      var disc = h('button', { type: 'button', class: 'btn ghost', text: 'Discard changes', on: { click: genDiscard } });
+      var note = withNote ? h('span', { class: 'note', text: 'Unsaved changes. The search box below already uses them.' }) : null;
+      var sync = function () { var dt = !!genDraft; save.disabled = !dt || genWriting || !canWrite; disc.hidden = !dt; disc.disabled = genWriting; if (note) note.hidden = !dt; };
+      sync(); syncs.push(sync);
+      return h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center' }, [save, disc, note]);
+    };
+    var syncActs = function () { syncs.forEach(function (f) { f(); }); };
+    var acts = mkActs(true);
+    main.appendChild(h('section', { class: 'card' }, [
+      h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'Search' }), h('h1', { text: 'Genres' })])]),
+      h('div', { class: 'note', text: 'The phrases people can type in search to find a genre: “courtroom drama” finds Legal, “paisa vasool” finds Masala. Separate phrases with commas. Saved phrases reach the site’s search straight away, with no deploy. Visitors browse by the 12 top genres; finer genres are found through search and their “See all” links.' }),
+      h('div', { style: 'margin-top:12px' }, [acts])]));
+    // Try a search
+    var tryIn = h('input', { class: 'in', id: 'genTry', type: 'search', placeholder: 'e.g. rom-com in tamil', autocomplete: 'off' }); tryIn.value = genTry;
+    var tryOut = h('div', { class: 'note', style: 'margin-top:6px', role: 'status' });
+    var drawTry = function () {
+      var t = tryIn.value.trim(), g = t ? GEN.match(t, 2) : [];
+      tryOut.textContent = !t ? 'Type what a visitor might search for.' : g.length ? 'Matches ' + g.join(' and ') + '.' : 'No genre matches. Titles and names are still searched as usual.';
+    };
+    tryIn.addEventListener('input', function () { genTry = tryIn.value; drawTry(); }); drawTry();
+    main.appendChild(h('section', { class: 'card' }, [h('h2', { text: 'Try a search' }), h('label', { class: 'l', for: 'genTry', text: 'Search text' }), tryIn, tryOut]));
+    // Same phrase under two genres
+    var cl = GEN.clashes(), ck = Object.keys(cl);
+    if (ck.length) main.appendChild(h('section', { class: 'card' }, [h('h2', { text: 'Phrases under more than one genre · ' + ck.length }),
+      h('div', { class: 'note', text: 'A search for one of these shows both genres. Keep it if that’s right; otherwise remove it from one of them below.' }),
+      h('ul', {}, ck.map(function (k) { return h('li', { text: '“' + k + '”: ' + cl[k].join(', ') }); }))]));
+    // Searches that found nothing
+    var mg = missGroups(), mbox = [h('h2', { text: 'Searches that found nothing' + (mg.length ? ' · ' + mg.length : '') }),
+      h('div', { class: 'note', text: 'What visitors typed when search found no title, person or genre, from the last ' + MISS_DAYS + ' days. Add one as a phrase to the genre it means, or dismiss it. Added phrases are kept when you save.' })];
+    if (missErr) mbox.push(h('div', { class: 'note', style: 'color:var(--bad,#c0392b)', text: missErr }));
+    else if (!missLoaded) mbox.push(h('div', { class: 'note', text: 'Loading…' }));
+    else if (!mg.length) mbox.push(h('div', { class: 'note', text: 'Nothing to review right now.' }));
+    else {
+      var tb = h('tbody');
+      mg.slice(0, 100).forEach(function (b) {
+        var sel = h('select', { class: 'in', 'aria-label': 'Add “' + b.q + '” as a phrase to', style: 'width:auto;padding:4px 8px', disabled: !canWrite },
+          [h('option', { value: '', text: 'Add as a phrase to…' })].concat(genreGroups(function (g) { return g; })));
+        sel.addEventListener('change', function () {
+          var g = sel.value; if (!g) return;
+          genEdit(g, genTidy(genText(g) + ', ' + b.q)); genAdded[b.q] = b.ids;
+          setStatus('Added “' + b.q + '” to ' + g + '. Save phrases to keep it.'); renderGenres(); renderGenCount();
+        });
+        tb.appendChild(h('tr', {}, [
+          h('td', { style: 'padding:8px 10px' }, [h('div', { style: 'font-weight:600', text: b.q }), h('div', { class: 'note', text: n(b.n) + (b.n === 1 ? ' search' : ' searches') + ' · last ' + genDay(b.last) + (b.where.browse && !b.where.top ? ' · in Browse' : '') })]),
+          h('td', { style: 'padding:8px 10px' }, [sel]),
+          h('td', { style: 'padding:8px 10px' }, [h('button', { type: 'button', class: 'btn small ghost', text: 'Dismiss', disabled: !canWrite, on: { click: function () { missDismiss(b); } } })])]));
+      });
+      mbox.push(h('table', { style: 'width:100%;border-collapse:collapse' }, [tb]));
+      if (mg.length > 100) mbox.push(h('div', { class: 'note', text: 'Showing the 100 most searched.' }));
+    }
+    main.appendChild(h('section', { class: 'card' }, mbox));
+    // Phrases, genre by genre (top genre, then its finer genres)
+    var cnt = {};
+    movies.forEach(function (m) { var d = m.data; if (d.published === false) return; var t = String(d.genre || ''); if (!t.trim()) return;
+      GEN.tops(t).forEach(function (g) { cnt[g] = (cnt[g] || 0) + 1; }); genreParts(t).forEach(function (g) { if (!GEN.isTop(g)) cnt[g] = (cnt[g] || 0) + 1; }); });
+    var groups = GEN.TOP.map(function (t) { return [t, [t].concat(GEN.FINE.filter(function (f) { return f[1][0] === t; }).map(function (f) { return f[0]; }))]; })
+      .concat([['Other (admin only, not on genre pages)', GEN.orphans()]]);
+    groups.forEach(function (gr) {
+      var rows = gr[1].map(function (g) {
+        var id = 'gp-' + g.replace(/[^A-Za-z0-9]/g, '');
+        var ta = h('textarea', { class: 'in', id: id, rows: '2', disabled: !canWrite, style: 'width:100%;resize:vertical' }); ta.value = genText(g);
+        ta.addEventListener('input', function () { genEdit(g, ta.value); syncActs(); drawTry(); });
+        ta.addEventListener('change', function () { genEdit(g, genTidy(ta.value)); ta.value = genText(g); });
+        var also = GEN.parents(g).slice(GEN.isTop(g) ? 0 : 1), custom = genTidy(genText(g)) !== genTidy(GEN.BUILTIN[g] || '');
+        return h('div', { style: 'display:grid;grid-template-columns:minmax(140px,200px) 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line,rgba(255,255,255,.08))' }, [
+          h('div', {}, [h('label', { for: id, style: 'font-weight:' + (GEN.isTop(g) ? '700' : '600'), text: g }),
+            h('div', { class: 'note', text: n(cnt[g]) + ' titles' + (also.length ? ' · also ' + also.join(', ') : '') }),
+            custom ? h('button', { type: 'button', class: 'linkbtn', style: 'font-size:12px', text: 'Back to the built-in phrases', disabled: !canWrite, on: { click: function () { genEdit(g, GEN.BUILTIN[g] || ''); renderGenres(); } } }) : null]),
+          ta]);
+      });
+      main.appendChild(h('section', { class: 'card' }, [h('h2', { text: gr[0] })].concat(rows)));
+    });
+    main.appendChild(h('section', { class: 'card' }, [mkActs(false)]));
+  }
   var MAX_FEAT = 8, featNoteOpen = '';
   // Banner note: a short line of your own on a title's banner slide, until a date, in place of the automatic tag
   // (Out today, New trailer, New song, Streaming now; app/main.js heroNews). Stored on the title as bannerNote.
@@ -2867,7 +2997,7 @@ window.ReelAdmin = function (env) {
     return movies.find(function (m) { return m.id === k || slugOf(m) === k; }) ||
       movies.find(function (m) { return (m.data.slugHistory || []).indexOf(k) !== -1; }) || null;
   }
-  var PAGE_GROUP = { titles: 'titles', ottdates: 'titles', people: 'people', popular: 'people', banner: 'home', moviesbanner: 'home', tvbanner: 'home', rows: 'home', buttons: 'home',
+  var PAGE_GROUP = { titles: 'titles', ottdates: 'titles', people: 'people', popular: 'people', banner: 'home', moviesbanner: 'home', tvbanner: 'home', rows: 'home', buttons: 'home', genres: 'home',
     news: 'writing', blog: 'writing', lists: 'writing', messages: 'messages' }, LAST_IN_GROUP = {};
   // Writing tab: drafts waiting across News, Blog and Lists.
   function writeCountEl() {
@@ -2890,7 +3020,7 @@ window.ReelAdmin = function (env) {
     document.querySelectorAll('#asub .asubg').forEach(function (d) { d.hidden = d.getAttribute('data-g') !== grp; });
     var asub = $('asub'); if (asub) asub.hidden = !document.querySelector('#asub .asubg:not([hidden])');
     document.querySelectorAll('#asub a[data-p]').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('data-p') === sub ? 'page' : 'false'); });
-    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', messages: 'Messages', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
+    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
     document.title = names[page] + ' · Admin · MoodnFlix';
   }
   function resolveTitle() {
@@ -2904,7 +3034,7 @@ window.ReelAdmin = function (env) {
   }
   function route(sub) {
     var parts = String(sub || '').split('/').filter(Boolean);
-    featuredMode = false; pbMode = null; odMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; msgMode = false; newsMode = false; wantSlug = null;
+    featuredMode = false; pbMode = null; odMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; msgMode = false; newsMode = false; wantSlug = null;
     if (parts[0] === 'people' && parts[1]) { page = 'person'; personEdMode = true; var pk = personKey(decodeURIComponent(parts[1])); if (pk !== peWant) pe = null; peWant = pk; }
     else if (parts[0] === 'people') { page = 'people'; peopleMode = true; }
     else if (parts[0] === 'lists') { page = 'lists'; listsMode = true; var lw = (parts[1] || '').replace(/[^A-Za-z0-9-]/g, ''); if (lw !== lsWant) { lsEd = null; lsDirty = false; } lsWant = lw; }
@@ -2914,6 +3044,7 @@ window.ReelAdmin = function (env) {
     else if (parts[0] === 'movies-banner') { page = 'moviesbanner'; pbMode = 'movies'; }
     else if (parts[0] === 'home-rows' || parts[0] === 'categories') { page = 'rows'; rowsMode = true; }
     else if (parts[0] === 'buttons') { page = 'buttons'; btnMode = true; }
+    else if (parts[0] === 'genres') { page = 'genres'; genMode = true; }
     else if (parts[0] === 'ott-dates') { page = 'ottdates'; odMode = true; }
     else if (parts[0] === 'messages') { page = 'messages'; msgMode = true; }
     else if (parts[0] === 'news' || parts[0] === 'blog') { if (newsKind !== parts[0]) { newsEd = null; newsDirty = false; } newsKind = parts[0]; page = parts[0]; newsMode = true; newsWant = (parts[1] || '').replace(/[^A-Za-z0-9-]/g, ''); if (newsWant !== (newsEd && (newsEd.id || 'new'))) { newsEd = null; newsDirty = false; } }
@@ -4348,6 +4479,7 @@ window.ReelAdmin = function (env) {
     if (pbMode) { renderPageBanner(pbMode); return; }
     if (rowsMode) { renderRows(); return; }
     if (btnMode) { renderButtons(); return; }
+    if (genMode) { renderGenres(); return; }
     if (odMode) { renderOttDates(); return; }
     if (msgMode) { renderMessages(); return; }
     if (newsMode) { renderNews(); return; }
@@ -4857,6 +4989,15 @@ window.ReelAdmin = function (env) {
     newsCountEl(); lsCountEl(); writeCountEl(); if (newsMode && !newsDirty) renderNews();
     if (listsMode && !lsDirty) renderLists();
   }, function () { newsLoaded = true; newsErr = 'Stories can’t be read yet. Publish the latest firestore.rules in the Firebase console (Firestore › Rules).'; newsCountEl(); if (newsMode) renderNews(); });
+  db.doc('settings/genres').onSnapshot(function (snap) {
+    if (genWriting) return;
+    var d = snap.exists ? snap.data() : {}; genSaved = d && typeof d.phrases === 'object' ? d.phrases : {}; genLoaded = true;
+    if (!genDraft) { genApply(); if (genMode) renderGenres(); }
+  }, function () { genLoaded = true; });
+  db.collection('searchMisses').orderBy('at', 'desc').limit(2000).onSnapshot(function (snap) {
+    missDocs = snap.docs.map(function (x) { return { id: x.id, d: x.data() || {} }; }); missLoaded = true; missErr = '';
+    missCleanup(); renderGenCount(); if (genMode && !genDraft) renderGenres();
+  }, function () { missLoaded = true; missErr = 'Searches can’t be read yet. Publish the latest firestore.rules in the Firebase console (Firestore › Rules).'; if (genMode) renderGenres(); });
   db.doc('settings/buttons').onSnapshot(function (snap) {
     if (btnWriting) return;
     btnCfg = snap.exists ? snap.data() : {}; btnLoaded = true; renderBtnCount();

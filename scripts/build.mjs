@@ -25,7 +25,7 @@ import vm from 'node:vm';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'dist');
 // The "About" text for titles and people comes from the same file the app runs (app/about.js), so both say the same thing.
-const PRIVACY_UPDATED = '30 November 2026'; // change when the privacy policy text changes
+const PRIVACY_UPDATED = '1 December 2026'; // change when the privacy policy text changes
 const ABOUT = (() => { const w = {}; new Function('window', fs.readFileSync(path.join(ROOT, 'app', 'about.js'), 'utf8'))(w); return w.RS_ABOUT; })();
 const TODAY = new Date().toISOString().slice(0, 10);
 // Now playing (set in the admin panel): theatres | out | ott | direct. It decides a film's home page section, and
@@ -1482,8 +1482,10 @@ async function main() {
       '<li><b>Private, only you can see them:</b> your watchlist, the people you follow, your release reminders, your streaming apps and your “Not for me” list.</li></ul>' +
       '<h2>Messages you send us</h2>' +
       '<p>If you use the <a href="/contact">contact form</a>, we keep what you write, the email address you give and, if you’re signed in, your account ID, so we can reply and find your data if you ask about it. Only the MoodnFlix team can read messages.</p>' +
+      '<h2>Searches that find nothing</h2>' +
+      '<p>When a search on MoodnFlix finds no title, person or genre, we save the words that were typed, whether it was the main search or Browse, and the time. Nothing else is saved with them: not your account, your IP address or your device. We use them to make search understand more ways of asking for a film. Only the MoodnFlix team can see them, and we delete them within 90 days.</p>' +
       '<h2>Who else is involved</h2>' +
-      '<ul><li><b>Google Firebase</b> stores accounts, verdicts, reviews, lists and messages, and handles sign-in.</li>' +
+      '<ul><li><b>Google Firebase</b> stores accounts, verdicts, reviews, lists, messages and searches that found nothing, and handles sign-in.</li>' +
       '<li><b>Vercel</b> hosts the site. Like any web host, its servers see your IP address and the pages you request.</li>' +
       '<li><b>Cloudinary</b> serves posters and photos.</li>' +
       '<li><b>Google Analytics</b> measures visits to the site as described above. Google handles this data under its own privacy policy; you can block it with Google’s <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">opt-out browser add-on</a> or any tracker blocker, and the site works the same.</li>' +
@@ -1496,7 +1498,7 @@ async function main() {
       '<li>Remove titles from your watchlist, reminders and follows at any time.</li>' +
       '<li>Ask us to delete your account and everything stored with it, or to send you a copy, through the <a href="/contact">contact form</a>. Choose “Privacy or my data” as the topic. We aim to do it within 30 days.</li></ul>' +
       '<h2>How long we keep things</h2>' +
-      '<p>Your account data stays until you delete it or ask us to. Messages are kept until the matter is dealt with, and no longer than a year.</p>' +
+      '<p>Your account data stays until you delete it or ask us to. Messages are kept until the matter is dealt with, and no longer than a year. Searches that found nothing are deleted within 90 days.</p>' +
       '<h2>Changes</h2>' +
       '<p>When this policy changes, the date at the top changes too. For significant changes, we’ll say so on the home page.</p>';
     writeHub('privacy.html', { title: 'Privacy Policy | MoodnFlix', description: 'What MoodnFlix collects, why, who else is involved, and how to see, change or delete your information.', canonical: '/privacy', ogPath: '/privacy', route: 'privacy', body,

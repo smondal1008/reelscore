@@ -124,10 +124,29 @@
   function stem(w) { return w.length > 4 && /ies$/.test(w) ? w.slice(0, -3) + 'y' : w.length > 5 && /oes$/.test(w) ? w.slice(0, -2) : w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w; }
   function key(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(FILLER, ' ').split(' ').filter(Boolean).map(stem).join(' '); }
   var NAMEKEYS = {}; all.forEach(function (g) { NAMEKEYS[key(g)] = 1; }); // a phrase that is another genre's own name ("comedy series" → comedy) is left out
-  var CANDS = all.map(function (g) {
-    var own = key(g), list = [g].concat(String(PHRASES[g] || '').split(',')).map(key).filter(function (c) { return c && (c === own || !NAMEKEYS[c]); });
-    return [g, list.filter(function (c, i) { return list.indexOf(c) === i; })];
-  });
+  var CANDS = [];
+  function buildCands() {
+    CANDS = all.map(function (g) {
+      var own = key(g), list = [g].concat(String(PHRASES[g] || '').split(',')).map(key).filter(function (c) { return c && (c === own || !NAMEKEYS[c]); });
+      return [g, list.filter(function (c, i) { return list.indexOf(c) === i; })];
+    });
+  }
+  buildCands();
+  // Phrases edited in Admin › Home page › Genres (settings/genres) replace the built-in ones, genre by genre; a genre
+  // the admin hasn't saved keeps the list above. Unknown genre names are ignored.
+  var BUILTIN = {}; Object.keys(PHRASES).forEach(function (g) { BUILTIN[g] = PHRASES[g]; });
+  function setPhrases(map) {
+    var next = {}; Object.keys(BUILTIN).forEach(function (g) { next[g] = BUILTIN[g]; });
+    Object.keys(map || {}).forEach(function (g) { if (all.indexOf(g) !== -1 && typeof map[g] === 'string') next[g] = map[g]; });
+    PHRASES = next; G.PHRASES = next; buildCands();
+  }
+  // Phrase keys found under more than one genre: { key: [genre, genre] }.
+  function clashes() {
+    var by = {}, out = {};
+    CANDS.forEach(function (gc) { gc[1].forEach(function (c) { (by[c] = by[c] || []).push(gc[0]); }); });
+    Object.keys(by).forEach(function (c) { if (by[c].length > 1) out[c] = by[c]; });
+    return out;
+  }
   // The genres a search box text best matches, best first, at most `max` (default 2). Exact phrase beats a phrase that
   // starts with what was typed (4+ letters), which beats a phrase found inside a longer text ("dark comedy in tamil").
   function match(text, max) {
@@ -149,6 +168,6 @@
     return out.filter(function (x) { return x[1] >= Math.min(best, best >= 1000 ? 1000 : best); }).slice(0, max || 2).map(function (x) { return x[0]; });
   }
 
-  var G = { TOP: TOP, FINE: FINE, ALL: all, PHRASES: PHRASES, tops: tops, under: under, orphans: orphans, isTop: isTop, parents: parents, parts: parts, has: has, match: match, key: key };
+  var G = { TOP: TOP, FINE: FINE, ALL: all, PHRASES: PHRASES, BUILTIN: BUILTIN, tops: tops, under: under, orphans: orphans, isTop: isTop, parents: parents, parts: parts, has: has, match: match, key: key, setPhrases: setPhrases, clashes: clashes };
   if (typeof module !== 'undefined' && module.exports) module.exports = G; else root.MNF_GENRES = G;
 })(typeof window !== 'undefined' ? window : this);

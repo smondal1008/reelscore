@@ -53,6 +53,15 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // Searches that found nothing: anyone can add one (the text, where, when; nothing else); only admins read or clear.
+    match /searchMisses/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['q', 'where', 'at'])
+        && request.resource.data.q is string && request.resource.data.q.size() >= 3 && request.resource.data.q.size() <= 60
+        && request.resource.data.where in ['top', 'browse']
+        && request.resource.data.at is string && request.resource.data.at.size() <= 40;
+      allow read, delete: if isAdmin();
+    }
+
     // Cloudinary upload settings: only admins can read. You create this doc in the console.
     match /private/{id} {
       allow read: if isAdmin();
