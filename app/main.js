@@ -7018,13 +7018,24 @@
     var lab = tasteWord;
     var join = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; };
     var must = 0, vv = S.verdicts[S.uid] && S.verdicts[S.uid].v || {}; Object.keys(vv).forEach(function (id) { if (vv[id] === 'a') must++; });
-    var faces = (S.mine.faces || []).length, parts = [];
-    if (ts.langs.length) parts.push('You watch ' + join(ts.langs));
-    if (ts.love.length) parts.push((parts.length ? '' : 'You ') + 'love ' + join(ts.love.slice(0, 3).map(lab)));
-    if (ts.nope.length) parts.push((parts.length ? '' : 'You ') + 'skip ' + join(ts.nope.slice(0, 3).map(lab)));
-    var line = parts.length ? parts.join(', ').replace(/, (love|skip)/g, function (m, w, i, s) { return (s.indexOf(', love') !== -1 && w === 'skip' ? ', and ' : ', ') + w; }) + '.' : 'You haven’t told us much yet. Edit to add some.';
+    var faces = (S.mine.faces || []).length, pieces = [];
+    if (ts.langs.length) pieces.push(['watch ', join(ts.langs)]);
+    if (ts.love.length) pieces.push(['love ', join(ts.love.slice(0, 3).map(lab))]);
+    if (ts.nope.length) pieces.push(['skip ', join(ts.nope.slice(0, 3).map(lab))]);
+    var line = h('p', { class: 'tsline' });
+    if (!pieces.length) line.textContent = 'You haven’t told us much yet. Edit to add some.';
+    else {
+      line.appendChild(document.createTextNode('You '));
+      pieces.forEach(function (x, i) {
+        if (i) line.appendChild(document.createTextNode(i === pieces.length - 1 && pieces.length > 2 ? ', and ' : ', '));
+        line.appendChild(document.createTextNode(x[0])); line.appendChild(h('span', { class: 'tshl', text: x[1] }));
+      });
+      line.appendChild(document.createTextNode('.'));
+    }
+    var chipRow = h('div', { class: 'tstags' }, ts.love.map(function (k) { return h('span', { class: 'tstag love' }, [icon('heart', 14), tasteChip(k)[1]]); })
+      .concat(ts.nope.map(function (k) { return h('span', { class: 'tstag skip' }, [icon('eyeoff', 14), tasteChip(k)[1]]); })));
     var edit = h('button', { type: 'button', class: 'tsedit', text: 'Edit' }); edit.addEventListener('click', function () { ts.step = 0; tsDraw(); });
-    body.appendChild(h('div', { class: 'tssum' }, [h('p', { class: 'tsline', text: line }), edit]));
+    body.appendChild(h('div', { class: 'tssum' }, [h('div', { class: 'tssumin' }, [line, chipRow.children.length ? chipRow : null]), edit]));
     body.appendChild(h('div', { class: 'tsstats' }, [h('div', {}, [h('b', { text: String(must) }), h('span', { text: 'Must watch' })]), h('div', {}, [h('b', { text: String(faces) }), h('span', { text: 'following' })]), h('div', {}, [h('b', { text: String(myVerdCount()) }), h('span', { text: 'rated' })])]));
     var picks = tastePicks(5);
     body.appendChild(h('div', { class: 'tslab', text: picks.length ? 'Picked for you' : 'Rate or follow a few more and your picks will show up here.' }));
