@@ -6819,7 +6819,7 @@
   }
 
   // The 4-step setup. One full-screen overlay for phone and desktop; every step can be skipped.
-  var TS_STEPS = [['Rate films you’ve seen', 'Tap a verdict on films you know. Skip any you haven’t seen.'], ['What are you into?', 'Tap once for love, twice for “not for me”.'], ['Who do you watch for?', 'Follow actors and directors. We’ll put their new films in your picks.'], ['Your taste', 'Here’s what we’ve got. You can change any of it later.']];
+  var TS_STEPS = [['Rate films you’ve seen', 'Popular films that are already out. Tap a verdict, or the eye if you haven’t seen it. The card flips to the next film.'], ['What are you into?', 'Tap once for love, twice for “not for me”.'], ['Who do you watch for?', 'Follow actors and directors. We’ll put their new films in your picks.'], ['Your taste', 'Here’s what we’ve got. You can change any of it later.']];
   function myVerdCount() { return S.uid && S.verdicts[S.uid] ? Object.keys(S.verdicts[S.uid].v || {}).length : 0; }
   function tsLangChoices() {
     var n = {}; S.movies.forEach(function (m) { if (isTv(m) || !released(m)) return; var l = langOf(m.data); if (l) n[l] = (n[l] || 0) + 1; });
@@ -6937,7 +6937,6 @@
     });
     var more = h('button', { type: 'button', class: 'btn', text: 'Show me other films' }); more.addEventListener('click', function () { ts.shown = null; fill(); });
     body.appendChild(h('div', { class: 'tslab', text: 'Languages you watch' })); body.appendChild(langs);
-    body.appendChild(h('p', { class: 'note tsnote', text: 'Popular films that are already out. Tap a verdict, or the eye if you haven’t seen it, and the card flips to the next film.' }));
     body.appendChild(grid); body.appendChild(strip); drawLog(); setCount(); fill();
     body.appendChild(h('div', { class: 'tsrow' }, [count, more]));
   }

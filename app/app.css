@@ -1968,7 +1968,9 @@ body.tsopen { overflow: hidden; }
 .tsposter { display: block; aspect-ratio: 2 / 3; border-radius: 10px; background-size: cover; background-position: center; background-color: var(--panel2); }
 .tsft { font-size: 13px; font-weight: 700; margin-top: 8px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .tsfy { font-size: 12px; margin-bottom: 6px; }
-.tsvs { display: flex; flex-direction: column; gap: 5px; margin-top: auto; }
+.tsvs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: auto; }
+.tsvs .tsv, .tsvs .tseye { width: 100%; min-width: 0; height: 36px; padding: 0; }
+@media (max-width: 699px) { .tsvs { grid-template-columns: repeat(2, 1fr); } }
 .tsv { height: 34px; border-radius: 17px; border: 1px solid var(--line2); background: var(--panel2); font-size: 12px; font-weight: 700; cursor: pointer; }
 .tsv:hover { border-color: var(--muted); }
 .tsv.on { background: var(--accent); border-color: var(--accent); color: #0B0A0F; }
