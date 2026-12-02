@@ -1929,12 +1929,22 @@
     ]);
   }
   // A poster-style person card (People page and home row); film adds the In cinemas tag and "in <film>".
+  // Admin only: people whose page is indexed at the last deploy (/indexed-people.json); the rest get a "Not in Google" tag on People cards.
+  function loadIdxPeople() {
+    if (S.idxPeople || S.idxLoading || !seeN()) return; S.idxLoading = true;
+    fetch('/indexed-people.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (a) {
+      S.idxLoading = false; if (!a) return; S.idxPeople = {}; a.forEach(function (k) { S.idxPeople[k] = 1; });
+      if (S.route === 'people' || S.route === 'home') render(true);
+    }).catch(function () { S.idxLoading = false; });
+  }
   function personCard(p, film, cls) {
+    loadIdxPeople();
     var ph = personPhotoUrl(p.name), lg = p.main.join(' · ') || (p.acting ? 'Acting' : 'Behind the camera');
     return h('a', { class: cls, href: personUrl(p.name), 'aria-label': p.name + (film ? ', in ' + film : '') + (seeN() ? ', ' + p.n + (p.n === 1 ? ' title' : ' titles') : '') }, [
       h('span', { class: 'ppt', style: ph ? '' : 'background:linear-gradient(160deg,' + (PLT[p.main[0]] || '#1E1B27') + ',#15131B)' }, [
         ph ? h('img', { src: ph, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'ppi', 'aria-hidden': 'true', text: initials(p.name) }),
         film ? h('span', { class: 'pptag', text: 'In cinemas' }) : null,
+        seeN() && S.idxPeople && !S.idxPeople[p.slug] ? h('span', { class: 'ppg', title: 'This person page is not indexed by Google yet', text: 'Not in Google' }) : null,
         seeN() ? h('span', { class: 'ppn', text: p.n + (p.n === 1 ? ' title' : ' titles') }) : null
       ]),
       h('span', { class: 'ppname', text: p.name }),

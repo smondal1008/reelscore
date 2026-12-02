@@ -2124,5 +2124,6 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 
 /* Stars in cinemas now (home row) and the In cinemas tag */
 .srow .ppc{flex:0 0 170px}
-.pptag{position:absolute;left:8px;bottom:8px;background:rgba(15,13,20,.82);color:#E9C46A;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;letter-spacing:.2px}
+.pptag{position:absolute;left:8px;top:8px;background:rgba(15,13,20,.82);color:#E9C46A;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;letter-spacing:.2px}
 .ppl b{font-weight:600;color:inherit}
+.ppg{position:absolute;right:8px;top:8px;background:#3a2a0a;color:#F5C969;border:1px solid #6b4d12;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px}
