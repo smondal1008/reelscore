@@ -5146,7 +5146,7 @@
   // its link (d.platform / d.platformUrl) still count: any service named there that the list doesn't have becomes a Stream row.
   var WW_RENT = /^(rent|buy|rent or buy)$/i;
   var BOOK_TILE = { bookmyshow: ['BMS', '#C4242B', '#fff'], district: ['D', '#F4F1EA', '#0B0A0F'], 'pvr inox': ['PVR', '#F5C518', '#0B0A0F'], ticketnew: ['TN', '#E2231A', '#fff'] };
-  var BOOK_LOGO = { bookmyshow: '/app/plat/bookmyshow.png' };
+  var BOOK_LOGO = { bookmyshow: '/app/plat/bookmyshow.png', district: '/app/plat/district.png', 'pvr inox': '/app/plat/pvr-inox.png', ticketnew: '/app/plat/ticketnew.png' };
   function bookTile(p) {
     var lg = BOOK_LOGO[String(p || '').toLowerCase()];
     if (lg) return h('span', { class: 'c wtile logo', 'aria-hidden': 'true', style: 'background:none;border:0' }, [h('img', { src: lg, alt: '', width: 44, height: 44, loading: 'lazy', decoding: 'async' })]);
