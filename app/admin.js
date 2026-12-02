@@ -1684,18 +1684,27 @@ window.ReelAdmin = function (env) {
         h('a', { class: 'btn primary', href: '/admin/' + newsKind + '/new', text: K.newBtn, style: 'text-decoration:none' + (canWrite ? '' : ';pointer-events:none;opacity:.5') })]),
       h('div', { class: 'note', text: newsErr ? newsErr : !newsLoaded ? 'Loading…' : mine.length ? pub + ' published, ' + (mine.length - pub) + ' draft' + (mine.length - pub === 1 ? '' : 's') + '. Published ' + K.ones + ' show on ' + K.base + ' at once; their pages reach Google after the next deploy.' : 'No ' + K.ones + ' yet. Write the first one.' })
     ]));
+    var rows = h('section', { class: 'card nlist' });
     mine.slice().sort(function (a, b) { return String(b.data.publishedAt || b.data.updatedAt || '').localeCompare(String(a.data.publishedAt || a.data.updatedAt || '')); }).forEach(function (x) {
-      var d = x.data, live = d.status === 'published';
-      main.appendChild(h('section', { class: 'card', style: 'display:flex;gap:14px;align-items:center;flex-wrap:wrap' }, [
-        h('div', { style: 'flex:1 1 300px;min-width:0' }, [
-          h('a', { href: '/admin/' + newsKind + '/' + x.id, style: 'font-weight:600;font-size:16px;color:inherit', text: d.title || '(No headline)' }),
-          h('div', { class: 'note', text: (live ? 'Published ' + newsWhen(d.publishedAt) : 'Draft · last saved ' + newsWhen(d.updatedAt)) + ' · ' + K.base + '/' + (d.slug || '…') + ((d.titles || []).length ? ' · ' + d.titles.length + ' title' + (d.titles.length === 1 ? '' : 's') : '') })
+      var d = x.data, live = d.status === 'published', nt = (d.titles || []).length, edit = '/admin/' + newsKind + '/' + x.id;
+      rows.appendChild(h('div', { class: 'nrow' }, [
+        h('div', { class: 'nmain' }, [
+          h('a', { class: 'ntitle', href: edit, text: d.title || '(No headline)' }),
+          h('div', { class: 'nmeta' }, [
+            h('span', { class: 'npill ' + (live ? 'on' : 'off'), text: live ? 'Published' : 'Draft' }),
+            d.topic ? h('span', { class: 'npill topic', text: d.topic }) : null,
+            h('span', { text: live ? newsWhen(d.publishedAt) : 'Saved ' + newsWhen(d.updatedAt) }),
+            nt ? h('span', { text: nt + (nt === 1 ? ' title' : ' titles') }) : null,
+            h('span', { class: 'nslug', text: K.base + '/' + (d.slug || '…') })
+          ])
         ]),
-        h('span', { class: 'ntag', style: 'padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;background:' + (live ? 'rgba(46,204,113,.18);color:#7BE0A4' : 'rgba(255,255,255,.08);color:var(--muted)'), text: live ? 'Published' : 'Draft' }),
-        live ? h('a', { class: 'btn', href: K.base + '/' + d.slug, target: '_blank', rel: 'noopener', text: 'View ↗', style: 'text-decoration:none' }) : null,
-        h('a', { class: 'btn', href: '/admin/' + newsKind + '/' + x.id, text: 'Edit', style: 'text-decoration:none' })
+        h('div', { class: 'nact' }, [
+          live ? h('a', { class: 'btn', href: K.base + '/' + d.slug, target: '_blank', rel: 'noopener', text: 'View ↗' }) : null,
+          h('a', { class: 'btn', href: edit, text: 'Edit' })
+        ])
       ]));
     });
+    if (mine.length) main.appendChild(rows);
   }
   function renderNewsEditor(main) {
     var K = NK[newsKind], E = newsEd, d = E.d, live = d.status === 'published', wasLive = !!(E.id && (newsDocs.filter(function (x) { return x.id === E.id; })[0] || { data: {} }).data.publishedAt);
