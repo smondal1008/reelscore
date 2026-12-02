@@ -17,6 +17,8 @@
   window.gtag = function () { window.dataLayer.push(arguments); };
   window.gtag('js', new Date());
   window.gtag('config', ID);
+  // Custom events: window.mfTrack(name, params). Parameters are short labels and ids, never personal details.
+  window.mfTrack = function (name, params) { try { if (!window[off]) window.gtag('event', name, params || {}); } catch (e) {} };
   var s = document.createElement('script');
   s.async = true;
   s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;

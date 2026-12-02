@@ -265,11 +265,13 @@
       else toast('Couldn’t save. Try again.');
     });
   }
+  function trk(n, o) { try { if (window.mfTrack) window.mfTrack(n, o || {}); } catch (e) {} }
   function needUser() { if (!S.db || !S.uid) { if (window.reelSignIn) window.reelSignIn('Sign in to do that'); else toast('Sign in to do that.'); return false; } return true; }
   function setVerdict(mid, val) {
     if (!needUser() || writing.v || !verdictsReady()) return;
     var cur = clone(S.verdicts[S.uid] || { v: {} }); cur.v = cur.v || {};
     if (cur.v[mid] === val) delete cur.v[mid]; else cur.v[mid] = val;
+    trk('verdict_set', { title_id: mid, verdict: cur.v[mid] || 'cleared', source: S.ts ? 'taste_setup' : S.route });
     cur.at = new Date().toISOString();
     S.verdicts[S.uid] = cur;
     // When each title was rated (for My List > Your verdicts, newest first). Kept in your private list document, one
@@ -492,12 +494,14 @@
     // are separate choices (take it off the watchlist with the ✓ button).
     if (i === -1) { S.mine.reminders.push(id); if (w === -1) S.mine.watchlist.push(id); }
     else S.mine.reminders.splice(i, 1);
+    trk(i === -1 ? 'reminder_set' : 'reminder_remove', { title_id: id, source: S.route });
     render(); saveMine(i === -1 ? (w === -1 ? 'Reminder set and added to your watchlist' : 'Reminder set') : 'Reminder removed. It’s still on your watchlist');
   }
   function toggleList(id) {
     if (!needUser()) return;
     var i = S.mine.watchlist.indexOf(id);
     if (i === -1) S.mine.watchlist.push(id); else S.mine.watchlist.splice(i, 1);
+    trk(i === -1 ? 'watchlist_add' : 'watchlist_remove', { title_id: id, source: S.route });
     // On home, flip the + / ✓ buttons in place rather than redrawing every row (which made the page flicker).
     if (S.route === 'home' && S.lastDrawn === 'home:') { patchListButtons(); if (i !== -1) myListSwap(id); } else render();
     saveMine(i === -1 ? 'Added to your watchlist' : 'Removed from your watchlist');
@@ -861,6 +865,13 @@
     if (S.adminApi && S.route === 'admin' && !S.adminApi.canLeave(href)) return;
     S.popped = false; history.pushState(null, '', href); S.pushed = true; parseRoute();
   }
+  // Streaming "Watch on …" links (they open in a new tab) are counted as watch_click.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[target="_blank"]'); if (!a) return;
+    var t = (a.getAttribute('aria-label') || '') + ' ' + a.textContent;
+    if (!/\bwatch\b/i.test(t)) return;
+    trk('watch_click', { platform: ((a.textContent.match(/Watch on (.+)/) || [])[1] || (a.getAttribute('aria-label') || '').replace(/^.* on /, '')).slice(0, 40), source: S.route });
+  }, true);
   // Same-site links navigate without a page reload.
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -2152,6 +2163,7 @@
     // A video you open yourself starts full size, unless the mini player is already showing: then it plays there.
     if (!keepMini && !(S.tov && S.tovMini)) S.tovMini = false;
     var st = startAt > 1 ? Math.floor(startAt) : 0;
+    trk('video_open', { title_id: m.id, video_type: x.seg || '', video_title: x.title || '', source: S.route });
     closeTrailerOverlay();
     var d = m.data, media;
     if (x.yt) media = h('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + x.yt + '?autoplay=1&rel=0&playsinline=1&modestbranding=1&enablejsapi=1' + (st ? '&start=' + st : '') + '&origin=' + encodeURIComponent(location.origin), title: d.title + ' · ' + x.title,
@@ -3931,7 +3943,7 @@
   // Missing film = add, the rest = other with the kind at the start of the message.
   var FB_TYPES = [['correction', 'Wrong info'], ['add', 'Missing film or show'], ['broken', 'Something\u2019s broken'], ['idea', 'An idea'], ['other', 'Other']];
   function fixRow(o) {
-    return h('div', { class: 'fixrow' }, [h('button', { type: 'button', class: 'linkbtn', on: { click: function () { openFeedback({ type: 'correction', m: o.m, person: o.person, path: o.path }); } } },
+    return h('div', { class: 'fixrow' }, [h('button', { type: 'button', class: 'linkbtn', on: { click: function () { trk('suggest_fix_open', { source: S.route }); openFeedback({ type: 'correction', m: o.m, person: o.person, path: o.path }); } } },
       [icon('flag', 15), h('span', { text: 'Something wrong here? Suggest a fix' })])]);
   }
   function openFeedback(o) {
@@ -4187,7 +4199,7 @@
             playBtn,
             playing ? h('button', { type: 'button', class: 'roundadd', id: 'tMute', 'aria-label': S.tplay.muted ? 'Unmute' : 'Mute', text: S.tplay.muted ? '🔇' : '🔊', on: { click: toggleTitleMute } }) : null,
             listBtn(m),
-            playing ? null : h('button', { type: 'button', class: 'btn lg glass', on: { click: function () { copyText(shareText(m), 'Copied a link-ready message'); } } }, ['Share'])
+            playing ? null : h('button', { type: 'button', class: 'btn lg glass', on: { click: function () { trk('share', { content_type: 'title', title_id: m.id, method: 'copy_link' }); copyText(shareText(m), 'Copied a link-ready message'); } } }, ['Share'])
           ])
         ])
       ])
@@ -4341,6 +4353,7 @@
     return a.length <= 60 ? a : a.replace(/ \| MoodnFlix$/, '');
   }
   function shareVideo(m, v, url) {
+    trk('share', { content_type: 'video', title_id: m.id, method: navigator.share ? 'native' : 'copy_link' });
     var full = location.origin + url, text = videoName(m, v) + (v.seg === 'song' ? ' · ' + m.data.title : '') + ' on MoodnFlix';
     if (navigator.share) { try { navigator.share({ title: text, text: text, url: full }).catch(function () {}); return; } catch (e) {} }
     copyText(full, 'Link copied');
@@ -5911,7 +5924,7 @@
     var qIn = h('input', { class: 'in', id: 'bQ', type: 'search', placeholder: 'Titles, cast, directors or genres', autocomplete: 'off' }); qIn.value = B.q;
     var qt = null;
     // Search once typing has paused (phones type slower than a desktop, so 250ms fired between letters).
-    var qComp = false, qRun = function () { clearTimeout(qt); if (qIn.value !== B.q) go({ q: qIn.value }, 'q'); };
+    var qComp = false, qRun = function () { clearTimeout(qt); if (qIn.value !== B.q) { if (qIn.value.trim()) trk('search', { search_term: qIn.value.trim().slice(0, 60), where: 'browse' }); go({ q: qIn.value }, 'q'); } };
     qIn.addEventListener('compositionstart', function () { qComp = true; });
     qIn.addEventListener('compositionend', function () { qComp = false; clearTimeout(qt); if (!qMobile()) qt = setTimeout(qRun, 700); });
     // On phones the box searches only on Enter / the keyboard's Search key (or when cleared); on desktop it still waits for a pause.
@@ -6698,7 +6711,7 @@
   sq.addEventListener('compositionstart', function () { sqComp = true; });
   sq.addEventListener('compositionend', function () { sqComp = false; clearTimeout(sqTmr); sqTmr = setTimeout(drawResults, 250); });
   sq.addEventListener('input', function () { clearTimeout(sqTmr); if (!sq.value.trim()) { drawResults(); return; } if (sqComp) return; sqTmr = setTimeout(drawResults, 250); });
-  sq.addEventListener('keydown', function (e) { if (e.key === 'Escape') { clearTimeout(sqTmr); sq.value = ''; drawResults(); } if (e.key === 'Enter') { clearTimeout(sqTmr); drawResults(); var a = res.querySelector('a'); if (a) { go(a.getAttribute('href')); sq.value = ''; drawResults(); } } });
+  sq.addEventListener('keydown', function (e) { if (e.key === 'Escape') { clearTimeout(sqTmr); sq.value = ''; drawResults(); } if (e.key === 'Enter') { clearTimeout(sqTmr); if (sq.value.trim()) trk('search', { search_term: sq.value.trim().slice(0, 60), where: 'top_bar' }); drawResults(); var a = res.querySelector('a'); if (a) { go(a.getAttribute('href')); sq.value = ''; drawResults(); } } });
   document.addEventListener('click', function (e) { if (!e.target.closest('.navr')) res.hidden = true; });
 
   // ---------- admin ----------
@@ -6982,6 +6995,7 @@
     S.mine.faces = S.mine.faces || [];
     var i = S.mine.faces.indexOf(slug), nm = faceName(slug);
     if (i === -1) S.mine.faces.push(slug); else S.mine.faces.splice(i, 1);
+    trk(i === -1 ? 'follow_person' : 'unfollow_person', { person: slug, source: S.route });
     saveMine(i === -1 ? 'Following ' + nm : 'Unfollowed ' + nm);
     return true;
   }
@@ -7107,6 +7121,7 @@
   }
   function tsClose(how, dest) {
     var ts = S.ts; if (!ts) return;
+    trk('taste_setup', { outcome: how });
     if (how === 'skipped' || how === 'done') tsSave(how === 'done');
     document.removeEventListener('keydown', ts.key);
     if (ts.el.parentNode) ts.el.parentNode.removeChild(ts.el);

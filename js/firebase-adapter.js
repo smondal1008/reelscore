@@ -204,20 +204,20 @@ async function start() {
       try { cred = await gisCredential(); }
       catch (e) { if (e && e.gisCancelled) { const c = new Error('closed'); c.code = 'auth/popup-closed-by-user'; throw c; } console.info('Google account chooser not shown, using the popup:', e && e.message); }
       if (cred) {
-        try { await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(cred)); return; }
+        try { await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(cred)); if (window.mfTrack) window.mfTrack('login', { method: 'google_onetap' }); return; }
         catch (e) { console.warn(e); signInFailed(); throw e; }
       }
     }
     const p = provider === 'apple' ? new A.OAuthProvider('apple.com') : new A.GoogleAuthProvider();
     if (provider === 'apple') { p.addScope('email'); p.addScope('name'); }
-    try { await A.signInWithPopup(auth, p); }
+    try { await A.signInWithPopup(auth, p); if (window.mfTrack) window.mfTrack('login', { method: provider === 'apple' ? 'apple' : 'google' }); }
     catch (e) {
       if (/popup-blocked|operation-not-supported/.test(e.code || '')) await A.signInWithRedirect(auth, p);
       else { console.warn(e); if (!/popup-closed|cancelled-popup-request/.test(e.code || '')) signInFailed(); throw e; }
     }
   };
   providerSignIn = signInWith; signInReady(signInWith);
-  window.reelSignOut = () => { setFlag(false); return A.signOut(auth); };
+  window.reelSignOut = () => { if (window.mfTrack) window.mfTrack('logout'); setFlag(false); return A.signOut(auth); };
   // The Sign in button usually went up before Firebase loaded (below): signed in, it goes; signed out after all, it comes back.
   if (user) { const b = document.getElementById('authBtn'); if (b) b.remove(); } else mountAuthUi();
 
