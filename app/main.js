@@ -5794,8 +5794,11 @@
     // Search once typing has paused (phones type slower than a desktop, so 250ms fired between letters).
     var qComp = false, qRun = function () { clearTimeout(qt); if (qIn.value !== B.q) go({ q: qIn.value }, 'q'); };
     qIn.addEventListener('compositionstart', function () { qComp = true; });
-    qIn.addEventListener('compositionend', function () { qComp = false; clearTimeout(qt); qt = setTimeout(qRun, 700); });
-    qIn.addEventListener('input', function () { clearTimeout(qt); if (qComp) return; qt = setTimeout(qRun, qIn.value ? 700 : 0); });
+    qIn.addEventListener('compositionend', function () { qComp = false; clearTimeout(qt); if (!qMobile()) qt = setTimeout(qRun, 700); });
+    // On phones the box searches only on Enter / the keyboard's Search key (or when cleared); on desktop it still waits for a pause.
+    var qMobile = function () { return window.matchMedia && window.matchMedia('(max-width: 760px)').matches; };
+    qIn.setAttribute('enterkeyhint', 'search');
+    qIn.addEventListener('input', function () { clearTimeout(qt); if (qComp) return; if (qMobile() && qIn.value) return; qt = setTimeout(qRun, qIn.value ? 700 : 0); });
     qIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') qRun(); });
     qIn.addEventListener('search', qRun);
     head.appendChild(h('div', { class: 'field bq' }, [h('label', { class: 'l', for: 'bQ', text: 'Search in Browse' }), qIn]));
