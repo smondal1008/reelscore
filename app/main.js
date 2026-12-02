@@ -850,11 +850,16 @@
     S.rtab = 'all';
     render(true);
     window.scrollTo(0, 0);
+    if (S.popped && S.route === 'people' && S.pplSpot && S.pplSpot.url === location.pathname + location.search) {
+      var y = S.pplSpot.y, put = function () { window.scrollTo(0, y); };
+      put(); setTimeout(put, 60); setTimeout(put, 400); setTimeout(put, 1200);
+    }
+    S.popped = false;
   }
   function go(href) {
     if (href === location.pathname + location.search) { window.scrollTo(0, 0); return; }
     if (S.adminApi && S.route === 'admin' && !S.adminApi.canLeave(href)) return;
-    history.pushState(null, '', href); S.pushed = true; parseRoute();
+    S.popped = false; history.pushState(null, '', href); S.pushed = true; parseRoute();
   }
   // Same-site links navigate without a page reload.
   document.addEventListener('click', function (e) {
@@ -867,9 +872,12 @@
       var sec = a.closest('.view section[aria-label]'), row = sec && sec.querySelector('.rowx');
       S.homeSpot = sec ? { label: sec.getAttribute('aria-label'), left: row ? row.scrollLeft : 0 } : null;
     }
+    // From the People list to a person: remember where the list was scrolled to, so Back returns to the same spot.
+    if (S.route === 'people' && /^\/person\//.test(href)) S.pplSpot = { url: location.pathname + location.search, y: window.pageYOffset };
     e.preventDefault(); go(href);
   });
   window.addEventListener('popstate', function () {
+    S.popped = true;
     if (S.adminApi && S.route === 'admin' && S.lastPath && location.pathname !== S.lastPath && !S.adminApi.canLeave()) { history.pushState(null, '', S.lastPath); return; }
     parseRoute();
   });
