@@ -5647,15 +5647,14 @@
     var popSet = {}; pinned.concat(auto).forEach(function (p) { popSet[p.slug] = 1; });
     // "All Cast & Crew" and "Behind the camera" are hidden (owner's call); a saved choice of either falls back to Popular.
     if (P.role === 'All' || P.role === 'Behind the camera' || (P.role === 'Popular' && !seeN())) P.role = 'Female actors';
-    var ptabs = (h('div', { class: 'ptabs', role: 'group', 'aria-label': 'Show' }, (seeN() ? ['Female actors', 'Male actors', 'Acting', 'Popular'] : ['Female actors', 'Male actors', 'Acting']).map(function (r) {
-      return h('button', { type: 'button', class: 'ptab', 'aria-pressed': String(P.role === r), text: { All: 'All Cast & Crew', Acting: 'All Actors' }[r] || r, on: { click: function () { P.role = r; P.page = 1; render(true); } } });
+    var ptabs = (h('div', { class: 'ptabs', role: 'group', 'aria-label': 'Show' }, (seeN() ? ['Female actors', 'Male actors', 'Acting', 'Cinemas', 'Popular'] : ['Female actors', 'Male actors', 'Acting', 'Cinemas']).map(function (r) {
+      return h('button', { type: 'button', class: 'ptab', 'aria-pressed': String(r === 'Cinemas' ? !!P.now : (!P.now && P.role === r)), text: { All: 'All Cast & Crew', Acting: 'All Actors', Cinemas: 'In cinemas now' }[r] || r, on: { click: function () { if (r === 'Cinemas') P.now = true; else { P.now = false; P.role = r; } P.page = 1; render(true); } } });
     })));
     var q = h('input', { id: 'pplQ', class: 'in', type: 'search', placeholder: 'Search by name', autocomplete: 'off' }); q.value = P.q;
     var srt = h('select', { class: 'in', id: 'pplSort', 'aria-label': 'Sort by' }, [['popular', 'Most popular'], ['titles', 'Most titles'], ['recent', 'Most recent work'], ['az', 'A–Z']].map(function (o) { return h('option', { value: o[0], text: 'Sort: ' + o[1], selected: o[0] === P.sort }); }));
     srt.addEventListener('change', function () { P.sort = srt.value; P.page = 1; srt.blur(); render(true); });
     q.setAttribute('aria-label', 'Search by name');
     w.appendChild(h('div', { class: 'prow1' }, [ptabs, h('div', { class: 'pbar' }, [q, srt])]));
-    if (P.now) w.appendChild(h('div', { class: 'plangs' }, [h('button', { type: 'button', class: 'chip', 'aria-pressed': 'true', 'aria-label': 'Remove the In cinemas now filter', text: '▶ In cinemas now ✕', on: { click: function () { P.now = false; P.page = 1; history.replaceState(null, '', '/people'); render(true); } } })]));
     var lkeys = Object.keys(langs).sort(function (a, b) { return langs[b] - langs[a] || a.localeCompare(b); });
     w.appendChild(h('div', { class: 'plangs', role: 'group', 'aria-label': 'Language' }, [['', 'All']].concat(lkeys.map(function (l) { return [l, l]; })).map(function (o) {
       return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(P.lang === o[0]), text: o[1], on: { click: function () { P.lang = o[0]; P.page = 1; render(true); } } });
@@ -5666,11 +5665,13 @@
     function fill() {
       var needle = P.q.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
       var list = all.filter(function (p) {
+        if (P.now) { if (!p.acting) return false; } else {
         if (P.role === 'Popular' && !popSet[p.slug]) return false;
         if (P.role === 'Male actors' && !(p.acting && p.gender === 'Male')) return false;
         if (P.role === 'Female actors' && !(p.acting && p.gender === 'Female')) return false;
         if (P.role === 'Acting' && !p.acting) return false;
         if (P.role === 'Behind the camera' && !p.crew) return false;
+        }
         if (P.now && !cin[p.slug]) return false;
         if (P.lang && p.main.indexOf(P.lang) === -1) return false;
         if (needle && [p.name].concat(p.aka).join(' | ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').indexOf(needle) === -1) return false;
