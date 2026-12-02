@@ -1373,7 +1373,7 @@ window.ReelAdmin = function (env) {
     ['songs', 'New songs', 'auto', 'songs', ''],
     ['rate', 'Seen these? Give your verdict', 'personal', '', 'Titles the visitor may have seen'],
     ['friends', 'Rated by people you follow', 'personal', '', ''],
-    ['faces', 'New from people you follow', 'personal', '', 'Recent and upcoming titles with the actors and directors they follow'],
+    ['faces', 'New from actors you follow', 'personal', '', 'Recent and upcoming titles with the actors and directors they follow'],
     ['coming', 'Coming soon', 'auto', 'coming', ''],
     ['recentott', 'Released recently on OTT', 'auto', '', ''],
     ['genres', 'Genres', 'auto', '', 'Genre tiles'],
