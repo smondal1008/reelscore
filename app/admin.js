@@ -4367,6 +4367,8 @@ window.ReelAdmin = function (env) {
       rows.innerHTML = '';
       var arr = draft[key] || [];
       if (!arr.length) rows.appendChild(h('div', { class: 'note', text: empty }));
+      if (key === 'boDaily' && arr.length) rows.appendChild(h('div', { class: 'row v bod bohead', 'aria-hidden': 'true' },
+        ['Date', 'India nett that day (₹ Cr)', 'India gross that day (₹ Cr)', 'Total India nett (₹ Cr)', 'Total India gross (₹ Cr)', 'Total worldwide (₹ Cr)', 'India nett by language so far', ''].map(function (t) { return h('span', { text: t }); })));
       arr.forEach(function (item, i) {
         var av = key === 'cast' ? avatarBtn(item.name || '') : null;
         if (av && !(item.name || '').trim()) av.disabled = true;
