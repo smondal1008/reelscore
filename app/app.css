@@ -2121,3 +2121,8 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 
 .viewchip{position:fixed;left:16px;bottom:16px;z-index:60;height:36px;padding:0 16px;border-radius:18px;border:1px solid var(--accent);background:rgba(11,10,15,.92);color:var(--accent);font:700 13px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 .viewchip:hover{background:var(--accent);color:#0B0A0F}
+
+/* Stars in cinemas now (home row) and the In cinemas tag */
+.srow .ppc{flex:0 0 170px}
+.pptag{position:absolute;left:8px;bottom:8px;background:rgba(15,13,20,.82);color:#E9C46A;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;letter-spacing:.2px}
+.ppl b{font-weight:600;color:inherit}

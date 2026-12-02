@@ -780,7 +780,7 @@
     else if (path === '/tonight') { S.route = 'tonight'; S.param = null; }
     else if (path === '/ott-release-dates') { S.route = 'ottdates'; S.param = null; var oq = new URLSearchParams(location.search); S.ottd = { plat: oq.get('ott') || '', lang: oq.get('lang') || '', kind: 'all', allTh: false }; }
     else if (path === '/trailers' || path === '/songs' || path === '/tv-promos') { S.route = 'vids'; S.param = path.slice(1); S.vids = { lang: '', n: 48, q: '', sort: /[?&]sort=views\b/.test(location.search) && path === '/songs' ? 'views' : '' }; }
-    else if (path === '/people') { S.route = 'people'; S.param = null; S.ppl.page = qPage(); }
+    else if (path === '/people') { S.route = 'people'; S.param = null; S.ppl.page = qPage(); S.ppl.now = new URLSearchParams(location.search).get('now') === 'cinemas'; }
     else if ((mm = path.match(/^\/genre\/([a-z0-9-]+)$/i)) && genreBySlug(mm[1])) {
       S.route = 'genre'; S.param = mm[1].toLowerCase();
       var gq = new URLSearchParams(location.search);
@@ -1902,6 +1902,45 @@
     var ph = h('div', { class: 'lazysec', 'aria-hidden': 'true', style: 'min-height:380px' }); ph._make = make; ph._key = key;
     homeIO.observe(ph); return ph;
   }
+  // Actors in the films now playing in theatres (the In theatres row's films that are out): each person once, with their best-billed film.
+  // Used by the home row "Stars in cinemas now" and the People page's "In cinemas now" chip (/people?now=cinemas).
+  function castInCinemas() {
+    var best = {};
+    S.movies.filter(function (m) { return m.data.section === 'In theatres' && released(m) && m.data.published !== false && !isTv(m); })
+      .sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || ''); }).forEach(function (m) {
+        var ai = 0;
+        (m.data.cast || []).forEach(function (c) {
+          var nm = (c.name || '').trim(); if (!nm || CREW_RE.test(c.role || '')) return;
+          var k = personSlug(nm), rank = ai++; if (!k) return;
+          if (!best[k] || rank < best[k].rank) best[k] = { slug: k, name: nm, film: m.data.title, rank: rank };
+        });
+      });
+    return best;
+  }
+  function starsSection() {
+    var best = castInCinemas(), dir = {};
+    peopleDirectory().forEach(function (p) { dir[p.slug] = p; });
+    var list = Object.keys(best).map(function (k) { return best[k]; }).filter(function (x) { return x.rank < 3 && dir[x.slug] && dir[x.slug].pin !== 'hide'; })
+      .sort(function (a, b) { return a.rank - b.rank || dir[b.slug].pop - dir[a.slug].pop; }).slice(0, 12);
+    if (list.length < 4) return null;
+    return h('section', { class: 'sect', 'aria-label': 'Stars in cinemas now' }, [
+      h('div', { class: 'sect-h' }, [h('h2', { text: 'Stars in cinemas now' }), h('span', { class: 'sub' }, ['Actors in films playing in theatres this week · ', h('a', { href: '/people?now=cinemas', text: 'See all' })])]),
+      h('div', { class: 'rowx srow' }, list.map(function (x) { return personCard(dir[x.slug], x.film, 'ppc'); }))
+    ]);
+  }
+  // A poster-style person card (People page and home row); film adds the In cinemas tag and "in <film>".
+  function personCard(p, film, cls) {
+    var ph = personPhotoUrl(p.name), lg = p.main.join(' · ') || (p.acting ? 'Acting' : 'Behind the camera');
+    return h('a', { class: cls, href: personUrl(p.name), 'aria-label': p.name + (film ? ', in ' + film : '') + (seeN() ? ', ' + p.n + (p.n === 1 ? ' title' : ' titles') : '') }, [
+      h('span', { class: 'ppt', style: ph ? '' : 'background:linear-gradient(160deg,' + (PLT[p.main[0]] || '#1E1B27') + ',#15131B)' }, [
+        ph ? h('img', { src: ph, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'ppi', 'aria-hidden': 'true', text: initials(p.name) }),
+        film ? h('span', { class: 'pptag', text: 'In cinemas' }) : null,
+        seeN() ? h('span', { class: 'ppn', text: p.n + (p.n === 1 ? ' title' : ' titles') }) : null
+      ]),
+      h('span', { class: 'ppname', text: p.name }),
+      h('span', { class: 'ppl' }, film ? ['in ', h('b', { text: film })] : [lg])
+    ]);
+  }
   function drawHome() {
     var v = $('view-home');
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
@@ -1936,6 +1975,7 @@
         if (ra !== rb) return ra ? -1 : 1;
         return ra ? (b.data.releaseDate || '').localeCompare(a.data.releaseDate || '') : (a.data.releaseDate || '').localeCompare(b.data.releaseDate || '');
       }), rowPins('In theatres')), { book: true, max: 24, inTheatresList: true, seen3: true }, h('span', { class: 'sub' }, ['Now showing, plus this week’s releases · ', h('a', { href: '/browse/movies-in-theatres', text: 'All films in theatres' })])); }, 3); },
+      'stars': function () { return lazySection(function () { return starsSection(); }, 'stars'); },
       'taste': function () { return lazySection(function () { var p = tastePicks(14); return p.length ? rowSection('Matched to your taste', p.map(function (x) { return x.m; }), actOpts) : null; }, 16); },
       'faces': function () { return lazySection(function () { var fs = S.mine.faces || []; if (!fs.length) return null; var l = S.movies.filter(function (m) { if (m.data.published === false || myVerdict(m.id)) return false; var p = tasteFeatures(m).p; return fs.some(function (x) { return p[x]; }) && (isUpcoming(m) || (released(m) && daysSince(m.data.releaseDate) <= 400)); }).sort(function (a, b) { return String(b.data.releaseDate || '').localeCompare(String(a.data.releaseDate || '')); }); return rowSection('New from people you follow', l, actOpts); }, 17); },
       'because': function () { return lazySection(function () { return becauseListSection(); }, 1); },
@@ -1965,7 +2005,7 @@
   // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
   // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
   // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
-  var HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'because', 'taste', 'songs', 'rate', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  var HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
   function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
   function cleanLayout(d) {
     d = d || {};
@@ -1981,7 +2021,8 @@
     });
     var known = function (k) { return HOME_DEFAULT.indexOf(k) !== -1 || !!cats[k]; }, order = [];
     (Array.isArray(d.order) ? d.order : []).forEach(function (k) { if (typeof k === 'string' && known(k) && order.indexOf(k) === -1) order.push(k); });
-    HOME_DEFAULT.concat(Object.keys(cats)).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
+    HOME_DEFAULT.forEach(function (k, i) { if (order.indexOf(k) !== -1) return; var p = order.indexOf(HOME_DEFAULT[i - 1]); if (i && p !== -1) order.splice(p + 1, 0, k); else order.push(k); });
+    Object.keys(cats).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
     var hidden = {}; (Array.isArray(d.hidden) ? d.hidden : []).forEach(function (k) { if (typeof k === 'string') hidden[k] = 1; });
     return { order: order, hidden: hidden, cats: cats, bySlug: bySlug };
   }
@@ -5578,6 +5619,7 @@
     w.appendChild(h('h1', { class: 'display', style: 'font-size:44px;margin-bottom:6px', text: 'People' }));
     w.appendChild(h('div', { class: 'sub', style: 'margin-bottom:18px', text: 'Actors, directors and crew across every title on MoodnFlix.' }));
     if (!S.loaded) { w.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
+    var cin = P.now ? castInCinemas() : null;
     var all = peopleDirectory().filter(function (p) { return p.titles.length; });
     var langs = {}; all.forEach(function (p) { p.main.forEach(function (l) { langs[l] = (langs[l] || 0) + 1; }); });
     if (P.lang && !langs[P.lang]) P.lang = '';
@@ -5595,6 +5637,7 @@
     srt.addEventListener('change', function () { P.sort = srt.value; P.page = 1; srt.blur(); render(true); });
     q.setAttribute('aria-label', 'Search by name');
     w.appendChild(h('div', { class: 'prow1' }, [ptabs, h('div', { class: 'pbar' }, [q, srt])]));
+    if (P.now) w.appendChild(h('div', { class: 'plangs' }, [h('button', { type: 'button', class: 'chip', 'aria-pressed': 'true', 'aria-label': 'Remove the In cinemas now filter', text: '▶ In cinemas now ✕', on: { click: function () { P.now = false; P.page = 1; history.replaceState(null, '', '/people'); render(true); } } })]));
     var lkeys = Object.keys(langs).sort(function (a, b) { return langs[b] - langs[a] || a.localeCompare(b); });
     w.appendChild(h('div', { class: 'plangs', role: 'group', 'aria-label': 'Language' }, [['', 'All']].concat(lkeys.map(function (l) { return [l, l]; })).map(function (o) {
       return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(P.lang === o[0]), text: o[1], on: { click: function () { P.lang = o[0]; P.page = 1; render(true); } } });
@@ -5610,12 +5653,14 @@
         if (P.role === 'Female actors' && !(p.acting && p.gender === 'Female')) return false;
         if (P.role === 'Acting' && !p.acting) return false;
         if (P.role === 'Behind the camera' && !p.crew) return false;
+        if (P.now && !cin[p.slug]) return false;
         if (P.lang && p.main.indexOf(P.lang) === -1) return false;
         if (needle && [p.name].concat(p.aka).join(' | ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').indexOf(needle) === -1) return false;
         return true;
       });
       list.sort(function (a, b) {
         if (P.sort === 'az') return a.name.localeCompare(b.name);
+        if (P.now && P.sort === 'popular') return cin[a.slug].rank - cin[b.slug].rank || b.pop - a.pop || a.name.localeCompare(b.name);
         if (P.sort === 'popular') return ((b.pin === 'pin') - (a.pin === 'pin')) || (a.pin === 'pin' ? a.pinAt - b.pinAt : 0) || ((a.pin === 'hide') - (b.pin === 'hide')) || b.pop - a.pop || a.name.localeCompare(b.name);
         if (P.sort === 'recent') return b.last.localeCompare(a.last) || b.n - a.n || a.name.localeCompare(b.name);
         return b.n - a.n || a.name.localeCompare(b.name);
@@ -5623,24 +5668,15 @@
       var PER = gridPer(w, 'pgrid'), pages = Math.max(1, Math.ceil(list.length / PER));
       if (P.page > pages) P.page = pages; if (P.page < 1) P.page = 1;
       var from = (P.page - 1) * PER;
-      if (S.route === 'people') syncListUrl('/people' + (P.page > 1 ? '?page=' + P.page : ''));
-      count.textContent = !seeN() ? '' : list.length > PER ? 'Showing ' + (from + 1) + '–' + Math.min(from + PER, list.length) + ' of ' + list.length.toLocaleString('en-IN') + ' people' : list.length + (list.length === 1 ? ' person' : ' people');
+      var qs = function (n) { var a = []; if (P.now) a.push('now=cinemas'); if (n > 1) a.push('page=' + n); return a.length ? '?' + a.join('&') : ''; };
+      if (S.route === 'people') syncListUrl('/people' + qs(P.page));
+      count.textContent = P.now ? 'In cinemas now · actors in films playing in theatres this week' + (seeN() ? ' · ' + list.length : '') : !seeN() ? '' : list.length > PER ? 'Showing ' + (from + 1) + '–' + Math.min(from + PER, list.length) + ' of ' + list.length.toLocaleString('en-IN') + ' people' : list.length + (list.length === 1 ? ' person' : ' people');
       grid.innerHTML = ''; more.innerHTML = '';
       if (!list.length) { grid.appendChild(h('div', { class: 'empty', style: 'grid-column:1/-1', text: 'No one matches. Try another name or clear the filters.' })); return; }
-      list.slice(from, from + PER).forEach(function (p) {
-        var ph = personPhotoUrl(p.name), lg = p.main.join(' · ') || (p.acting ? 'Acting' : 'Behind the camera');
-        grid.appendChild(h('a', { class: 'ppc', href: personUrl(p.name), 'aria-label': p.name + (seeN() ? ', ' + p.n + (p.n === 1 ? ' title' : ' titles') : '') }, [
-          h('span', { class: 'ppt', style: ph ? '' : 'background:linear-gradient(160deg,' + (PLT[p.main[0]] || '#1E1B27') + ',#15131B)' }, [
-            ph ? h('img', { src: ph, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'ppi', 'aria-hidden': 'true', text: initials(p.name) }),
-            seeN() ? h('span', { class: 'ppn', text: p.n + (p.n === 1 ? ' title' : ' titles') }) : null
-          ]),
-          h('span', { class: 'ppname', text: p.name }),
-          h('span', { class: 'ppl', text: lg })
-        ]));
-      });
+      list.slice(from, from + PER).forEach(function (p) { grid.appendChild(personCard(p, P.now && cin[p.slug] ? cin[p.slug].film : '', 'ppc')); });
       if (pages > 1) {
-        var pager = pagerNav(P.page, pages, function (n) { return '/people' + (n > 1 ? '?page=' + n : ''); }, function (n) {
-          P.page = n; history.pushState(null, '', '/people' + (n > 1 ? '?page=' + n : '')); fill(); top.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90);
+        var pager = pagerNav(P.page, pages, function (n) { return '/people' + qs(n); }, function (n) {
+          P.page = n; history.pushState(null, '', '/people' + qs(n)); fill(); top.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90);
         });
         pager.setAttribute('aria-label', 'People pages'); pager.style.marginTop = '';
         more.appendChild(pager);

@@ -1356,6 +1356,7 @@ window.ReelAdmin = function (env) {
     ['watchlist', 'My Watchlist', 'personal', '', 'The visitor’s own watchlist'],
     ['trailers', 'New trailers', 'auto', 'trailers', ''],
     ['theatres', 'In theatres', 'auto', 'theatres', ''],
+    ['stars', 'Stars in cinemas now', 'auto', '', 'Actors in the films in theatres, leads first'],
     ['because', 'Picked for you', 'personal', '', 'Suggestions from the visitor’s watchlist and verdicts'],
     ['taste', 'Matched to your taste', 'personal', '', 'From the visitor’s taste setup and the people they follow'],
     ['songs', 'New songs', 'auto', 'songs', ''],
@@ -1386,7 +1387,8 @@ window.ReelAdmin = function (env) {
     });
     var known = function (k) { return !!builtin(k) || (k.slice(0, 2) === 'c:' && !!cats[k.slice(2)]); }, order = [];
     (Array.isArray(d.order) ? d.order : []).forEach(function (k) { if (typeof k === 'string' && known(k) && order.indexOf(k) === -1) order.push(k); });
-    HOME_BUILTIN.map(function (b) { return b[0]; }).concat(Object.keys(cats).map(function (id) { return 'c:' + id; })).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
+    HOME_BUILTIN.map(function (b) { return b[0]; }).forEach(function (k, i, all) { if (order.indexOf(k) !== -1) return; var p = order.indexOf(all[i - 1]); if (i && p !== -1) order.splice(p + 1, 0, k); else order.push(k); });
+    Object.keys(cats).map(function (id) { return 'c:' + id; }).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
     var hidden = (Array.isArray(d.hidden) ? d.hidden : []).filter(function (k, i, a) { return typeof k === 'string' && known(k) && a.indexOf(k) === i; });
     return { order: order, hidden: hidden, cats: cats };
   }
