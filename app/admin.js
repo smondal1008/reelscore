@@ -1816,7 +1816,7 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_slug', text: 'Address: ' + K.base + '/…' }), slugIn, slugNote]),
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_sum', text: 'Summary' }), sumIn, sumCount]),
       newsKind === 'news' ? h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_feat', text: 'Placement on /news' }), featSel,
-        h('div', { class: 'note', text: 'Automatic: newest first. Lead story: the big banner (the newest one marked Lead wins). In Latest: kept in the Latest list beside it (up to three; any gap fills with the newest stories).' })]) : null,
+        h('div', { class: 'note', text: 'Automatic: newest first. Lead story: the big banner (the newest one marked Lead wins). In Latest: kept in the Latest list beside it (up to five; any gap fills with the newest stories).' })]) : null,
       newsKind === 'news' ? h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_topic', text: 'Topic (for the filter chips on /news)' }), topicSel]) : null,
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_body', text: newsKind === 'blog' ? 'Post' : 'Story' }), bodyIn,
         h('div', { class: 'note', text: 'Leave a blank line between paragraphs. ## starts a heading, - starts a list item, > a quote. **bold**. Links: [words](https://…) or [words](/movie/…).' }),
