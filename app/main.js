@@ -6565,8 +6565,12 @@
     res.hidden = false;
   }
   sq.addEventListener('focus', function () { if (S.kickOlder) S.kickOlder(); });
-  sq.addEventListener('input', drawResults);
-  sq.addEventListener('keydown', function (e) { if (e.key === 'Escape') { sq.value = ''; drawResults(); } if (e.key === 'Enter') { var a = res.querySelector('a'); if (a) { go(a.getAttribute('href')); sq.value = ''; drawResults(); } } });
+  // Search once typing pauses, not on every letter (the full title and people scan is heavy on phones).
+  var sqTmr = null, sqComp = false;
+  sq.addEventListener('compositionstart', function () { sqComp = true; });
+  sq.addEventListener('compositionend', function () { sqComp = false; clearTimeout(sqTmr); sqTmr = setTimeout(drawResults, 250); });
+  sq.addEventListener('input', function () { clearTimeout(sqTmr); if (!sq.value.trim()) { drawResults(); return; } if (sqComp) return; sqTmr = setTimeout(drawResults, 250); });
+  sq.addEventListener('keydown', function (e) { if (e.key === 'Escape') { clearTimeout(sqTmr); sq.value = ''; drawResults(); } if (e.key === 'Enter') { clearTimeout(sqTmr); drawResults(); var a = res.querySelector('a'); if (a) { go(a.getAttribute('href')); sq.value = ''; drawResults(); } } });
   document.addEventListener('click', function (e) { if (!e.target.closest('.navr')) res.hidden = true; });
 
   // ---------- admin ----------
