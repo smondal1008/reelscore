@@ -929,8 +929,6 @@ window.ReelAdmin = function (env) {
       var body = { kind: 'list', title: String(d.title).trim().slice(0, 90), slug: d.slug, summary: String(d.summary || '').trim().slice(0, 220), body: String(d.body || '').trim().slice(0, 4000),
         items: d.items.filter(function (x) { return x && x.id; }).slice(0, 60).map(function (x) { return { id: x.id, note: String(x.note || '').trim().slice(0, 400) }; }),
         status: status, createdAt: old.createdAt || now, updatedAt: now };
-      if (newsKind === 'news' && (d.featured === 'lead' || d.featured === 'latest')) body.featured = d.featured;
-      if (newsKind === 'news' && ['Releases', 'Box office', 'Streaming', 'Tickets', 'Other'].indexOf(d.topic) !== -1) body.topic = d.topic;
       if (old.publishedAt) body.publishedAt = old.publishedAt; else if (publishing) body.publishedAt = now;
       setStatus('Saving…');
       db.doc('news/' + id).set(body).then(function () {
@@ -1783,6 +1781,8 @@ window.ReelAdmin = function (env) {
       var body = { kind: newsKind, title: d.title.trim().slice(0, 140), slug: d.slug, summary: String(d.summary || '').trim().slice(0, 220), body: String(d.body || '').trim().slice(0, 20000),
         coverUrl: safeUrl(d.coverUrl), coverId: d.coverId || '', coverAlt: String(d.coverAlt || '').trim().slice(0, 160), titles: (d.titles || []).slice(0, 12),
         status: status, createdAt: old.createdAt || now, updatedAt: now };
+      if (newsKind === 'news' && (d.featured === 'lead' || d.featured === 'latest')) body.featured = d.featured;
+      if (newsKind === 'news' && ['Releases', 'Box office', 'Streaming', 'Tickets', 'Other'].indexOf(d.topic) !== -1) body.topic = d.topic;
       if (old.publishedAt) body.publishedAt = old.publishedAt; else if (publishing) body.publishedAt = now;
       setStatus('Saving…');
       db.doc('news/' + id).set(body).then(function () {
