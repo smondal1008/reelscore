@@ -2822,9 +2822,22 @@
   function newsDate(p) { return /^\d{4}-\d{2}-\d{2}/.test(p.publishedAt || '') ? fmtDate(p.publishedAt.slice(0, 10), true) : ''; }
   function newsTitles(p) { return (p.titles || []).map(function (id) { return S.byId[id]; }).filter(Boolean); }
   // People a story links to in its text, [name](/person/slug), in the order they first appear (up to 16). Same rule as scripts/build.mjs newsPeople.
-  function newsPeople(p) {
+  function newsPeopleItems(ms) {
+    // The cast (first 12) and directors of the films a story is about, by full name, when they have a bio or photo on the site.
+    var out = [], seen = {};
+    (ms || []).forEach(function (m) {
+      var names = (m.data.cast || []).slice(0, 12).map(function (c) { return c && c.name; }).concat(String(m.data.director || '').split(/,| and /).map(function (n) { return n.trim(); }));
+      names.forEach(function (n) {
+        var k = n && personSlug(n), st = k && S.people[k];
+        if (!k || seen[k] || n.split(/\s+/).length < 2 || !st || !(st.bio || safeUrl(st.photoUrl))) return;
+        seen[k] = 1; out.push({ name: n, url: '/person/' + k });
+      });
+    });
+    return out;
+  }
+  function newsPeople(text) {
     var out = [], seen = {}, re = /\[([^\]]+)\]\(\/person\/([a-z0-9-]+)\)/g, m;
-    while ((m = re.exec(String(p.body || ''))) && out.length < 16) { if (!seen[m[2]]) { seen[m[2]] = 1; out.push({ name: m[1], slug: m[2] }); } }
+    while ((m = re.exec(String(text || ''))) && out.length < 16) { if (!seen[m[2]]) { seen[m[2]] = 1; out.push({ name: m[1], slug: m[2] }); } }
     return out;
   }
   // The story's own picture, else the banner (or poster) of the first title it's about.
@@ -2835,9 +2848,9 @@
   // Story text: blank lines between paragraphs; "## " and "### " headings; lines starting "- " make a list; "> " a quote;
   // **bold**; [words](https://… or /movie/…) links. Same rules as scripts/build.mjs newsHtml.
   // Links the first plain mention of each title a story is about to that title's page. Same rule as scripts/build.mjs newsAutoLink.
-  function newsAutoLink(text, ms) {
+  function newsAutoLink(text, ms, extra) {
     var t = String(text || '');
-    (ms || []).map(function (m) { return { name: m.data.title, url: movieUrl(m) }; }).sort(function (a, b) { return b.name.length - a.name.length; }).forEach(function (it) {
+    (ms || []).map(function (m) { return { name: m.data.title, url: movieUrl(m) }; }).concat(extra || []).sort(function (a, b) { return b.name.length - a.name.length; }).forEach(function (it) {
       if (!it.name || it.name.length < 3) return;
       var re = new RegExp('(^|[^\\w])(' + it.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?!\\w)', 'g'), m;
       while ((m = re.exec(t))) {
@@ -2904,9 +2917,9 @@
         p.summary ? h('p', { class: 'nwdek', text: p.summary }) : null,
         h('div', { class: 'note nwmeta', text: [S.newsKind === 'blog' ? 'By the MoodnFlix team' : 'By MoodnFlix', newsDate(p)].filter(Boolean).join(' · ') }),
         cover ? h('img', { class: 'nwcover', src: cover, alt: p.coverAlt || '', width: 1280, height: 720 }) : null,
-        h('div', { class: 'nwbody' }, newsBody(newsAutoLink(p.body, linked)))
+        h('div', { class: 'nwbody' }, newsBody(newsAutoLink(p.body, linked, newsPeopleItems(linked))))
       ]));
-      var ppl = newsPeople(p), rs = linked.length ? rowSection(ppl.length || linked.length === 1 ? 'In this ' + K.what : 'Titles in this ' + K.what, linked, actOpts) : null; // same card icons as the home rows
+      var storyTxt = newsAutoLink(p.body, linked, newsPeopleItems(linked)), ppl = newsPeople(storyTxt), rs = linked.length ? rowSection(ppl.length || linked.length === 1 ? 'In this ' + K.what : 'Titles in this ' + K.what, linked, actOpts) : null; // same card icons as the home rows
       // People linked in the story text show in the same section, under the title cards.
       if (ppl.length) {
         if (!rs) rs = h('section', { class: 'sect', 'aria-label': 'In this ' + K.what }, [h('div', { class: 'sect-h' }, [h('h2', { text: 'In this ' + K.what })])]);
