@@ -1705,7 +1705,10 @@ async function main() {
     '## Optional', '', '- [Sitemap](' + SITE + '/sitemap.xml): every title and person page Google should see', ''
   ].join('\n'));
 
-  write('robots.txt', ['User-agent: *', 'Disallow: /admin', 'Disallow: /my-list', 'Disallow: /tonight', 'Disallow: /setup', 'Disallow: /data/', '', 'Sitemap: ' + SITE + '/sitemap.xml', 'Sitemap: ' + SITE + '/news-sitemap.xml', ''].join('\n'));
+  // AI training crawlers are blocked. Search and citation bots (Googlebot, OAI-SearchBot, ChatGPT-User, Claude-SearchBot,
+  // Claude-User, PerplexityBot) are not named, so they follow the general rules below and can still find and cite pages.
+  const AI_TRAINING_BOTS = ['GPTBot', 'ClaudeBot', 'Google-Extended', 'GoogleOther', 'CCBot', 'Bytespider', 'Meta-ExternalAgent', 'Applebot-Extended'];
+  write('robots.txt', [].concat(AI_TRAINING_BOTS.map(b => 'User-agent: ' + b + '\nDisallow: /\n'), ['User-agent: *', 'Disallow: /admin', 'Disallow: /my-list', 'Disallow: /tonight', 'Disallow: /setup', 'Disallow: /data/', '', 'Sitemap: ' + SITE + '/sitemap.xml', 'Sitemap: ' + SITE + '/news-sitemap.xml', '']).join('\n'));
 
   // ----- page report: every page, open to Google or kept out, and why -----
   // Written next to dist (seo-pages.csv in the project folder), not into it, so it isn't served on the site.
