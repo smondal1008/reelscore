@@ -12,7 +12,9 @@
   var VCOL = { a: 'var(--accent)', b: 'var(--text)', c: '#8E8899' };
 
   // Counts of films, songs, trailers and people are for signed-in admins only; everyone else sees the lists without the numbers.
-  function seeN() { return !!S.canEdit; }
+  // Admins can switch to the visitor view (account menu); it is kept per browser. seeN() is true only in the admin view.
+  function userView() { try { return localStorage.getItem('rs_userview') === '1'; } catch (e) { return false; } }
+  function seeN() { return !!S.canEdit && !userView(); }
 
   // ---------- state ----------
   var S = {
@@ -699,7 +701,7 @@
     for (var i = 0; i < S.movies.length; i++) if (movieSlug(S.movies[i]) === key) return S.movies[i];
     for (var k = 0; k < S.movies.length; k++) if ((S.movies[k].data.slugHistory || []).indexOf(key) !== -1) return S.movies[k];
     for (var j = 0; j < S.movies.length; j++) if (slugify(S.movies[j].data.title) === key) return S.movies[j];
-    if (S.canEdit) {
+    if (seeN()) {
       var hid = Object.keys(S.hidden || {}).map(function (id) { return S.hidden[id]; }).concat(Object.keys(S.hiddenAdmin || {}).map(function (id) { return S.hiddenAdmin[id]; }));
       for (var q = 0; q < hid.length; q++) if (hid[q].id === key || movieSlug(hid[q]) === key || slugify(hid[q].data.title) === key) return hid[q];
     }
@@ -1091,7 +1093,7 @@
     'Worldwide': '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="#5EC8F2" stroke-width="1.8"><circle cx="12" cy="12" r="9.2" fill="#0B3A55"/><path d="M2.8 12h18.4M12 2.8c2.6 2.6 3.9 5.7 3.9 9.2s-1.3 6.6-3.9 9.2M12 2.8C9.4 5.4 8.1 8.5 8.1 12s1.3 6.6 3.9 9.2"/></svg>'
   };
   function relBadge(m) {
-    if (!S.canEdit || (S.route !== 'browse' && S.route !== 'movies')) return null;
+    if (!seeN() || (S.route !== 'browse' && S.route !== 'movies')) return null;
     var v = (S.relAdmin && S.relAdmin[m.id]) || m.data.releasedIn;
     if (!REL_ICON[v]) return null;
     var el = h('span', { class: 'relflag', title: 'Released in: ' + v + ' (only admins see this)', role: 'img', 'aria-label': 'Released in: ' + v });
@@ -7112,6 +7114,23 @@
     $('meName').textContent = me.name || 'Signed in';
     btn.setAttribute('aria-label', (me.name || 'Your account') + ' · account menu');
     var tune = $('meTaste'); if (tune) tune.addEventListener('click', function () { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); openTaste('menu'); });
+    // Admin only: switch between the admin view and what a visitor sees.
+    var vw = $('meView'), chip = null;
+    function applyView() {
+      var uv = userView();
+      document.body.classList.toggle('nocnt', !seeN());
+      var al = $('adminLink'); if (al && S.canEdit) al.hidden = uv;
+      if (vw) vw.textContent = uv ? 'Switch to admin view' : 'View as a visitor';
+      if (uv && !chip) {
+        chip = h('button', { type: 'button', class: 'viewchip', text: 'Viewing as a visitor · Back to admin', on: { click: function () { try { localStorage.removeItem('rs_userview'); } catch (e) {} applyView(); render(true); } } });
+        document.body.appendChild(chip);
+      } else if (!uv && chip) { chip.remove(); chip = null; }
+    }
+    if (vw) {
+      vw.hidden = !S.canEdit;
+      vw.addEventListener('click', function () { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); try { if (userView()) localStorage.removeItem('rs_userview'); else localStorage.setItem('rs_userview', '1'); } catch (e) {} applyView(); render(true); });
+      applyView();
+    }
     var out = $('meOut'); if (!window.reelSignOut) out.hidden = true;
     out.addEventListener('click', function () { if (window.reelSignOut) window.reelSignOut(); });
     var close = function () { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
@@ -7131,8 +7150,8 @@
     S.user = u;
     if (!u) return;
     return u.me().then(function (me) {
-      S.uid = me.id; S.canEdit = !!me.canEdit; document.body.classList.toggle('nocnt', !S.canEdit);
-      if (S.canEdit) { $('adminLink').hidden = false; $('adminLink').setAttribute('href', '/admin'); }
+      S.uid = me.id; S.canEdit = !!me.canEdit; document.body.classList.toggle('nocnt', !seeN());
+      if (S.canEdit) { $('adminLink').hidden = userView(); $('adminLink').setAttribute('href', '/admin'); }
       setupMeMenu(me);
     });
   }).catch(function () {}).then(function () {
