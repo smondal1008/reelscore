@@ -91,8 +91,12 @@ function main() {
   if (!robotsTxt) add('Technical SEO', 'High', 'robots-missing', 'No robots.txt', 'Crawlers get no sitemap pointer or rules.');
   else {
     if (!/^sitemap:\s*https?:\/\//im.test(robotsTxt)) add('Technical SEO', 'Medium', 'robots-no-sitemap', 'robots.txt does not name the sitemap', '');
-    if (/^disallow:\s*\/\s*$/im.test(robotsTxt)) add('Technical SEO', 'Critical', 'robots-blocks-all', 'robots.txt blocks the whole site', '');
-    for (const p of ['/movie/', '/tv/', '/person/', '/app/', '/catalogue.json']) if (new RegExp('^disallow:\\s*' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'im').test(robotsTxt)) add('Technical SEO', 'High', 'robots-blocks-' + p, 'robots.txt blocks ' + p, 'Pages or resources they need would be hidden from crawlers.');
+    // Only the general group (User-agent: *) decides whether the site is open: AI training crawlers are blocked by name on purpose.
+    const groups = robotsTxt.split(/\n\s*\n/).map(g => g.trim()).filter(Boolean);
+    const starGroup = groups.filter(g => /^user-agent:\s*\*\s*$/im.test(g)).join('\n');
+    if (/^disallow:\s*\/\s*$/im.test(starGroup)) add('Technical SEO', 'Critical', 'robots-blocks-all', 'robots.txt blocks the whole site', '');
+    for (const g of groups) { const bots = (g.match(/^user-agent:\s*(.+)$/gim) || []).map(x => x.replace(/^user-agent:\s*/i, '').trim()); const hit = bots.filter(b => /^(googlebot|bingbot|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot)$/i.test(b)); if (hit.length && /^disallow:\s*\/\s*$/im.test(g)) add('Technical SEO', 'Critical', 'robots-blocks-search-bot', 'robots.txt blocks a search or citation bot: ' + hit.join(', '), ''); }
+    for (const p of ['/movie/', '/tv/', '/person/', '/app/', '/catalogue.json']) if (new RegExp('^disallow:\\s*' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'im').test(starGroup)) add('Technical SEO', 'High', 'robots-blocks-' + p, 'robots.txt blocks ' + p, 'Pages or resources they need would be hidden from crawlers.');
   }
   const smFile = path.join(DIST, 'sitemap.xml');
   // sitemap.xml is an index of parts (sitemap-titles.xml, …); read the URLs of every part it lists.
