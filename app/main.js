@@ -5531,13 +5531,21 @@
 
   // ---------- people directory (/people) ----------
   // One entry per person across all titles: title count, acting vs crew, languages, latest year.
+  // A person's main languages: the languages of most of their titles, with at least 2 titles in each (or just their top one when none reach 2).
+  function mainLangs(p) {
+    var ks = Object.keys(p.lc).sort(function (a, b) { return p.lc[b] - p.lc[a] || a.localeCompare(b); });
+    if (!ks.length) return [];
+    var m = ks.filter(function (l) { return p.lc[l] >= 2; });
+    return (m.length ? m : [ks[0]]).slice(0, 3);
+  }
+  var PLT = { Tamil: '#3d1517', Telugu: '#14233d', Hindi: '#33200f', Kannada: '#1c2a1f', Malayalam: '#251f3d', Bengali: '#2b1a33' };
   function peopleDirectory() {
     var idx = {};
     function add(name, m, crew) {
       var k = personSlug(name); if (!k) return;
-      var p = idx[k] || (idx[k] = { slug: k, name: name, ids: {}, n: 0, acting: 0, crew: 0, langs: {}, last: '', titles: [], pop: 0 });
+      var p = idx[k] || (idx[k] = { slug: k, name: name, ids: {}, n: 0, acting: 0, crew: 0, langs: {}, lc: {}, last: '', titles: [], pop: 0 });
       var first = !p.ids[m.id];
-      if (first) { p.ids[m.id] = 1; p.n++; p.titles.push(m); var l = langOf(m.data); if (l) p.langs[l] = 1; var y = (m.data.releaseDate || '').slice(0, 4); if (y > p.last) p.last = y; }
+      if (first) { p.ids[m.id] = 1; p.n++; p.titles.push(m); var l = langOf(m.data); if (l) { p.lc[l] = (p.lc[l] || 0) + 1; p.langs[l] = 1; } var y = (m.data.releaseDate || '').slice(0, 4); if (y > p.last) p.last = y; }
       if (crew) p.crew++; else p.acting++;
       if (first) p.pop += weight;
     }
@@ -5556,7 +5564,7 @@
       weight = 2 * fresh * buzz;
       String(m.data.director || '').split(/,| and /).forEach(function (d) { d = d.trim(); if (d && !cast.some(function (c) { return personSlug(c.name) === personSlug(d); })) add(d, m, true); });
     });
-    Object.keys(idx).forEach(function (k) { var st = S.people[k], p = idx[k]; if (st && st.name) p.name = st.name; p.aka = (st && st.aka) || []; p.gender = (st && st.gender) || ''; var hid = st && st.popular === 'hide', oi = S.popOrder.indexOf(k); p.pin = hid ? 'hide' : (oi !== -1 || (st && st.popular === 'pin')) ? 'pin' : ''; p.pinAt = oi !== -1 ? oi : 9999; if (personPhotoUrl(p.name)) p.pop *= 1.2; });
+    Object.keys(idx).forEach(function (k) { var st = S.people[k], p = idx[k]; if (st && st.name) p.name = st.name; p.main = mainLangs(p); p.aka = (st && st.aka) || []; p.gender = (st && st.gender) || ''; var hid = st && st.popular === 'hide', oi = S.popOrder.indexOf(k); p.pin = hid ? 'hide' : (oi !== -1 || (st && st.popular === 'pin')) ? 'pin' : ''; p.pinAt = oi !== -1 ? oi : 9999; if (personPhotoUrl(p.name)) p.pop *= 1.2; });
     return Object.keys(idx).map(function (k) { return idx[k]; });
   }
   function drawPeople() {
@@ -5569,7 +5577,7 @@
     w.appendChild(h('div', { class: 'sub', style: 'margin-bottom:18px', text: 'Actors, directors and crew across every title on MoodnFlix.' }));
     if (!S.loaded) { w.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
     var all = peopleDirectory().filter(function (p) { return p.titles.length; });
-    var langs = {}; all.forEach(function (p) { Object.keys(p.langs).forEach(function (l) { langs[l] = 1; }); });
+    var langs = {}; all.forEach(function (p) { p.main.forEach(function (l) { langs[l] = (langs[l] || 0) + 1; }); });
     if (P.lang && !langs[P.lang]) P.lang = '';
     // Popular = people pinned in admin, then the top automatic picks up to 120; people hidden in admin never show.
     var pinned = all.filter(function (p) { return p.pin === 'pin'; });
@@ -5577,20 +5585,18 @@
     var popSet = {}; pinned.concat(auto).forEach(function (p) { popSet[p.slug] = 1; });
     // "All Cast & Crew" and "Behind the camera" are hidden (owner's call); a saved choice of either falls back to Popular.
     if (P.role === 'All' || P.role === 'Behind the camera' || (P.role === 'Popular' && !seeN())) P.role = 'Female actors';
-    w.appendChild(h('div', { class: 'chips', role: 'group', 'aria-label': 'Show', style: 'margin-bottom:14px' }, (seeN() ? ['Female actors', 'Male actors', 'Acting', 'Popular'] : ['Female actors', 'Male actors', 'Acting']).map(function (r) {
-      return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(P.role === r), text: { All: 'All Cast & Crew', Acting: 'All Actors' }[r] || r, on: { click: function () { P.role = r; P.page = 1; render(true); } } });
+    w.appendChild(h('div', { class: 'ptabs', role: 'group', 'aria-label': 'Show' }, (seeN() ? ['Female actors', 'Male actors', 'Acting', 'Popular'] : ['Female actors', 'Male actors', 'Acting']).map(function (r) {
+      return h('button', { type: 'button', class: 'ptab', 'aria-pressed': String(P.role === r), text: { All: 'All Cast & Crew', Acting: 'All Actors' }[r] || r, on: { click: function () { P.role = r; P.page = 1; render(true); } } });
     })));
     var q = h('input', { id: 'pplQ', class: 'in', type: 'search', placeholder: 'Search by name', autocomplete: 'off' }); q.value = P.q;
-    function sel(id, label, val, opts, onc) {
-      var e = h('select', { class: 'in', id: id }, opts.map(function (o) { return h('option', { value: o[0], text: o[1], selected: o[0] === val }); }));
-      e.addEventListener('change', function () { onc(e.value); P.page = 1; e.blur(); render(true); });
-      return h('div', { class: 'field', style: 'min-width:160px;flex:1 1 160px' }, [h('label', { class: 'l', for: id, text: label }), e]);
-    }
-    w.appendChild(h('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px' }, [
-      h('div', { class: 'field', style: 'min-width:220px;flex:2 1 220px' }, [h('label', { class: 'l', for: 'pplQ', text: 'Name' }), q]),
-      sel('pplLang', 'Works in', P.lang, [['', 'All languages']].concat(Object.keys(langs).sort().map(function (l) { return [l, l]; })), function (x) { P.lang = x; }),
-      sel('pplSort', 'Sort by', P.sort, [['popular', 'Most popular'], ['titles', 'Most titles'], ['recent', 'Most recent work'], ['az', 'A–Z']], function (x) { P.sort = x; })
-    ]));
+    var srt = h('select', { class: 'in', id: 'pplSort', 'aria-label': 'Sort by' }, [['popular', 'Most popular'], ['titles', 'Most titles'], ['recent', 'Most recent work'], ['az', 'A–Z']].map(function (o) { return h('option', { value: o[0], text: 'Sort: ' + o[1], selected: o[0] === P.sort }); }));
+    srt.addEventListener('change', function () { P.sort = srt.value; P.page = 1; srt.blur(); render(true); });
+    q.setAttribute('aria-label', 'Search by name');
+    w.appendChild(h('div', { class: 'pbar' }, [q, srt]));
+    var lkeys = Object.keys(langs).sort(function (a, b) { return langs[b] - langs[a] || a.localeCompare(b); });
+    w.appendChild(h('div', { class: 'plangs', role: 'group', 'aria-label': 'Language' }, [['', 'All']].concat(lkeys.map(function (l) { return [l, l]; })).map(function (o) {
+      return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(P.lang === o[0]), text: o[1], on: { click: function () { P.lang = o[0]; P.page = 1; render(true); } } });
+    })));
     var count = h('span', { class: 'sub' }), top = h('div', { style: 'margin-bottom:16px' }, [count]), grid = h('div', { class: 'pgrid' }), more = h('div', { style: 'margin-top:26px' });
     w.appendChild(top); w.appendChild(grid); w.appendChild(more);
     // Redraw just the results, so typing in the search box keeps focus.
@@ -5602,7 +5608,7 @@
         if (P.role === 'Female actors' && !(p.acting && p.gender === 'Female')) return false;
         if (P.role === 'Acting' && !p.acting) return false;
         if (P.role === 'Behind the camera' && !p.crew) return false;
-        if (P.lang && !p.langs[P.lang]) return false;
+        if (P.lang && p.main.indexOf(P.lang) === -1) return false;
         if (needle && [p.name].concat(p.aka).join(' | ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').indexOf(needle) === -1) return false;
         return true;
       });
@@ -5620,12 +5626,14 @@
       grid.innerHTML = ''; more.innerHTML = '';
       if (!list.length) { grid.appendChild(h('div', { class: 'empty', style: 'grid-column:1/-1', text: 'No one matches. Try another name or clear the filters.' })); return; }
       list.slice(from, from + PER).forEach(function (p) {
-        var ph = personPhotoUrl(p.name);
-        var role = p.acting && p.crew ? 'Acting · Crew' : p.acting ? 'Acting' : 'Behind the camera';
-        grid.appendChild(h('a', { class: 'pcard', href: personUrl(p.name), 'aria-label': p.name + (seeN() ? ', ' + p.n + (p.n === 1 ? ' title' : ' titles') : '') }, [
-          ph ? h('img', { class: 'pfi', src: ph, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'pfi', style: 'background:' + PAL[hash(p.slug) % PAL.length][1], 'aria-hidden': 'true', text: initials(p.name) }),
-          h('span', { class: 'pn', text: p.name }),
-          h('span', { class: 'pm', text: seeN() ? p.n + (p.n === 1 ? ' title' : ' titles') + ' · ' + role : role })
+        var ph = personPhotoUrl(p.name), lg = p.main.join(' · ') || (p.acting ? 'Acting' : 'Behind the camera');
+        grid.appendChild(h('a', { class: 'ppc', href: personUrl(p.name), 'aria-label': p.name + (seeN() ? ', ' + p.n + (p.n === 1 ? ' title' : ' titles') : '') }, [
+          h('span', { class: 'ppt', style: ph ? '' : 'background:linear-gradient(160deg,' + (PLT[p.main[0]] || '#1E1B27') + ',#15131B)' }, [
+            ph ? h('img', { src: ph, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'ppi', 'aria-hidden': 'true', text: initials(p.name) }),
+            seeN() ? h('span', { class: 'ppn', text: p.n + (p.n === 1 ? ' title' : ' titles') }) : null
+          ]),
+          h('span', { class: 'ppname', text: p.name }),
+          h('span', { class: 'ppl', text: lg })
         ]));
       });
       if (pages > 1) {

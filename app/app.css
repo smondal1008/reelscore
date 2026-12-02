@@ -2080,3 +2080,25 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 /* Admin: dropping an image on a person's circle or row sets their photo */
 .pav.photo-over{outline:2px dashed var(--accent,#F5A524);outline-offset:3px}
 .prow.photo-over{border-color:var(--accent,#F5A524)!important;background:rgba(245,165,36,.08)!important}
+
+/* People page: poster-style cards, segmented tabs, language pills */
+.ptabs{display:inline-flex;padding:4px;border-radius:24px;background:var(--panel2);border:1px solid var(--line2);margin-bottom:14px;max-width:100%;overflow-x:auto}
+.ptab{height:40px;padding:0 20px;border-radius:20px;border:0;background:transparent;color:#B9B4C2;font:700 14px/1 inherit;font-family:inherit;cursor:pointer;white-space:nowrap}
+.ptab[aria-pressed="true"]{background:var(--accent);color:#0B0A0F}
+.pbar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+.pbar .in{height:44px;border-radius:22px;padding:0 18px}
+.pbar input{flex:1 1 240px}.pbar select{flex:0 0 200px}
+.plangs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.plangs .chip{height:38px;padding:0 16px;border-radius:19px;font-size:14px;font-weight:700}
+.plangs .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0B0A0F}
+.pgrid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important;gap:26px 20px!important}
+.ppc{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--text);min-width:0}
+.ppt{position:relative;display:block;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#1E1B27;border:2px solid transparent}
+.ppt img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block}
+.ppi{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Anton,"Anton Fallback",Impact,sans-serif;font-size:44px;color:#6B6577;letter-spacing:.04em}
+.ppn{position:absolute;left:10px;bottom:10px;height:24px;padding:0 10px;border-radius:12px;background:rgba(11,10,15,.72);font-size:12px;font-weight:700;display:inline-flex;align-items:center}
+.ppc:hover .ppt,.ppc:focus-visible .ppt{border-color:var(--accent)}
+.ppname{margin-top:8px;font-weight:700;font-size:16px;line-height:1.25}
+.ppl{font-size:13px;color:var(--muted)}
+@media (max-width:760px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px 14px!important}.plangs{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px}.plangs .chip{flex:none}.pbar select{flex:1 1 100%}.ppi{font-size:36px}}
+@media (max-width:760px){.ptab{padding:0 13px;font-size:13px}.ptabs{display:flex}}
