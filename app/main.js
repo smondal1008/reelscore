@@ -3148,7 +3148,7 @@
         h('span', { class: 'lsct', text: p.title }),
         p.summary ? h('span', { class: 'lscd', text: p.summary }) : null,
         h('span', { class: 'lscf' }, [
-          h('span', { class: 'lscn', text: items.length + (items.length === 1 ? ' title' : ' titles') }),
+          seeN() ? h('span', { class: 'lscn', text: items.length + ' titles' }) : null,
           plats[0] ? h('span', { class: 'lscp', text: plats.slice(0, 2).join(' · ') }) : null,
           h('span', { class: 'lscgo', 'aria-hidden': 'true', text: 'View list →' })
         ])
