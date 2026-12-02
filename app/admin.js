@@ -929,6 +929,7 @@ window.ReelAdmin = function (env) {
       var body = { kind: 'list', title: String(d.title).trim().slice(0, 90), slug: d.slug, summary: String(d.summary || '').trim().slice(0, 220), body: String(d.body || '').trim().slice(0, 4000),
         items: d.items.filter(function (x) { return x && x.id; }).slice(0, 60).map(function (x) { return { id: x.id, note: String(x.note || '').trim().slice(0, 400) }; }),
         status: status, createdAt: old.createdAt || now, updatedAt: now };
+      if (newsKind === 'news' && (d.featured === 'lead' || d.featured === 'latest')) body.featured = d.featured;
       if (newsKind === 'news' && ['Releases', 'Box office', 'Streaming', 'Tickets', 'Other'].indexOf(d.topic) !== -1) body.topic = d.topic;
       if (old.publishedAt) body.publishedAt = old.publishedAt; else if (publishing) body.publishedAt = now;
       setStatus('Saving…');
@@ -1693,6 +1694,7 @@ window.ReelAdmin = function (env) {
           h('div', { class: 'nmeta' }, [
             h('span', { class: 'npill ' + (live ? 'on' : 'off'), text: live ? 'Published' : 'Draft' }),
             d.topic ? h('span', { class: 'npill topic', text: d.topic }) : null,
+            d.featured ? h('span', { class: 'npill topic', text: d.featured === 'lead' ? 'Lead' : 'In Latest' }) : null,
             h('span', { text: live ? newsWhen(d.publishedAt) : 'Saved ' + newsWhen(d.updatedAt) }),
             nt ? h('span', { text: nt + (nt === 1 ? ' title' : ' titles') }) : null,
             h('span', { class: 'nslug', text: K.base + '/' + (d.slug || '…') })
@@ -1742,6 +1744,9 @@ window.ReelAdmin = function (env) {
       fi.click();
     } } });
     var rmBtn = safeUrl(d.coverUrl) ? h('button', { type: 'button', class: 'btn ghost', text: 'Remove picture', disabled: !canWrite, on: { click: function () { d.coverUrl = ''; d.coverId = ''; newsDirty = true; renderNews(); } } }) : null;
+    var featSel = h('select', { class: 'in', id: 'nw_feat', disabled: !canWrite }, [['', 'Automatic'], ['lead', 'Lead story'], ['latest', 'In Latest']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+    featSel.value = d.featured || '';
+    featSel.addEventListener('change', function () { d.featured = featSel.value; mark(); });
     var topicSel = h('select', { class: 'in', id: 'nw_topic', disabled: !canWrite }, [['', 'No topic'], ['Releases', 'Releases'], ['Box office', 'Box office'], ['Streaming', 'Streaming'], ['Tickets', 'Tickets'], ['Other', 'Other']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
     topicSel.value = d.topic || '';
     topicSel.addEventListener('change', function () { d.topic = topicSel.value; mark(); });
@@ -1810,6 +1815,8 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_title', text: 'Headline' }), titleIn]),
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_slug', text: 'Address: ' + K.base + '/…' }), slugIn, slugNote]),
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_sum', text: 'Summary' }), sumIn, sumCount]),
+      newsKind === 'news' ? h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_feat', text: 'Placement on /news' }), featSel,
+        h('div', { class: 'note', text: 'Automatic: newest first. Lead story: the big banner (the newest one marked Lead wins). In Latest: kept in the Latest list beside it (up to three; any gap fills with the newest stories).' })]) : null,
       newsKind === 'news' ? h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_topic', text: 'Topic (for the filter chips on /news)' }), topicSel]) : null,
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_body', text: newsKind === 'blog' ? 'Post' : 'Story' }), bodyIn,
         h('div', { class: 'note', text: 'Leave a blank line between paragraphs. ## starts a heading, - starts a list item, > a quote. **bold**. Links: [words](https://…) or [words](/movie/…).' }),

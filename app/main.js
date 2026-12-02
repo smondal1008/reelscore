@@ -2985,9 +2985,13 @@
       var res = list.filter(pass), filtered = !!(NF.topic || NF.lang || NF.ott || NF.when || NF.mine);
       var rest = res;
       if (!filtered && res.length) {
-        var side3 = res.slice(1, 4);
-        root.appendChild(h('div', { class: 'nwtop' }, [lead(res[0]), side3.length ? h('div', { class: 'nwlat' }, [h('h2', { class: 'nwh2', text: 'Latest' })].concat(side3.map(side))) : null]));
-        rest = res.slice(4);
+        // Stories marked Lead / In Latest in Admin go there first; the newest stories fill any gap.
+        var pinL = res.filter(function (x) { return x.featured === 'lead'; })[0] || res.filter(function (x) { return x.featured !== 'latest'; })[0] || res[0];
+        var others = res.filter(function (x) { return x !== pinL; }), pinned = others.filter(function (x) { return x.featured === 'latest'; }).slice(0, 3);
+        var side3 = pinned.concat(others.filter(function (x) { return pinned.indexOf(x) === -1; }).slice(0, 3 - pinned.length));
+        side3.sort(function (a, b) { return String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')); });
+        root.appendChild(h('div', { class: 'nwtop' }, [lead(pinL), side3.length ? h('div', { class: 'nwlat' }, [h('h2', { class: 'nwh2', text: 'Latest' })].concat(side3.map(side))) : null]));
+        rest = others.filter(function (x) { return side3.indexOf(x) === -1; });
       }
       if (rest.length || filtered) {
         var sel = function (label, val, opts, set) {
