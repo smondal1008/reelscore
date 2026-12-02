@@ -2127,3 +2127,44 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .pptag{position:absolute;left:8px;top:8px;background:rgba(15,13,20,.82);color:#E9C46A;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;letter-spacing:.2px}
 .ppl b{font-weight:600;color:inherit}
 .ppg{position:absolute;right:8px;top:8px;background:#3a2a0a;color:#F5C969;border:1px solid #6b4d12;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px}
+
+/* /news hub */
+.nwx { display: flex; flex-direction: column; gap: 26px; }
+.nwchips, .nwfil { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nwchips .chip[aria-pressed="true"], .nwfil .chip[aria-pressed="true"] { border-color: var(--accent); background: rgba(244,181,36,.14); }
+.nwsel { width: auto; height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; font-weight: 600; }
+.nwh2 { margin: 0; font-size: 22px; }
+.nwtop { display: grid; grid-template-columns: 2fr 1fr; gap: 30px; align-items: start; }
+.nwlead { display: block; position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); color: var(--text); text-decoration: none; aspect-ratio: 16 / 10; background: var(--panel2); }
+.nwlead .nth { position: absolute; inset: 0; }
+.nwlead .nth img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nwlead .nwlt { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 26px; background: linear-gradient(0deg, rgba(11,10,15,.96) 18%, rgba(11,10,15,0) 70%); }
+.nwl-h { font-size: 34px; line-height: 1.1; font-family: Anton, Impact, sans-serif; letter-spacing: .3px; max-width: 760px; }
+.nwl-s { font-size: 15px; line-height: 1.5; color: #D6D1DF; max-width: 700px; }
+.nwx .nm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.nwlat { display: flex; flex-direction: column; }
+.nwlat .nwh2 { color: var(--accent); margin-bottom: 8px; }
+.nwside { display: grid; grid-template-columns: 24px 112px minmax(0, 1fr); gap: 12px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.nwside .nwn { font-family: Anton, Impact, sans-serif; font-size: 28px; color: var(--accent); line-height: 1; }
+.nwside .nth { width: 112px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--panel2); display: block; }
+.nwside .nth img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nwside .nwst { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nwside .nt { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.nwmh { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.nwmh::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.nwgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.nwc { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+.nwc-a { display: flex; flex-direction: column; color: var(--text); text-decoration: none; flex: 1; }
+.nwc .nth { display: block; aspect-ratio: 16 / 9; background: var(--panel2); overflow: hidden; }
+.nwc .nth img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nwc-b { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px 12px; }
+.nwc .nt { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.nwc-s { font-size: 14px; line-height: 1.5; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.nwc-f { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 16px; margin-top: auto; }
+@media (max-width: 1000px) { .nwtop { grid-template-columns: 1fr; } .nwgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .nwgrid { grid-template-columns: 1fr; gap: 16px; }
+  .nwl-h { font-size: 26px; } .nwlead { aspect-ratio: 4 / 5; } .nwlead .nwlt { padding: 18px; }
+  .nwchips, .nwfil { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .nwchips .chip, .nwfil > * { flex: 0 0 auto; }
+}

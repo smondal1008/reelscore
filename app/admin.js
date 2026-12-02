@@ -929,6 +929,7 @@ window.ReelAdmin = function (env) {
       var body = { kind: 'list', title: String(d.title).trim().slice(0, 90), slug: d.slug, summary: String(d.summary || '').trim().slice(0, 220), body: String(d.body || '').trim().slice(0, 4000),
         items: d.items.filter(function (x) { return x && x.id; }).slice(0, 60).map(function (x) { return { id: x.id, note: String(x.note || '').trim().slice(0, 400) }; }),
         status: status, createdAt: old.createdAt || now, updatedAt: now };
+      if (newsKind === 'news' && ['Releases', 'Box office', 'Streaming', 'Tickets', 'Other'].indexOf(d.topic) !== -1) body.topic = d.topic;
       if (old.publishedAt) body.publishedAt = old.publishedAt; else if (publishing) body.publishedAt = now;
       setStatus('Saving…');
       db.doc('news/' + id).set(body).then(function () {
@@ -1732,6 +1733,9 @@ window.ReelAdmin = function (env) {
       fi.click();
     } } });
     var rmBtn = safeUrl(d.coverUrl) ? h('button', { type: 'button', class: 'btn ghost', text: 'Remove picture', disabled: !canWrite, on: { click: function () { d.coverUrl = ''; d.coverId = ''; newsDirty = true; renderNews(); } } }) : null;
+    var topicSel = h('select', { class: 'in', id: 'nw_topic', disabled: !canWrite }, [['', 'No topic'], ['Releases', 'Releases'], ['Box office', 'Box office'], ['Streaming', 'Streaming'], ['Tickets', 'Tickets'], ['Other', 'Other']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+    topicSel.value = d.topic || '';
+    topicSel.addEventListener('change', function () { d.topic = topicSel.value; mark(); });
     var altIn = h('input', { class: 'in', id: 'nw_alt', maxlength: '160', placeholder: 'What the picture shows, for screen readers', disabled: !canWrite }); altIn.value = d.coverAlt || '';
     altIn.addEventListener('input', function () { d.coverAlt = altIn.value; mark(); });
     // Titles the story is about: they show under the story, and the story shows on their pages.
@@ -1797,6 +1801,7 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_title', text: 'Headline' }), titleIn]),
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_slug', text: 'Address: ' + K.base + '/…' }), slugIn, slugNote]),
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_sum', text: 'Summary' }), sumIn, sumCount]),
+      newsKind === 'news' ? h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_topic', text: 'Topic (for the filter chips on /news)' }), topicSel]) : null,
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_body', text: newsKind === 'blog' ? 'Post' : 'Story' }), bodyIn,
         h('div', { class: 'note', text: 'Leave a blank line between paragraphs. ## starts a heading, - starts a list item, > a quote. **bold**. Links: [words](https://…) or [words](/movie/…).' }),
         h('div', { style: 'margin-top:8px' }, [prevBtn])]),

@@ -2909,8 +2909,88 @@
     setNoindex(false); setCanonical(K.base); document.title = K.title;
     w.appendChild(h('h1', { class: 'display', style: 'margin:0 0 6px', text: K.h1 }));
     w.appendChild(h('p', { class: 'note', style: 'margin:0 0 18px', text: K.lead }));
-    w.appendChild(list.length ? h('div', { class: 'card news' }, list.map(newsItem)) : h('div', { class: 'empty', text: S.newsLive || loadNews.failed ? K.none : 'Loading…' }));
+    if (S.newsKind === 'news' && list.length) w.appendChild(newsHub(list));
+    else w.appendChild(list.length ? h('div', { class: 'card news' }, list.map(newsItem)) : h('div', { class: 'empty', text: S.newsLive || loadNews.failed ? K.none : 'Loading…' }));
     w.appendChild(footer());
+  }
+  // /news: a lead story, the next three as "Latest", then the rest as cards with a summary and the films each is about.
+  // Topic chips come from the Topic set in Admin; language, where to watch and My List come from the linked films.
+  var NF = { topic: '', lang: '', ott: '', when: '', mine: false, old: false, n: 12 };
+  function newsHub(list) {
+    var root = h('div', { class: 'nwx' });
+    var topics = ['Releases', 'Box office', 'Streaming', 'Tickets', 'Other'].filter(function (t) { return list.some(function (p) { return p.topic === t; }); });
+    var langs = {}, otts = {};
+    list.forEach(function (p) { newsTitles(p).forEach(function (m) { var l = langOf(m.data); if (l) langs[l] = 1; ottsOf(m.data).forEach(function (o) { otts[o] = 1; }); }); });
+    var cut = function (days) { return new Date(Date.now() - days * 864e5).toISOString().slice(0, 10); };
+    function pass(p) {
+      var ts = newsTitles(p);
+      if (NF.topic && p.topic !== NF.topic) return false;
+      if (NF.lang && !ts.some(function (m) { return langOf(m.data) === NF.lang; })) return false;
+      if (NF.ott && !ts.some(function (m) { return ottsOf(m.data).indexOf(NF.ott) !== -1; })) return false;
+      if (NF.mine && !ts.some(function (m) { return inList(m.id); })) return false;
+      var d = String(p.publishedAt || '').slice(0, 10);
+      if (NF.when === 'week' && d < cut(7)) return false;
+      if (NF.when === 'month' && d < cut(31)) return false;
+      return true;
+    }
+    function tag(p) { return h('span', { class: 'ntag', text: p.topic || 'MoodnFlix' }); }
+    function img(p, w, hh) { var c = newsCover(p, w); return h('span', { class: 'nth', 'aria-hidden': 'true' }, c ? [h('img', { src: c, alt: '', loading: 'lazy', width: w, height: hh, on: { error: function () { this.remove(); } } })] : []); }
+    function lead(p) {
+      var c = newsCover(p, 1100);
+      return h('a', { class: 'nwlead', href: newsUrl(p) }, [
+        h('span', { class: 'nth', 'aria-hidden': 'true' }, c ? [h('img', { src: c, alt: '', width: 1100, height: 619, fetchpriority: 'high' })] : []),
+        h('span', { class: 'nwlt' }, [h('span', { class: 'nm' }, [tag(p), h('span', { class: 'note', text: newsDate(p) })]), h('span', { class: 'nwl-h', text: p.title }), p.summary ? h('span', { class: 'nwl-s', text: p.summary }) : null])
+      ]);
+    }
+    function side(p, i) {
+      return h('a', { class: 'nwside', href: newsUrl(p) }, [h('span', { class: 'nwn', text: String(i + 1) }), img(p, 224, 126),
+        h('span', { class: 'nwst' }, [h('span', { class: 'nm' }, [tag(p), h('span', { class: 'note', text: newsDate(p) })]), h('span', { class: 'nt', text: p.title })])]);
+    }
+    function card(p) {
+      var ts = newsTitles(p).slice(0, 3);
+      return h('article', { class: 'nwc' }, [
+        h('a', { class: 'nwc-a', href: newsUrl(p) }, [img(p, 640, 360),
+          h('span', { class: 'nwc-b' }, [h('span', { class: 'nm' }, [tag(p), h('span', { class: 'note', text: newsDate(p) })]), h('span', { class: 'nt', text: p.title }), p.summary ? h('span', { class: 'nwc-s', text: p.summary }) : null])]),
+        ts.length ? h('div', { class: 'nwc-f' }, ts.map(function (m) { return h('a', { class: 'chip', href: movieUrl(m), text: m.data.title }); })) : null
+      ]);
+    }
+    function draw() {
+      root.innerHTML = '';
+      var chips = h('div', { class: 'nwchips', role: 'group', 'aria-label': 'Topic' }, [['', 'All']].concat(topics.map(function (t) { return [t, t]; })).map(function (o) {
+        return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(NF.topic === o[0]), text: o[1], on: { click: function () { NF.topic = o[0]; NF.n = 12; draw(); } } });
+      }));
+      if (topics.length) root.appendChild(chips);
+      var res = list.filter(pass), filtered = !!(NF.topic || NF.lang || NF.ott || NF.when || NF.mine);
+      var rest = res;
+      if (!filtered && res.length) {
+        var side3 = res.slice(1, 4);
+        root.appendChild(h('div', { class: 'nwtop' }, [lead(res[0]), side3.length ? h('div', { class: 'nwlat' }, [h('h2', { class: 'nwh2', text: 'Latest' })].concat(side3.map(side))) : null]));
+        rest = res.slice(4);
+      }
+      if (rest.length || filtered) {
+        var sel = function (label, val, opts, set) {
+          return h('select', { class: 'in nwsel', 'aria-label': label, on: { change: function () { set(this.value); NF.n = 12; draw(); } } }, [h('option', { value: '', text: label })].concat(opts.map(function (o) { var op = h('option', { value: o[0], text: o[1] }); if (o[0] === val) op.selected = true; return op; })));
+        };
+        var lk = Object.keys(langs).sort(), ok = OTTS.filter(function (o) { return otts[o[0]]; });
+        var bar = h('div', { class: 'nwfil' }, [
+          lk.length > 1 ? sel('Language', NF.lang, lk.map(function (l) { return [l, l]; }), function (v) { NF.lang = v; }) : null,
+          ok.length > 1 ? sel('Where to watch', NF.ott, ok.map(function (o) { return [o[0], o[1]]; }), function (v) { NF.ott = v; }) : null,
+          sel('When', NF.when, [['week', 'This week'], ['month', 'This month']], function (v) { NF.when = v; }),
+          h('button', { type: 'button', class: 'chip', 'aria-pressed': String(NF.mine), text: 'Only films on My List', on: { click: function () { NF.mine = !NF.mine; NF.n = 12; draw(); } } }),
+          filtered ? h('button', { type: 'button', class: 'linkbtn', text: 'Clear', on: { click: function () { NF.topic = NF.lang = NF.ott = NF.when = ''; NF.mine = false; NF.n = 12; draw(); } } }) : null
+        ]);
+        root.appendChild(h('div', { class: 'nwmh' }, [h('h2', { class: 'nwh2', text: filtered ? res.length + (res.length === 1 ? ' story' : ' stories') : 'More stories' })]));
+        root.appendChild(bar);
+        var shown = (filtered ? res : rest);
+        if (!shown.length) root.appendChild(h('div', { class: 'empty', text: NF.mine && !S.user ? 'Sign in and add films to My List to see their news here.' : 'No stories match these filters.' }));
+        else {
+          root.appendChild(h('div', { class: 'nwgrid' }, shown.slice(0, NF.n).map(card)));
+          if (shown.length > NF.n) root.appendChild(h('div', { style: 'text-align:center;margin-top:24px' }, [h('button', { type: 'button', class: 'btn more', text: 'Show ' + Math.min(12, shown.length - NF.n) + ' more stories', on: { click: function () { NF.n += 12; draw(); } } })]));
+        }
+      }
+    }
+    draw();
+    return root;
   }
   // ---------- Lists (/lists, /lists/<slug>): hand-picked titles with a note each, written in Admin > Lists ----------
   // Stored in Firestore "news" with kind "list". Each build writes the pages for search engines; the app redraws them
