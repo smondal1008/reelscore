@@ -5585,14 +5585,14 @@
     var popSet = {}; pinned.concat(auto).forEach(function (p) { popSet[p.slug] = 1; });
     // "All Cast & Crew" and "Behind the camera" are hidden (owner's call); a saved choice of either falls back to Popular.
     if (P.role === 'All' || P.role === 'Behind the camera' || (P.role === 'Popular' && !seeN())) P.role = 'Female actors';
-    w.appendChild(h('div', { class: 'ptabs', role: 'group', 'aria-label': 'Show' }, (seeN() ? ['Female actors', 'Male actors', 'Acting', 'Popular'] : ['Female actors', 'Male actors', 'Acting']).map(function (r) {
+    var ptabs = (h('div', { class: 'ptabs', role: 'group', 'aria-label': 'Show' }, (seeN() ? ['Female actors', 'Male actors', 'Acting', 'Popular'] : ['Female actors', 'Male actors', 'Acting']).map(function (r) {
       return h('button', { type: 'button', class: 'ptab', 'aria-pressed': String(P.role === r), text: { All: 'All Cast & Crew', Acting: 'All Actors' }[r] || r, on: { click: function () { P.role = r; P.page = 1; render(true); } } });
     })));
     var q = h('input', { id: 'pplQ', class: 'in', type: 'search', placeholder: 'Search by name', autocomplete: 'off' }); q.value = P.q;
     var srt = h('select', { class: 'in', id: 'pplSort', 'aria-label': 'Sort by' }, [['popular', 'Most popular'], ['titles', 'Most titles'], ['recent', 'Most recent work'], ['az', 'A–Z']].map(function (o) { return h('option', { value: o[0], text: 'Sort: ' + o[1], selected: o[0] === P.sort }); }));
     srt.addEventListener('change', function () { P.sort = srt.value; P.page = 1; srt.blur(); render(true); });
     q.setAttribute('aria-label', 'Search by name');
-    w.appendChild(h('div', { class: 'pbar' }, [q, srt]));
+    w.appendChild(h('div', { class: 'prow1' }, [ptabs, h('div', { class: 'pbar' }, [q, srt])]));
     var lkeys = Object.keys(langs).sort(function (a, b) { return langs[b] - langs[a] || a.localeCompare(b); });
     w.appendChild(h('div', { class: 'plangs', role: 'group', 'aria-label': 'Language' }, [['', 'All']].concat(lkeys.map(function (l) { return [l, l]; })).map(function (o) {
       return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(P.lang === o[0]), text: o[1], on: { click: function () { P.lang = o[0]; P.page = 1; render(true); } } });

@@ -2102,3 +2102,11 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .ppl{font-size:13px;color:var(--muted)}
 @media (max-width:760px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px 14px!important}.plangs{flex-wrap:nowrap;overflow-x:auto;margin-right:-16px;padding-right:16px}.plangs .chip{flex:none}.pbar select{flex:1 1 100%}.ppi{font-size:36px}}
 @media (max-width:760px){.ptab{padding:0 13px;font-size:13px}.ptabs{display:flex}}
+.prow1{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}
+.prow1 .ptabs{margin-bottom:0}
+.prow1 .pbar{flex:1 1 360px;margin-bottom:0;justify-content:flex-end;flex-wrap:nowrap}
+.prow1 .pbar input{flex:0 1 260px}
+.prow1 .pbar select{flex:0 0 200px}
+@media (max-width:760px){.prow1 .pbar{flex:1 1 100%;flex-wrap:wrap}.prow1 .pbar input,.prow1 .pbar select{flex:1 1 100%}}
+.prow1 .pbar .in{margin:0}.prow1 .pbar{align-items:center}
+.prow1 .ptabs{margin:0}
