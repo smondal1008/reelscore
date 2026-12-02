@@ -2173,3 +2173,6 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
   .nwchips, .nwfil { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   .nwchips .chip, .nwfil > * { flex: 0 0 auto; }
 }
+
+/* The city picker is hidden from the top bar for everyone (a visitor's saved city still drives Where to watch). */
+.nav #navCity, .nav label[for="navCity"], .nav .navsels { display: none !important; }
