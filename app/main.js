@@ -4940,6 +4940,7 @@
   // Only posters with a permission picked in Admin are shown (distributor permission, or official art re-hosted).
   var POSTER_PERM = /^(distributor permission|official art, re-hosted)$/i;
   function postersOf(m) {
+    if (m.data.hidePosters) return [];
     return (m.data.posters || []).filter(function (p) { return p && safeUrl(p.url) && POSTER_PERM.test(String(p.permission || '').trim()); });
   }
   // Posters stay the studio's: no right-click menu, no dragging the image out, no long-press save.

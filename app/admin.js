@@ -4781,6 +4781,11 @@ window.ReelAdmin = function (env) {
     main.appendChild(listEditor('Trailers & songs', 'videos', [{ k: 'kind', label: 'Type', options: VIDEO_KINDS }, { k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Singers / people' }, { k: 'dur', label: 'Length 3:45' }, { k: 'about', label: 'About this video: 2–3 spoiler-free lines (120+ characters puts the page in Google)' }], 'No videos yet. Add the YouTube link for each trailer or song.'));
     main.appendChild(listEditor('Cast interviews', 'interviews', [{ k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Who’s in it' }, { k: 'dur', label: 'Length 12:30' }], 'No interviews yet. Add the YouTube link for each cast or crew interview.'));
     main.appendChild(listEditor('Posters', 'posters', [{ k: 'kind', label: 'Type', options: POSTER_KINDS }, { k: 'label', label: 'Label, e.g. Hindi poster' }, { k: 'url', label: 'Image URL' }, { k: 'credit', label: 'Credit, e.g. the studio' }, { k: 'permission', label: 'Permission', options: POSTER_PERMS }, { k: 'date', label: 'Released 2026-10-02' }], 'No posters yet. Upload official posters, or add an image link.'));
+    (function () {
+      var id = 'hidePostersCb', cb = h('input', { type: 'checkbox', id: id, checked: !!draft.hidePosters, disabled: !canWrite, style: 'width:20px;height:20px;accent-color:var(--accent);cursor:pointer' });
+      cb.addEventListener('change', function () { if (cb.checked) draft.hidePosters = true; else delete draft.hidePosters; touch(); });
+      main.appendChild(h('label', { for: id, class: 'note', style: 'display:flex;align-items:center;gap:10px;margin:-6px 0 14px;cursor:pointer' }, [cb, h('span', { text: 'Hide the Posters section on the title page (the posters above are kept)' })]));
+    })();
     main.appendChild(listEditor('Fan videos', 'extras', [{ k: 'kind', label: 'Type', options: EXTRA_KINDS }, { k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'channel', label: 'Channel' }, { k: 'dur', label: 'Length 3:45' }], 'None yet. Add the YouTube link for an announcement, a trailer breakdown or a post-credit scene video.'));
 
 
@@ -5061,6 +5066,7 @@ window.ReelAdmin = function (env) {
     if (!body.interviews.length) delete body.interviews;
     body.posters = (body.posters || []).filter(function (p) { return String(p.url || '').trim(); });
     if (!body.posters.length) delete body.posters;
+    if (!body.hidePosters) delete body.hidePosters;
     if (!body.extras.length) delete body.extras;
     var prevStar = (movies.filter(function (m) { return m.id === currentId; })[0] || { data: {} }).data.bannerVideo || '';
     return fillDates(body.videos).then(function () { return fillThumbs(body.videos); }).then(function () { return fillThumbs(body.extras || []); }).then(function () { return fillThumbs(body.interviews || []); }).then(function () { var k = ytKey(false); return k ? fillYt(body.videos, k).then(function () { return fillYt(body.extras || [], k); }).then(function () { return fillYt(body.interviews || [], k); }).catch(function () {}) : null; }).then(function () { return db.doc('movies/' + currentId).set(body); }).then(function () {
