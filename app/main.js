@@ -2821,6 +2821,12 @@
   function newsUrl(p) { return POSTS[postKind(p)].base + '/' + p.slug; }
   function newsDate(p) { return /^\d{4}-\d{2}-\d{2}/.test(p.publishedAt || '') ? fmtDate(p.publishedAt.slice(0, 10), true) : ''; }
   function newsTitles(p) { return (p.titles || []).map(function (id) { return S.byId[id]; }).filter(Boolean); }
+  // People a story links to in its text, [name](/person/slug), in the order they first appear (up to 16). Same rule as scripts/build.mjs newsPeople.
+  function newsPeople(p) {
+    var out = [], seen = {}, re = /\[([^\]]+)\]\(\/person\/([a-z0-9-]+)\)/g, m;
+    while ((m = re.exec(String(p.body || ''))) && out.length < 16) { if (!seen[m[2]]) { seen[m[2]] = 1; out.push({ name: m[1], slug: m[2] }); } }
+    return out;
+  }
   // The story's own picture, else the banner (or poster) of the first title it's about.
   function newsCover(p, w) {
     var u = safeUrl(p.coverUrl); if (u) return cld(u, w);
@@ -2900,7 +2906,23 @@
         cover ? h('img', { class: 'nwcover', src: cover, alt: p.coverAlt || '', width: 1280, height: 720 }) : null,
         h('div', { class: 'nwbody' }, newsBody(newsAutoLink(p.body, linked)))
       ]));
-      var rs = linked.length ? rowSection(linked.length === 1 ? 'In this ' + K.what : 'Titles in this ' + K.what, linked, actOpts) : null; // same card icons as the home rows
+      var ppl = newsPeople(p), rs = linked.length ? rowSection(ppl.length || linked.length === 1 ? 'In this ' + K.what : 'Titles in this ' + K.what, linked, actOpts) : null; // same card icons as the home rows
+      // People linked in the story text show in the same section, under the title cards.
+      if (ppl.length) {
+        if (!rs) rs = h('section', { class: 'sect', 'aria-label': 'In this ' + K.what }, [h('div', { class: 'sect-h' }, [h('h2', { text: 'In this ' + K.what })])]);
+        rs.appendChild(h('div', { class: 'nwppl' }, [
+          h('h3', { text: 'People' }),
+          h('div', { class: 'rowx' }, ppl.map(function (x) {
+            var ph = personPhotoUrl(x.name, 320);
+            return h('a', { class: 'ppc', href: '/person/' + x.slug, 'aria-label': x.name }, [
+              h('span', { class: 'ppt', style: ph ? '' : 'background:linear-gradient(160deg,#1E1B27,#15131B)' }, [
+                ph ? h('img', { src: ph, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'ppi', 'aria-hidden': 'true', text: initials(x.name) })
+              ]),
+              h('span', { class: 'ppname', text: x.name })
+            ]);
+          }))
+        ]));
+      }
       if (rs) w.appendChild(rs);
       if (more.length) w.appendChild(h('section', { class: 'nwmore', 'aria-labelledby': 'h-nwmore' }, [h('h2', { id: 'h-nwmore', text: K.more }), h('div', { class: 'card news' }, more.map(newsItem))]));
       w.appendChild(footer());

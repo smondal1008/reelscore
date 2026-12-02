@@ -1386,12 +1386,16 @@ async function main() {
       const li = p => '<li><a href="' + K.base + '/' + esc(p.slug) + '">' + esc(p.title) + '</a>' + (day(p.publishedAt) ? '<span class="note"> · ' + fmtDate(day(p.publishedAt)) + '</span>' : '') + (p.summary ? '<br><span class="note">' + esc(p.summary) + '</span>' : '') + '</li>';
       for (const p of posts) {
         const url = K.base + '/' + p.slug, cover = coverOf(p, 1280), ts = titlesOf(p), more = posts.filter(x => x !== p).slice(0, 4);
+        // People linked in the story text, [name](/person/slug), first 16 in order. Same rule as app/main.js newsPeople.
+        const ppl = []; { const seen = new Set(); for (const m of String(p.body || '').matchAll(/\[([^\]]+)\]\(\/person\/([a-z0-9-]+)\)/g)) { if (ppl.length >= 16) break; if (!seen.has(m[2])) { seen.add(m[2]); ppl.push({ name: m[1], slug: m[2] }); } } }
         const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + K.base + '">' + K.label + '</a></nav>' +
           '<h1>' + esc(p.title) + '</h1>' + (p.summary ? '<p class="nwdek">' + esc(p.summary) + '</p>' : '') +
           '<p class="note">' + K.by + (day(p.publishedAt) ? ' · <time datetime="' + day(p.publishedAt) + '">' + fmtDate(day(p.publishedAt)) + '</time>' : '') + '</p>' +
           (cover ? '<img class="nwcover" src="' + esc(cover) + '" alt="' + esc(p.coverAlt || '') + '" width="1280" height="720" fetchpriority="high">' : '') +
           '<div class="nwbody">' + newsHtml(newsAutoLink(p.body, ts.map(m => ({ name: m.data.title, url: movieUrl(m) })))) + '</div>' +
-          (ts.length ? '<h2>' + (ts.length === 1 ? 'In this ' : 'Titles in this ') + K.what + '</h2><ul>' + ts.map(m => '<li><a href="' + movieUrl(m) + '">' + esc(m.data.title) + '</a>' + (year(m.data) ? ' (' + year(m.data) + ')' : '') + '</li>').join('') + '</ul>' : '') +
+          (ts.length || ppl.length ? '<h2>' + (ts.length === 1 || ppl.length ? 'In this ' : 'Titles in this ') + K.what + '</h2>' : '') +
+          (ts.length ? '<ul>' + ts.map(m => '<li><a href="' + movieUrl(m) + '">' + esc(m.data.title) + '</a>' + (year(m.data) ? ' (' + year(m.data) + ')' : '') + '</li>').join('') + '</ul>' : '') +
+          (ppl.length ? '<h3>People</h3><ul>' + ppl.map(x => '<li><a href="/person/' + esc(x.slug) + '">' + esc(x.name) + '</a></li>').join('') + '</ul>' : '') +
           (more.length ? '<h2>' + K.more + '</h2><ul class="nwlist">' + more.map(li).join('') + '</ul>' : '');
         const description = clip(p.summary || String(p.body || '').replace(/[#*>\[\]()-]/g, ' '), 158);
         const node = { '@context': 'https://schema.org', '@type': K.ld, headline: clip(p.title, 110), description, url: SITE + url, mainEntityOfPage: SITE + url,

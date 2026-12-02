@@ -1446,6 +1446,11 @@ body.r-about .pr > ul > li, body.r-privacy .pr > ul > li, body.r-terms .pr > ul 
 .nwbody blockquote { margin: 0 0 16px; padding: 4px 0 4px 16px; border-left: 3px solid var(--accent); color: #D9D5DF; font-style: italic; }
 .nwbody a { color: var(--accent); }
 .nwpage .sect, .nwmore { margin-top: 34px; }
+.nwppl { margin-top: 26px; }
+.nwppl h3 { margin: 0 40px 12px; font-size: 16px; font-weight: 700; color: var(--muted); letter-spacing: .3px; }
+.nwppl .ppc { flex: 0 0 auto; width: 132px; }
+.nwppl .ppname { font-size: 14px; margin-top: 6px; }
+@media (max-width: 760px) { .nwppl h3 { margin-left: 16px; margin-right: 16px; } .nwppl .ppc { width: 112px; } }
 .nwmore h2 { font-size: 20px; margin: 0 0 12px; }
 @media (max-width: 640px) { .nwart .nwh { font-size: 34px; } .nwdek { font-size: 16px; } .nwbody { font-size: 16px; } }
 .pr .nwbody ul, .pr .nwlist { columns: auto; }
