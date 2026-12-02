@@ -5791,7 +5791,13 @@
     ]);
     var qIn = h('input', { class: 'in', id: 'bQ', type: 'search', placeholder: 'Titles, cast, directors or genres', autocomplete: 'off' }); qIn.value = B.q;
     var qt = null;
-    qIn.addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { go({ q: qIn.value }, 'q'); }, 250); });
+    // Search once typing has paused (phones type slower than a desktop, so 250ms fired between letters).
+    var qComp = false, qRun = function () { clearTimeout(qt); if (qIn.value !== B.q) go({ q: qIn.value }, 'q'); };
+    qIn.addEventListener('compositionstart', function () { qComp = true; });
+    qIn.addEventListener('compositionend', function () { qComp = false; clearTimeout(qt); qt = setTimeout(qRun, 700); });
+    qIn.addEventListener('input', function () { clearTimeout(qt); if (qComp) return; qt = setTimeout(qRun, qIn.value ? 700 : 0); });
+    qIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') qRun(); });
+    qIn.addEventListener('search', qRun);
     head.appendChild(h('div', { class: 'field bq' }, [h('label', { class: 'l', for: 'bQ', text: 'Search in Browse' }), qIn]));
     w.appendChild(head);
 
