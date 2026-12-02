@@ -1047,6 +1047,15 @@ window.ReelAdmin = function (env) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { setStatus(done || 'Copied'); }, function () { setStatus(t); });
     else setStatus(t);
   }
+  // Actors in the films in theatres now (same set as the home row and /people?now=cinemas): person keys, worked out per draw.
+  function cinemaKeys() {
+    var out = {}, today = npToday();
+    movies.forEach(function (m) {
+      var d = m.data; if (d.published === false || d.section === 'TV shows' || npSection(d, today) !== 'In theatres' || (d.releaseDate && d.releaseDate > today)) return;
+      (d.cast || []).forEach(function (c) { if (c.name && !/(director|producer|music|writer|screenplay|composer|cinematograph|editor)/i.test(c.role || '')) out[personKey(c.name)] = 1; });
+    });
+    return out;
+  }
   // Keys of the people the Cast & crew list is showing with the current search and filters, or null when none are on.
   // The person screen uses it so Previous / Next walk the same filtered list.
   function filteredPeopleKeys(list) {
@@ -1057,6 +1066,7 @@ window.ReelAdmin = function (env) {
     var dupMap = dupCache.sig === sig ? dupCache.map : {};
     var pinSet = {}; pinnedKeys().forEach(function (k) { pinSet[k] = 1; });
     var popOf = function (k) { return pinSet[k] ? 'pin' : (people[k] && people[k].popular === 'hide') ? 'hide' : ''; };
+    var cinK = peopleFilters.cinemas ? cinemaKeys() : null;
     var seoMemo = {}, tCounts = (peopleFilters.notgoogle || peopleFilters.ingoogle) ? personTitleCounts() : null;
     var seoOf = function (k) { return seoMemo[k] || (seoMemo[k] = personSeo(k, tCounts)); };
     var genderOf = function (k) { return (people[k] && people[k].gender) || 'unset'; };
@@ -1066,7 +1076,7 @@ window.ReelAdmin = function (env) {
       if ((!q || p.name.toLowerCase().indexOf(q) !== -1 || p.key.indexOf(q) !== -1 || ((people[p.key] && people[p.key].aka) || []).join(' ').toLowerCase().indexOf(q) !== -1) &&
         (!peopleFilters.nophoto || !personPhoto(p.name)) && (!peopleFilters.dupes || dupMap[p.key]) &&
         (!peopleFilters.pin || popOf(p.key) === 'pin') && (!peopleFilters.hide || popOf(p.key) === 'hide') &&
-        (!peopleFilters.notgoogle || seoOf(p.key).page) && (!peopleFilters.ingoogle || seoOf(p.key).on) &&
+        (!peopleFilters.notgoogle || seoOf(p.key).page) && (!peopleFilters.ingoogle || seoOf(p.key).on) && (!cinK || cinK[p.key]) &&
         (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1)) out[p.key] = 1;
     });
     return out;
@@ -1087,6 +1097,7 @@ window.ReelAdmin = function (env) {
     function popOf(k) { return pinSet[k] ? 'pin' : (people[k] && people[k].popular === 'hide') ? 'hide' : ''; }
     var pinN = list.filter(function (p) { return popOf(p.key) === 'pin'; }).length, hideN = list.filter(function (p) { return popOf(p.key) === 'hide'; }).length;
     // Google status per person: worked out once per draw (the filter, its count and each row use it).
+    var cinAll = cinemaKeys(), cinN = list.filter(function (p) { return cinAll[p.key]; }).length;
     var seoMemo = {}, tCounts = personTitleCounts(); function seoOf(k) { return seoMemo[k] || (seoMemo[k] = personSeo(k, tCounts)); }
     var notGoogleN = list.filter(function (p) { return seoOf(p.key).page; }).length, inGoogleN = list.filter(function (p) { return seoOf(p.key).on; }).length;
     // Filters combine: every ticked filter must match; the gender chips are alternatives (Female or Male).
@@ -1096,7 +1107,7 @@ window.ReelAdmin = function (env) {
       return (!q || p.name.toLowerCase().indexOf(q) !== -1 || p.key.indexOf(q) !== -1 || ((people[p.key] && people[p.key].aka) || []).join(' ').toLowerCase().indexOf(q) !== -1) &&
         (!peopleFilters.nophoto || !personPhoto(p.name)) && (!peopleFilters.dupes || dupMap[p.key]) &&
         (!peopleFilters.pin || popOf(p.key) === 'pin') && (!peopleFilters.hide || popOf(p.key) === 'hide') &&
-        (!peopleFilters.notgoogle || seoOf(p.key).page) && (!peopleFilters.ingoogle || seoOf(p.key).on) &&
+        (!peopleFilters.notgoogle || seoOf(p.key).page) && (!peopleFilters.ingoogle || seoOf(p.key).on) && (!peopleFilters.cinemas || cinAll[p.key]) &&
         (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1);
     });
     var search = h('input', { class: 'in', id: 'pplQ', type: 'search', placeholder: 'Search by name or URL' }); search.value = peopleQ;
@@ -1112,7 +1123,7 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'note', text: 'Everyone credited on any title, with their public page. Each person has one page and one photo, matched by name, so fix spelling mistakes with Rename or Merge rather than adding a second person.' }),
       h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center' }, [
         h('label', { class: 'sr', for: 'pplQ', text: 'Search people' }), h('span', { style: 'flex:1;min-width:200px' }, [search]),
-        chip('nophoto', 'Missing photo'), chip('ingoogle', 'People in Google (' + inGoogleN + ')'), chip('notgoogle', 'People not in Google (' + notGoogleN + ')'), chip('dupes', 'Possible duplicates' + (dupCount ? ' (' + dupCount + ')' : '')), chip('pin', 'Always popular' + (pinN ? ' (' + pinN + ')' : '')), chip('hide', 'Never popular' + (hideN ? ' (' + hideN + ')' : ''))
+        chip('nophoto', 'Missing photo'), chip('ingoogle', 'People in Google (' + inGoogleN + ')'), chip('notgoogle', 'People not in Google (' + notGoogleN + ')'), chip('cinemas', 'In cinemas now (' + cinN + ')'), chip('dupes', 'Possible duplicates' + (dupCount ? ' (' + dupCount + ')' : '')), chip('pin', 'Always popular' + (pinN ? ' (' + pinN + ')' : '')), chip('hide', 'Never popular' + (hideN ? ' (' + hideN + ')' : ''))
       ]),
       h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px', role: 'group', 'aria-label': 'Filter by gender' }, [
         h('span', { class: 'note', style: 'margin:0', text: 'Gender' }),
