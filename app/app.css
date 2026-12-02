@@ -2132,7 +2132,7 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .nwx { display: flex; flex-direction: column; gap: 26px; }
 .nwchips, .nwfil { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .nwchips .chip[aria-pressed="true"], .nwfil .chip[aria-pressed="true"] { border-color: var(--accent); background: rgba(244,181,36,.14); }
-.nwsel { width: auto; height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; font-weight: 600; }
+.nwfil select.nwsel { width: auto; min-width: 0; height: 34px; padding: 0 30px 0 14px; border-radius: 17px; font-size: 13px; font-weight: 600; flex: 0 0 auto; }
 .nwh2 { margin: 0; font-size: 22px; }
 .nwtop { display: grid; grid-template-columns: 2fr 1fr; gap: 30px; align-items: start; }
 .nwlead { display: block; position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); color: var(--text); text-decoration: none; aspect-ratio: 16 / 10; background: var(--panel2); }
