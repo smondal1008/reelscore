@@ -3076,22 +3076,35 @@
       setNoindex(items.filter(function (x) { return titleHasSubstance(x.m); }).length < 5); setCanonical('/lists/' + p.slug);
       document.title = (p.title + ' | MoodnFlix').length <= 60 ? p.title + ' | MoodnFlix' : p.title.length <= 65 ? p.title : p.title.slice(0, 64).replace(/\s+\S*$/, '') + '…'; // same as scripts/build.mjs
       var box = h('div', { class: 'lsw' }); w.appendChild(box);
-      box.appendChild(h('h1', { class: 'nwh', style: 'font-family:Anton, "Anton Fallback", Impact, sans-serif;font-weight:400;font-size:clamp(34px,4.4vw,52px);letter-spacing:.5px;line-height:1.08;margin:0 0 10px', text: p.title }));
-      if (p.summary) box.appendChild(h('p', { class: 'nwdek', text: p.summary }));
-      box.appendChild(h('div', { class: 'note', style: 'margin-bottom:8px', text: ['By MoodnFlix', /^\d{4}-\d{2}-\d{2}$/.test(up) ? 'Updated ' + fmtDate(up, true) : '', seeN() ? items.length + (items.length === 1 ? ' title' : ' titles') : ''].filter(Boolean).join(' · ') }));
-      if (p.body) box.appendChild(h('div', { class: 'nwbody' }, newsBody(p.body)));
-      var ol = h('ol', { style: 'list-style:none;padding:0;margin:8px 0 0' });
+      var plats = listPlatforms(items), lang = listLang(p.title);
+      var hero = h('header', { class: 'lshero' }, [
+        h('div', { class: 'lshh' }, [
+          h('div', { class: 'lschips' }, [lang ? h('span', { class: 'lsch', text: lang }) : null, plats[0] ? h('span', { class: 'lsch', text: plats.length > 2 ? plats.slice(0, 2).join(' · ') + ' +' : plats.join(' · ') }) : null, h('span', { class: 'lsch', text: items.length + (items.length === 1 ? ' title' : ' titles') })]),
+          h('h1', { class: 'nwh lsh1', text: p.title }),
+          p.summary ? h('p', { class: 'nwdek', text: p.summary }) : null,
+          h('div', { class: 'note', text: ['By MoodnFlix', /^\d{4}-\d{2}-\d{2}$/.test(up) ? 'Updated ' + fmtDate(up, true) : ''].filter(Boolean).join(' · ') })
+        ]),
+        h('div', { class: 'lsfan', 'aria-hidden': 'true' }, items.slice(0, 3).map(function (x) { return h('span', { style: art(x.m, 'poster', 240) }); }))
+      ]);
+      box.appendChild(hero);
+      if (p.body) box.appendChild(h('div', { class: 'nwbody lsbody' }, newsBody(p.body)));
+      var ol = h('ol', { class: 'lsol' });
       items.forEach(function (x, i) {
-        var m = x.m, d = m.data, pa = artLazy(m, 'poster'), sc = score(m.id), wh = listWhere(m);
+        var m = x.m, d = m.data, pa = artLazy(m, 'poster'), sc = score(m.id), wh = listWhere(m), pct = shownPct(sc);
+        var meta = [isTv(m) ? 'TV' : '', (d.releaseDate || '').slice(0, 4), langOf(d), d.runtime].filter(Boolean);
+        var genres = String(d.genre || '').split(/[,/]/).map(function (g) { return g.trim(); }).filter(Boolean).slice(0, 3);
         ol.appendChild(h('li', { class: 'lsi' }, [
-          h('a', { class: 'lsp art', href: movieUrl(m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title, tabindex: '-1' }, [safeUrl(d.posterUrl) ? null : h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title })]),
-          h('div', { class: 'lsb' }, [
+          h('a', { class: 'lsp art', href: movieUrl(m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title, tabindex: '-1' }, [
             h('span', { class: 'lsn', 'aria-hidden': 'true', text: String(i + 1) }),
-            h('h2', { style: 'margin:0;font-size:inherit' }, [h('a', { class: 'lst', href: movieUrl(m), text: d.title })]),
-            h('span', { class: 'lsm', text: [isTv(m) ? 'TV' : '', (d.releaseDate || '').slice(0, 4), langOf(d), d.genre, d.runtime].filter(Boolean).join(' · ') }),
-            wh ? h('span', { class: 'lsv' }, [/^On /.test(wh) ? platLogo(d.platform) : null, h('span', { text: wh })]) : null,
+            safeUrl(d.posterUrl) ? null : h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title })]),
+          h('div', { class: 'lsb' }, [
+            h('h2', { class: 'lsh2' }, [h('a', { class: 'lst', href: movieUrl(m), text: d.title })]),
+            h('div', { class: 'lsm' }, meta.map(function (t) { return h('span', { text: t }); }).concat(genres.map(function (g) { return h('span', { class: 'lsg', text: g }); }))),
             x.note ? h('p', { class: 'lsnote' }, newsInline(x.note)) : null,
-            shownPct(sc) != null ? h('span', { class: 'note', text: shownPct(sc) + '% of ' + sc.tot + ' MoodnFlix verdicts say watch it' }) : null
+            h('div', { class: 'lsf' }, [
+              wh ? h('span', { class: 'lsv' }, [/^On /.test(wh) ? platLogo(d.platform) : null, h('span', { text: wh })]) : null,
+              pct != null ? h('span', { class: 'lspct', title: sc.tot + ' MoodnFlix verdicts' }, [h('span', { class: 'lspbar' }, [h('span', { style: 'width:' + Math.max(0, Math.min(100, pct)) + '%' })]), h('span', { text: pct + '% say watch it' })]) : null
+            ])
           ])
         ]));
       });
@@ -3103,17 +3116,43 @@
     }
     setNoindex(!lists.length); setCanonical('/lists'); document.title = LISTS_TITLE;
     w.appendChild(h('h1', { class: 'display', style: 'margin:0 0 6px', text: 'Lists' }));
-    w.appendChild(h('p', { class: 'note', style: 'margin:0 0 18px', text: 'Hand-picked lists of Indian films and series: what to stream by language, genre and platform, written by the MoodnFlix team.' }));
-    w.appendChild(lists.length ? h('div', { class: 'lshub' }, lists.map(listCard)) : h('div', { class: 'empty', text: 'No lists yet. Check back soon.' }));
+    w.appendChild(h('p', { class: 'note lssub', text: 'Hand-picked lists of Indian films and series: what to stream by language, genre and platform, written by the MoodnFlix team.' }));
+    var hub = h('div', { class: 'lshub' }, lists.map(listCard));
+    var langs = []; lists.forEach(function (p) { var l = listLang(p.title); if (l && langs.indexOf(l) < 0) langs.push(l); });
+    if (langs.length > 1) {
+      var bar = h('div', { class: 'chips lsfilter', role: 'group', 'aria-label': 'Filter lists by language' });
+      ['All'].concat(langs).forEach(function (l) {
+        bar.appendChild(h('button', { type: 'button', class: 'chip', 'aria-pressed': l === 'All' ? 'true' : 'false', text: l, on: { click: function () {
+          Array.prototype.forEach.call(bar.children, function (b) { b.setAttribute('aria-pressed', b === this ? 'true' : 'false'); }, this);
+          Array.prototype.forEach.call(hub.children, function (c) { c.hidden = !(l === 'All' || c.getAttribute('data-lang') === l); });
+          trk('list_filter', { language: l });
+        } } }));
+      });
+      w.appendChild(bar);
+    }
+    w.appendChild(lists.length ? hub : h('div', { class: 'empty', text: 'No lists yet. Check back soon.' }));
     w.appendChild(footer());
   }
+  var LIST_LANGS = ['Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Kannada', 'Marathi', 'Punjabi', 'Bengali', 'Gujarati', 'English'];
+  function listLang(t) { t = String(t || ''); for (var i = 0; i < LIST_LANGS.length; i++) if (t.indexOf(LIST_LANGS[i]) >= 0) return LIST_LANGS[i]; return ''; }
+  function listPlatforms(items) {
+    var out = [];
+    items.forEach(function (x) { String(x.m.data.platform || '').split('/').forEach(function (t) { t = t.trim(); if (t && out.indexOf(t) < 0) out.push(t); }); });
+    return out;
+  }
   function listCard(p) {
-    var items = listItems(p);
-    return h('a', { class: 'lsc', href: '/lists/' + p.slug }, [
-      h('span', { class: 'lscs', 'aria-hidden': 'true' }, items.slice(0, 4).map(function (x) { return h('span', { style: art(x.m, 'poster', 160) }); })),
-      h('span', { class: 'lsct', text: p.title }),
-      p.summary ? h('span', { class: 'note', text: p.summary }) : null,
-      h('span', { class: 'note', text: seeN() ? items.length + ' titles' : '' })
+    var items = listItems(p), plats = listPlatforms(items);
+    return h('a', { class: 'lsc', href: '/lists/' + p.slug, 'data-lang': listLang(p.title) }, [
+      h('span', { class: 'lscs', 'aria-hidden': 'true' }, items.slice(0, 4).map(function (x) { return h('span', { style: art(x.m, 'poster', 200) }); })),
+      h('span', { class: 'lscb' }, [
+        h('span', { class: 'lsct', text: p.title }),
+        p.summary ? h('span', { class: 'lscd', text: p.summary }) : null,
+        h('span', { class: 'lscf' }, [
+          seeN() ? h('span', { class: 'lscn', text: items.length + ' titles' }) : null,
+          plats[0] ? h('span', { class: 'lscp', text: plats.slice(0, 2).join(' · ') }) : null,
+          h('span', { class: 'lscgo', 'aria-hidden': 'true', text: 'View list →' })
+        ])
+      ])
     ]);
   }
   // /about is a static page; navigating to it inside the app loads it in full.
