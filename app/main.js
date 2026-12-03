@@ -4745,12 +4745,12 @@
     var right = cpick.length ? h('div', { class: 'vs-peer vs-cast' }, [
       h('div', { class: 'vs-casth' }, [h('div', { class: 'kicker', text: 'Cast to explore' }),
         h('a', { href: '#cast', class: 'vs-all', text: 'See all', on: { click: function (e) { var t = document.getElementById('cast'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } })])
-    ].concat(cpick.map(function (c, i) {
+    , h('div', { class: 'vcrow' }, cpick.map(function (c, i) {
       var ph = personPhotoUrl(c.name);
       return h('a', { class: 'vcast', href: personUrl(c.name) }, [
         ph ? h('img', { src: ph, alt: '', class: 'vc-f', loading: 'lazy' }) : h('span', { class: 'vc-f', style: 'background:' + PAL[i % PAL.length][1], 'aria-hidden': 'true', text: initials(c.name) }),
         h('span', { class: 'vc-t' }, [h('b', { text: c.name })])]);
-    }))) : null;
+    }))]) : null;
     var third = boCall(m) || right;
     return h('section', { class: 'card vstrip' + (third ? '' : ' vs2'), id: 'verdict', 'aria-label': 'Verdict' }, [left, h('div', { class: 'vs-sep' }), mid].concat(third ? [h('div', { class: 'vs-sep' }), third] : []));
   }
