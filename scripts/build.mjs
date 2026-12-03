@@ -765,7 +765,10 @@ async function main() {
     return String(v || '').split(/\s*[,/;]\s*/).filter(Boolean).map(n => {
       const top = G.TOP.find(t => t.toLowerCase() === n.toLowerCase()), fine = (G.ALL || []).find(t => t.toLowerCase() === n.toLowerCase());
       const u = top ? (have.has(top) ? '/genre/' + top.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '') : fine ? '/browse?genre=' + encodeURIComponent(fine) : '';
-      return u ? '<a href="' + u + '">' + esc(n) + '</a>' : esc(n);
+      if (u) return '<a href="' + u + '">' + esc(n) + '</a>';
+      if (top || fine) return esc(n);
+      // Older free-text genre ("Romantic drama"): link each word that names exactly one top genre that has a page.
+      return n.split(/\s+/).map(w => { const f2 = (G.ALL || []).find(x => x.toLowerCase() === w.toLowerCase()), t = G.tops(w), wu = f2 && !G.TOP.includes(f2) ? '/browse?genre=' + encodeURIComponent(f2) : t.length === 1 && have.has(t[0]) ? '/genre/' + t[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : ''; return wu ? '<a href="' + wu + '">' + esc(w) + '</a>' : esc(w); }).join(' ');
     }).join(', ');
   };
   const langLinks = v => String(v || '').split(/\s*[,;]\s*/).filter(Boolean).map(l => '<a href="' + langHref(l) + '">' + esc(l) + '</a>').join(', ');

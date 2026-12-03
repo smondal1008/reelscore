@@ -5435,15 +5435,29 @@
       'Director': function (v) { return names(v, function (n) { return personUrl(n); }); },
       'Languages': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
       'Language': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
-      'Genre': function (v) { return names(v, genreLink, /\s*[,/;]\s*/); }
+      'Genre': function (v) { return genreNodes(v); }
     };
-    // Top genres go to their genre page; finer ones (Superhero, Heist) to Browse filtered by that genre; free text that
-    // matches neither stays plain.
+    // Top genres go to their genre page; finer ones (Superhero, Heist) to Browse filtered by that genre. Older free-text
+    // genres ("Romantic drama") link word by word to the top genre each word names (Romantic → Romance, drama → Drama).
     function genreLink(n) {
       var k = n.toLowerCase(), i, g;
       for (i = 0; i < GENRES.length; i++) if (GENRES[i].toLowerCase() === k) return genreUrl(GENRES[i]);
       g = (GEN.ALL || []).filter(function (x) { return x.toLowerCase() === k; })[0];
       return g ? browseHref({ status: 'All', genre: g }, 1) : '';
+    }
+    function genreNodes(v) {
+      var out = [];
+      String(v).split(/\s*[,/;]\s*/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (n, i) {
+        if (i) out.push(', ');
+        var u = genreLink(n);
+        if (u) { out.push(h('a', { href: u, style: 'color:inherit', text: n })); return; }
+        n.split(/\s+/).forEach(function (w, j) {
+          if (j) out.push(' ');
+          var t = GEN.tops(w), wu = genreLink(w) || (t.length === 1 ? genreUrl(t[0]) : '');
+          out.push(wu ? h('a', { href: wu, style: 'color:inherit', text: w }) : w);
+        });
+      });
+      return out;
     }
     function names(v, href, sep) {
       var parts = String(v).split(sep || /\s*,\s*|\s+and\s+/).map(function (x) { return x.trim(); }).filter(Boolean), out = [];
