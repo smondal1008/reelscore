@@ -278,14 +278,14 @@ window.ReelAdmin = function (env) {
     var bio = !!String(st.bio || '').trim() || !!bioFile[k], photo = !!safeUrl(st.photoUrl);
     var nt = function (n) { return n + ' title' + (n === 1 ? '' : 's'); };
     if (!c.all) return { on: false, page: false, short: 'No page', text: 'No public page: not credited on any published title.' };
-    if (bio) return { on: true, short: 'In Google', text: 'In Google: has a bio.' };
-    if (photo && r >= PERSON_PHOTO) return { on: true, short: 'In Google', text: 'In Google: has a photo and ' + nt(r) + ' with content.' };
-    if (r >= PERSON_TITLES) return { on: true, short: 'In Google', text: 'In Google: ' + nt(r) + ' with content.' };
+    if (bio) return { on: true, short: 'Indexable', text: 'Indexable: has a bio.' };
+    if (photo && r >= PERSON_PHOTO) return { on: true, short: 'Indexable', text: 'Indexable: has a photo and ' + nt(r) + ' with content.' };
+    if (r >= PERSON_TITLES) return { on: true, short: 'Indexable', text: 'Indexable: ' + nt(r) + ' with content.' };
     var mt = function (n) { return n + ' more title' + (n === 1 ? '' : 's'); }, ways = ['add a short bio'];
     if (photo) ways.push('credit them on ' + mt(PERSON_PHOTO - r) + ' with content');
     else if (r >= PERSON_PHOTO) ways.push('add a photo');
     else ways.push('add a photo and credit them on ' + mt(PERSON_PHOTO - r) + ' with content', 'credit them on ' + mt(PERSON_TITLES - r) + ' with content');
-    return { on: false, page: true, short: 'Not in Google', text: 'Not in Google (' + nt(r) + ' with content' + (photo ? ', has a photo' : ', no photo') + '). To get in at the next deploy: ' +
+    return { on: false, page: true, short: 'Not indexable', text: 'Not indexable (' + nt(r) + ' with content' + (photo ? ', has a photo' : ', no photo') + '). To become indexable at the next deploy: ' +
       ways.join(', or ') + '. A title has content when it has a story, a poster or a YouTube video.' };
   }
   function renderPeopleCount() {
@@ -756,14 +756,14 @@ window.ReelAdmin = function (env) {
     var stIn = bind(h('input', { class: 'in', id: 'pe_seot', maxlength: 120, disabled: !canWrite }), 'seoTitle', peGoogle); stIn.value = pe.d.seoTitle;
     var sdIn = bind(h('textarea', { class: 'in', id: 'pe_seod', rows: 3, maxlength: 320, disabled: !canWrite }), 'seoDescription', peGoogle); sdIn.value = pe.d.seoDescription;
     var stN = h('span', { class: 'note' }), sdN = h('span', { class: 'note' }), stW = h('div', { class: 'warn', hidden: true }), sdW = h('div', { class: 'warn', hidden: true });
-    side.appendChild(h('section', { class: 'card', 'aria-labelledby': 'pe_h_g' }, [h('h2', { id: 'pe_h_g', text: 'In Google' }),
+    side.appendChild(h('section', { class: 'card', 'aria-labelledby': 'pe_h_g' }, [h('h2', { id: 'pe_h_g', text: 'Search listing' }),
       h('div', { class: 'pe-serp' }, [h('span', { class: 'pe-gu', text: location.host + ' › person › ' + key }), gt, gd]), gn,
       h('div', { class: 'note', text: 'Worked out from ' + pron + ' published titles, as on the live page. Changes reach Google at the next deploy.' }),
       h('div', { class: 'field', style: 'margin-top:10px' }, [h('div', { style: 'display:flex;justify-content:space-between;gap:10px' }, [h('label', { class: 'l', for: 'pe_seot', text: 'SEO title (optional)' }), stN]), stIn, stW]),
       h('div', { class: 'field' }, [h('div', { style: 'display:flex;justify-content:space-between;gap:10px' }, [h('label', { class: 'l', for: 'pe_seod', text: 'SEO description (optional)' }), sdN]), sdIn, sdW]),
       h('div', { class: 'note', text: 'Leave blank to keep the worked-out text above, which stays up to date. Your text replaces it from the next deploy.' }),
       h('div', { class: 'pe-checks' }, [
-        [g.on, g.on ? 'In Google' : 'Not in Google', g.text.replace(/^(In Google|Not in Google)[:]?\s*/, '')],
+        [g.on, g.on ? 'Indexable' : 'Not indexable', g.text.replace(/^(Indexable|Not indexable)[:]?\s*/, '')],
         [!!safeUrl(st.photoUrl), 'Photo', safeUrl(st.photoUrl) ? 'on file' : 'none yet'],
         [info.streams.length > 0, 'Where to watch', info.streams.length + ' titles with a service' + (miss.length ? ', ' + miss.length + ' released without one' : '')],
         [info.up.length > 0 || !ups.length, 'Coming up', info.up.length ? info.up.length + ' published' : ups.length ? ups.length + ' not published' : 'none']
@@ -1014,7 +1014,7 @@ window.ReelAdmin = function (env) {
     left.appendChild(itemsCard);
 
     var pubOk = d.items.filter(function (x) { var m = lsMovie(x.id); return m && m.data.published !== false; }).length, noted = d.items.filter(function (x) { return String(x.note || '').trim(); }).length;
-    side.appendChild(h('section', { class: 'card', 'aria-labelledby': 'ls_h_g' }, [h('h2', { id: 'ls_h_g', text: 'In Google' }),
+    side.appendChild(h('section', { class: 'card', 'aria-labelledby': 'ls_h_g' }, [h('h2', { id: 'ls_h_g', text: 'Search listing' }),
       h('div', { class: 'pe-serp' }, [h('span', { class: 'pe-gu', text: location.host + ' › lists › ' + (d.slug || '…') }), gt, gd]),
       h('div', { class: 'pe-checks' }, [
         [pubOk >= LS_MIN_PUBLISH, 'Titles', pubOk + ' published (' + LS_MIN_PUBLISH + '+ needed)'],
@@ -2578,11 +2578,11 @@ window.ReelAdmin = function (env) {
   // Whether a title's page is in Google, and if not, what would get it in (shown on the title editor).
   var SEO_LABEL = { kept: 'nothing on the page yet', thin: 'the story is under 80 characters', border: 'no story yet' };
   function seoInfo(d, id) {
-    if (d.published === false) return { on: false, text: 'Not in Google: the title isn’t published.' };
+    if (d.published === false) return { on: false, text: 'Not indexable: the title isn’t published.' };
     var t = seoTier(d, id), syn = storyLen(d, id);
-    if (t === 'good') return { on: true, text: 'In Google: ' + (syn >= 80 ? 'it has a story' : safeUrl(d.posterUrl) && hasYt(d) ? 'it has a poster and a YouTube video' : 'it has 3+ verdicts') + '.' };
+    if (t === 'good') return { on: true, text: 'Indexable: ' + (syn >= 80 ? 'it has a story' : safeUrl(d.posterUrl) && hasYt(d) ? 'it has a poster and a YouTube video' : 'it has 3+ verdicts') + '.' };
     var needs = !safeUrl(d.posterUrl) && !hasYt(d) ? 'a poster and a YouTube trailer or song' : !safeUrl(d.posterUrl) ? 'a poster' : 'a YouTube trailer or song';
-    return { on: false, text: 'Not in Google (' + SEO_LABEL[t] + '). To get it in at the next deploy, add a story of 80+ characters' + (syn ? ' (it has ' + syn + ')' : '') + ', or ' + needs + '.' };
+    return { on: false, text: 'Not indexable (' + SEO_LABEL[t] + '). To make it indexable at the next deploy, add a story of 80+ characters' + (syn ? ' (it has ' + syn + ')' : '') + ', or ' + needs + '.' };
   }
   function loadSeoVotes() {
     if (seoVotes || !db) return; seoVotes = {};

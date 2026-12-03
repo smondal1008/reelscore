@@ -1968,7 +1968,7 @@
     ]);
   }
   // A poster-style person card (People page and home row); film adds the In cinemas tag and "in <film>".
-  // Admin only: people whose page is indexed at the last deploy (/indexed-people.json); the rest get a "Not in Google" tag on People cards.
+  // Admin only: people whose page is indexed at the last deploy (/indexed-people.json); the rest get a "Not indexable" tag on People cards.
   function loadIdxPeople() {
     if (S.idxPeople || S.idxLoading || !seeN()) return; S.idxLoading = true;
     fetch('/indexed-people.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (a) {
@@ -1983,7 +1983,7 @@
       h('span', { class: 'ppt', style: ph ? '' : 'background:linear-gradient(160deg,' + (PLT[p.main[0]] || '#1E1B27') + ',#15131B)' }, [
         ph ? h('img', { src: ph, alt: '', loading: 'lazy', decoding: 'async' }) : h('span', { class: 'ppi', 'aria-hidden': 'true', text: initials(p.name) }),
         film ? h('span', { class: 'pptag', text: 'In cinemas' }) : null,
-        seeN() && S.idxPeople && !S.idxPeople[p.slug] ? h('span', { class: 'ppg', title: 'This person page is not indexed by Google yet', text: 'Not in Google' }) : null,
+        seeN() && S.idxPeople && !S.idxPeople[p.slug] ? h('span', { class: 'ppg', title: 'This person page is not indexable yet (kept out of Google until it has a bio, or enough titles)', text: 'Not indexable' }) : null,
         seeN() ? h('span', { class: 'ppn', text: p.n + (p.n === 1 ? ' title' : ' titles') }) : null
       ]),
       h('span', { class: 'ppname', text: p.name }),

@@ -1109,7 +1109,7 @@ async function main() {
   write('synopsis-file-lengths.json', JSON.stringify(Object.fromEntries(movies.filter(m => m.data._synFile).map(m => [m.id, String(m.data.synopsis || '').trim().length]))));
   // People whose bio comes from content/bios.json: the admin panel counts them as having a bio (person pages in Google).
   write('bio-file-ids.json', JSON.stringify(data.people.filter(p => p.data && p.data._bioFile && p.data.bio).map(p => p.id)));
-  // People whose page is indexed at this deploy (bio, or photo + titles, or enough titles): admin view marks everyone else "Not in Google" on People cards.
+  // People whose page is indexed at this deploy (bio, or photo + titles, or enough titles): admin view marks everyone else "Not indexable" on People cards.
   write('indexed-people.json', JSON.stringify(data.people.map(p => p.id).filter(k => indexedPerson(k)).concat(Object.keys(credits || {}).filter(k => indexedPerson(k))).filter((k, i, a) => a.indexOf(k) === i)));
   // The app loads it in two parts: the core (every section but Older releases, plus people) first, Older releases after.
   // catalogue.json stays whole: the next build reads it, and the app falls back to it.
