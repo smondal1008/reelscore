@@ -6597,6 +6597,24 @@
     w.appendChild(h('section', { class: 'card mlsec', id: 'ml-verdicts' }, [h('h2', { text: 'Your verdicts (' + myV.length + ')' }), vChips,
       myV.length ? h('div', { class: 'grid-posters' }, shownV.map(function (id) { return posterCard(S.byId[id], { wlVerdict: true }); }))
         : h('div', { class: 'note', text: 'You haven’t rated anything yet.' })]));
+    // Your reviews (newest first) and the titles you rated but haven't reviewed (most recently rated first). Both wait for
+    // the reviews to load, so an empty list never shows while they are still coming in.
+    if (S.reviewsIn) {
+      var rvItems = (S.reviews[S.uid] || {}).items || {};
+      var myRv = Object.keys(rvItems).filter(function (id) { return S.byId[id] && rvItems[id] && rvItems[id].text; })
+        .sort(function (a, b) { return String(rvItems[b].at || '').localeCompare(String(rvItems[a].at || '')); });
+      jumps.push(['ml-reviews', 'Your reviews', myRv.length]);
+      w.appendChild(h('section', { class: 'card mlsec', id: 'ml-reviews' }, [h('h2', { text: 'Your reviews (' + myRv.length + ')' }),
+        myRv.length ? h('div', { class: 'grid-posters' }, myRv.map(function (id) { return posterCard(S.byId[id], { wlVerdict: true }); }))
+          : h('div', { class: 'note', text: 'You haven’t written a review yet. Open a title you’ve rated and tell people why.' })]));
+      var noRv = unreviewedList(false);
+      if (noRv.length) {
+        jumps.push(['ml-norev', 'Rated & Not Reviewed', noRv.length]);
+        w.appendChild(h('section', { class: 'card mlsec', id: 'ml-norev' }, [h('h2', { text: 'Rated & Not Reviewed (' + noRv.length + ')' }),
+          h('div', { class: 'note', style: 'margin:-4px 0 14px', text: 'You gave these a verdict. Open one to say why.' }),
+          h('div', { class: 'grid-posters' }, noRv.map(function (m) { return posterCard(m, { wlVerdict: true }); }))]));
+      }
+    }
     // Not for me: the titles you asked us not to suggest, folded by default. Tap ⊘ on one to bring it back.
     var nopeIds = tnNope().filter(function (id, i, a) { return S.byId[id] && a.indexOf(id) === i; }).reverse();
     if (nopeIds.length) jumps.push(['ml-nfm', 'Not for me', nopeIds.length]);
