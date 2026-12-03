@@ -1372,6 +1372,7 @@ window.ReelAdmin = function (env) {
     ['taste', 'Matched to your taste', 'personal', '', 'From the visitor’s taste setup and the people they follow'],
     ['songs', 'New songs', 'auto', 'songs', ''],
     ['rate', 'Seen these? Give your verdict', 'personal', '', 'Titles the visitor may have seen'],
+    ['unreviewed', 'Rated, not reviewed', 'personal', '', 'Titles the visitor rated but hasn’t reviewed'],
     ['friends', 'Rated by people you follow', 'personal', '', ''],
     ['faces', 'New from actors you follow', 'personal', '', 'Recent and upcoming titles with the actors and directors they follow'],
     ['coming', 'Coming soon', 'auto', 'coming', ''],

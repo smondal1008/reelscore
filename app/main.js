@@ -508,6 +508,21 @@
   }
   // Home "My List" row: the whole watchlist, newest addition first. It is the visitor's own list, so the language
   // picker (which narrows the other rows) does not apply here, as on the My List page.
+  // Titles you gave a verdict to but haven't written a review for (released ones: that's when a review can be written),
+  // the most recently rated first. Empty until your verdicts and the reviews have loaded. films: leave TV shows out.
+  function unreviewedList(films) {
+    if (!S.uid || !S.verdictsIn || !S.reviewsIn) return [];
+    var vm = (S.verdicts[S.uid] || {}).v || {}, rv = (S.reviews[S.uid] || {}).items || {}, at = S.ratedAt || {};
+    return Object.keys(vm).filter(function (id) {
+      var m = S.byId[id]; return vm[id] && m && m.data.published !== false && released(m) && !(rv[id] && rv[id].text) && (!films || !isTv(m));
+    }).sort(function (a, b) { return (at[b] || '').localeCompare(at[a] || '') || ((S.byId[b].data.releaseDate || '').localeCompare(S.byId[a].data.releaseDate || '')); })
+      .map(function (id) { return S.byId[id]; });
+  }
+  function unreviewedRow(films, max) {
+    var l = unreviewedList(films); if (!l.length) return null;
+    return rowSection('Rated, not reviewed', l, Object.assign(function (m) { return actOpts(m); }, { max: max || 24 }),
+      h('span', { class: 'sub' }, ['You rated these. Open one to say why · ' + l.length + (l.length === 1 ? ' film' : ' titles')]));
+  }
   function myListRow() { return S.mine.watchlist.slice().reverse().map(function (id) { return S.byId[id]; }).filter(Boolean); }
   // Home: a title taken off the watchlist (from any row) flips, in the My List row, to the next watchlist title not shown there yet.
   // With none left, the card fades out (and the row goes when it is empty).
@@ -2010,6 +2025,7 @@
       'because': function () { return lazySection(function () { return becauseListSection(); }, 1); },
       'songs': function () { return lazySection(function () { return songSection(); }, 7); },
       'rate': function () { return lazySection(function () { return rateSection(); }, 4); },
+      'unreviewed': function () { return unreviewedList(false).length ? lazySection(function () { return unreviewedRow(false, HOME_MAX); }, 'unrev') : null; },
       'friends': function () { return lazySection(function () { return friendPicks.length ? rowSection('Rated by people you follow', friendPicks, actOpts) : null; }, 5); },
       'coming': function () { return lazySection(function () { return rowSection('Coming soon', pinFirst(withDate(homeSection('Coming soon'), 'Coming soon').sort(function (a, b) { return (a.data.releaseDate || '9999').localeCompare(b.data.releaseDate || '9999'); }), rowPins('Coming soon')), { dateBadge: true, upIcons: true, max: 24 }, seeAll('/browse/movies-coming-soon')); }, 6); },
       'recentott': function () { return lazySection(function () { return recentOttSection(); }, 15); },
@@ -2034,7 +2050,7 @@
   // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
   // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
   // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
-  var HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  var HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
   function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
   function cleanLayout(d) {
     d = d || {};
@@ -6311,6 +6327,7 @@
     add('Catch up on ' + ly + ' releases', out.filter(yr(ly, ly)).sort(byPop), null, '/year/' + ly);
     add('Popular from the 2010s', out.filter(yr('2010', '2019')).sort(byPop), null, null);
     add('’90s classics', out.filter(yr('1990', '1999')).sort(byPop), null, null);
+    var myUnrev = unreviewedRow(true, TV_ROW_MAX); if (myUnrev) v.appendChild(myUnrev);
     rows.forEach(function (r) {
       // Every card picks its icons from what the title is (actOpts), like the home rows; a row's own options add to that.
       var o = function (m) { return Object.assign(actOpts(m), r[2] || {}); }; o.max = TV_ROW_MAX;
