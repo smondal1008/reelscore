@@ -6518,12 +6518,40 @@
   }
 
   // ---------- my list & friends ----------
+  // My List for a visitor who isn't signed in: what the page holds and why to sign in (not an empty page).
+  function signedOutList(w) {
+    var ICO = { bookmark: '<path d="M6 4h12v17l-6-4-6 4z"/>', bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/>', check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+      pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', spark: '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>' };
+    function ico(k) { var e = h('span', { class: 'mlso-ico', 'aria-hidden': 'true' }); e.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICO[k] + '</svg>'; return e; }
+    function signIn(where) { return h('button', { type: 'button', class: 'btn primary mlso-cta', text: 'Continue with Google', on: { click: function () { trk('mylist_signin_click', { where: where }); if (window.reelSignIn) window.reelSignIn('Sign in to keep your list'); else toast('Sign in to keep your list.'); } } }); }
+    var tiles = [['bookmark', 'My Watchlist', 'Tap + on any poster to save it for later. Films come off the list once you rate them.'],
+      ['bell', 'Release reminders', 'Tap Remind me on anything coming soon and get a nudge on release day.'],
+      ['check', 'Your verdicts', 'Mark each film Must watch, Liked it or Meh. Films you have seen but not rated wait here.'],
+      ['pen', 'Your reviews', 'Say why in a few words. Every review you write is kept together.'],
+      ['clock', 'Rated & Not Reviewed', 'A short list of films you rated but never wrote up, so you can finish them.'],
+      ['spark', 'Picks for you', 'Your verdicts shape the Matched to your taste and Picked for you rows on the home page.']];
+    var prev = [['Must watch', '#3a2f55'], ['Liked it', '#2c3f4f'], ['Must watch', '#4f3a2c'], ['Meh', '#2f3b2c'], ['Liked it', '#4a2c3f']];
+    w.appendChild(h('section', { class: 'mlso-hero', 'aria-labelledby': 'mlsoH' }, [
+      h('div', { class: 'mlso-copy' }, [
+        h('div', { class: 'mlso-kick', text: 'Free with your Google account' }),
+        h('h2', { id: 'mlsoH', text: 'Your own shelf of Indian films and shows' }),
+        h('p', { text: 'Save what you want to watch, give a verdict on what you have seen, and get a nudge when something you are waiting for is out. One tap, no new password.' }),
+        h('div', { class: 'mlso-acts' }, [signIn('hero'), h('a', { class: 'mlso-ghost', href: '#mlsoHow', text: 'See what is saved', on: { click: function (e) { e.preventDefault(); var t = document.getElementById('mlsoHow'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } })]),
+        h('p', { class: 'mlso-fine', text: 'We use your Google sign-in only to keep your list. You can browse everything without signing in.' })]),
+      h('div', { class: 'mlso-prev', 'aria-hidden': 'true' }, [h('div', { class: 'mlso-pt', text: 'Your verdicts (5)' }),
+        h('div', { class: 'mlso-pg' }, prev.map(function (x) { return h('div', {}, [h('div', { class: 'mlso-ph', style: 'background:linear-gradient(160deg,' + x[1] + ',#1C1A23)' }), h('span', { class: 'mlso-chip', text: x[0] })]); })),
+        h('div', { class: 'mlso-fine', text: 'A preview of what fills up as you rate. Posters are placeholders.' })])]));
+    w.appendChild(h('section', { class: 'mlso-how', id: 'mlsoHow', 'aria-labelledby': 'mlsoH2' }, [h('h2', { id: 'mlsoH2', text: 'What lives on this page' }),
+      h('div', { class: 'mlso-grid' }, tiles.map(function (t) { return h('div', { class: 'mlso-tile' }, [ico(t[0]), h('h3', { text: t[1] }), h('p', { text: t[2] })]); }))]));
+    w.appendChild(h('section', { class: 'mlso-end', 'aria-labelledby': 'mlsoH3' }, [
+      h('div', {}, [h('h2', { id: 'mlsoH3', text: 'Ready to start your list?' }), h('p', { text: 'It follows you to any phone or laptop where you sign in.' })]), signIn('end')]));
+  }
   function drawList() {
     var v = $('view-list'); v.innerHTML = '';
     var w = h('div', { class: 'wrapx' }); v.appendChild(w);
     w.appendChild(h('h1', { class: 'display', style: 'font-size:44px;margin-bottom:18px', text: 'My List' }));
     if (S.mlObs) { S.mlObs.disconnect(); S.mlObs = null; }
-    if (!S.uid) { w.appendChild(h('div', { class: 'empty', text: 'Sign in with Google to keep a list and follow people.' })); return; }
+    if (!S.uid) { signedOutList(w); return; }
     var mine = S.mine.watchlist.map(function (id) { return S.byId[id]; }).filter(Boolean);
     var fu = followUpList(), fuIds = fu.map(function (m) { return m.id; });
     // What to watch this weekend or next week is hidden for now (a V2 is in the ideabox); set SHOW_WTW to bring it back.
