@@ -4215,7 +4215,7 @@
     function close() { if (!box) return; document.removeEventListener('keydown', onKey); box.remove(); box = null; document.body.classList.remove('pz-open'); if (prev && prev.focus) prev.focus(); }
     function onKey(e) { if (e.key === 'Escape') close(); }
     var x = h('button', { type: 'button', class: 'pz-x', 'aria-label': 'Close', text: '×', on: { click: close } });
-    box = h('div', { class: 'pz', role: 'dialog', 'aria-modal': 'true', 'aria-label': m.data.title + ' poster', on: { click: close, contextmenu: function (e) { e.preventDefault(); } } }, [x, h('div', { class: 'pz-img', role: 'img', 'aria-label': m.data.title + ' poster', style: 'background-image:url("' + url.replace(/"/g, '%22') + '")', on: { contextmenu: function (e) { e.preventDefault(); } } })]);
+    box = h('div', { class: 'pz', role: 'dialog', 'aria-modal': 'true', 'aria-label': m.data.title + ' poster', on: { click: close, contextmenu: function (e) { e.preventDefault(); } } }, [x, h('div', { class: 'pz-img', role: 'img', 'aria-label': m.data.title + ' poster', style: 'background-image:url("' + url.replace(/"/g, '%22') + '")', on: { contextmenu: function (e) { e.preventDefault(); } } }, [h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })])]);
     document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); x.focus();
   }
   function titleHero(m, tags) {

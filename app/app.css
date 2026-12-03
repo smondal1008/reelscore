@@ -2263,3 +2263,5 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .pz, .pz * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .pz-x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(244,241,234,.25); background: rgba(20,20,26,.8); color: #F4F1EA; font-size: 26px; line-height: 1; cursor: pointer; }
 body.pz-open { overflow: hidden; }
+.pz-img { position: relative; overflow: hidden; }
+.pz-wm { position: absolute; right: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(8,8,12,.55); color: rgba(244,241,234,.85); font: 700 13px/1 Inter, system-ui, sans-serif; letter-spacing: .04em; pointer-events: none; }
