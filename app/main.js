@@ -4726,7 +4726,7 @@
       h('div', { class: 'vs-leg' }, (pct !== null ? vs.map(function (x) {
         return h('span', { style: 'color:' + SPLITCOL[x[0]] }, [icon(vIconName(m, x[0]), 14), h('span', { class: 'note', text: x[1] + ' ' + Math.round(100 * sc.n[x[0]] / sc.tot) + '%' })]);
       }) : []).concat([h('span', { class: 'note' }, [sc.tot && pct === null ? sc.tot + (sc.tot === 1 ? ' verdict' : ' verdicts') + ' so far · the score shows at ' + MIN_SHOW : pct !== null ? sc.tot + ' verdicts' : rel ? 'Seen it? Your verdict starts the score' : 'Verdicts open on ' + fmtDate(d.releaseDate, true),
-        ' · ', h('a', { href: '/about', style: 'color:var(--muted)', text: 'How scores work' })])]))
+        h('br'), h('a', { href: '/about', style: 'color:var(--muted)', text: 'How scores work' })])]))
     ]);
     var mid = rel ? h('div', { class: 'vs-mine', role: 'group', 'aria-label': 'Your verdict' }, [
       h('div', { class: 'kicker', text: my ? 'Your verdict · tap again to clear' : 'Your verdict' }),
@@ -4746,10 +4746,10 @@
       h('div', { class: 'vs-casth' }, [h('div', { class: 'kicker', text: 'Cast to explore' }),
         h('a', { href: '#cast', class: 'vs-all', text: 'See all', on: { click: function (e) { var t = document.getElementById('cast'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } })])
     ].concat(cpick.map(function (c, i) {
-      var ph = personPhotoUrl(c.name), sub = charOf(c) || (HOST_RE.test(c.role || '') ? String(c.role).replace(/^as\s+/i, '') : '');
+      var ph = personPhotoUrl(c.name);
       return h('a', { class: 'vcast', href: personUrl(c.name) }, [
         ph ? h('img', { src: ph, alt: '', class: 'vc-f', loading: 'lazy' }) : h('span', { class: 'vc-f', style: 'background:' + PAL[i % PAL.length][1], 'aria-hidden': 'true', text: initials(c.name) }),
-        h('span', { class: 'vc-t' }, [h('b', { text: c.name }), sub ? h('small', { text: sub }) : null])]);
+        h('span', { class: 'vc-t' }, [h('b', { text: c.name })])]);
     }))) : null;
     var third = boCall(m) || right;
     return h('section', { class: 'card vstrip' + (third ? '' : ' vs2'), id: 'verdict', 'aria-label': 'Verdict' }, [left, h('div', { class: 'vs-sep' }), mid].concat(third ? [h('div', { class: 'vs-sep' }), third] : []));
