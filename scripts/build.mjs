@@ -753,6 +753,21 @@ async function main() {
   const filmLang = {}, filmLangGood = {};
   movies.forEach(m => { if (isTv(m.data)) return; const l = String(m.data.languages || '').split(/[,;]/)[0].trim(); if (!/^[A-Za-z]+$/.test(l)) return; filmLang[l] = (filmLang[l] || 0) + 1; if (!thinT(Object.assign({ __id: m.id }, m.data))) filmLangGood[l] = (filmLangGood[l] || 0) + 1; });
   const langHref = l => filmLang[l] >= 5 && filmLangGood[l] >= 3 ? '/' + l.toLowerCase() + '-movies' : '/browse?lang=' + encodeURIComponent(l);
+  // Genre text on a title page: top genres link to /genre/<slug> (when that page exists, i.e. some title has it), finer ones to
+  // the Browse filter. Reads js/genres.js itself because the genre pages are built after the title pages.
+  let _gx = null;
+  const genreTextLinks = v => {
+    if (!_gx) {
+      const ctx = { module: { exports: {} } }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/genres.js'), 'utf8'), ctx);
+      const G = ctx.module.exports, have = new Set(); movies.forEach(m => G.tops(m.data.genre).forEach(t => have.add(t))); _gx = { G, have };
+    }
+    const { G, have } = _gx;
+    return String(v || '').split(/\s*[,/;]\s*/).filter(Boolean).map(n => {
+      const top = G.TOP.find(t => t.toLowerCase() === n.toLowerCase()), fine = (G.ALL || []).find(t => t.toLowerCase() === n.toLowerCase());
+      const u = top ? (have.has(top) ? '/genre/' + top.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '') : fine ? '/browse?genre=' + encodeURIComponent(fine) : '';
+      return u ? '<a href="' + u + '">' + esc(n) + '</a>' : esc(n);
+    }).join(', ');
+  };
   const langLinks = v => String(v || '').split(/\s*[,;]\s*/).filter(Boolean).map(l => '<a href="' + langHref(l) + '">' + esc(l) + '</a>').join(', ');
 
   // Page titles, kept in step with app/main.js (movieTitleTag, personTitleTag) so they don't change once the app
@@ -836,8 +851,8 @@ async function main() {
     const verdict = sc.tot >= 3 ? 'Verdict: ' + sc.pct + '% positive from ' + sc.tot + ' viewers. ' : '';
     const description = String(d.seoDescription || '').trim() || clip(verdict + where + (d.synopsis ? d.synopsis + ' ' + (d.synopsis.length < 80 ? auto : '') : auto), 158);
 
-    const metaLine = [tv ? tvYears(d) : (d.releaseDate ? fmtDate(d.releaseDate) : ''), d.languages ? '\u0000' : '', d.genre, d.runtime, d.certificate, d.platform ? 'on ' + d.platform : ''].filter(Boolean)
-      .map(x => x === '\u0000' ? langLinks(d.languages) : esc(x)).join(' · ');
+    const metaLine = [tv ? tvYears(d) : (d.releaseDate ? fmtDate(d.releaseDate) : ''), d.languages ? '\u0000' : '', d.genre ? '\u0001' : '', d.runtime, d.certificate, d.platform ? 'on ' + d.platform : ''].filter(Boolean)
+      .map(x => x === '\u0000' ? langLinks(d.languages) : x === '\u0001' ? genreTextLinks(d.genre) : esc(x)).join(' · ');
     const section = tv ? ['TV shows', '/browse/tv-shows'] : ['Movies', '/browse'];
     let body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › ' + esc(d.title) + '</nav>';
     body += '<div class="pr-top">' + (poster ? '<img class="pr-poster" src="' + esc(poster) + '" alt="' + esc(d.title) + ' poster" width="200" height="300" fetchpriority="high">'

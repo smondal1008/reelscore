@@ -5434,11 +5434,20 @@
       'Directed by': function (v) { return names(v, function (n) { return personUrl(n); }); }, 'Created by': function (v) { return names(v, function (n) { return personUrl(n); }); },
       'Director': function (v) { return names(v, function (n) { return personUrl(n); }); },
       'Languages': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
-      'Language': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); }
+      'Language': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
+      'Genre': function (v) { return names(v, genreLink, /\s*[,/;]\s*/); }
     };
+    // Top genres go to their genre page; finer ones (Superhero, Heist) to Browse filtered by that genre; free text that
+    // matches neither stays plain.
+    function genreLink(n) {
+      var k = n.toLowerCase(), i, g;
+      for (i = 0; i < GENRES.length; i++) if (GENRES[i].toLowerCase() === k) return genreUrl(GENRES[i]);
+      g = (GEN.ALL || []).filter(function (x) { return x.toLowerCase() === k; })[0];
+      return g ? browseHref({ status: 'All', genre: g }, 1) : '';
+    }
     function names(v, href, sep) {
       var parts = String(v).split(sep || /\s*,\s*|\s+and\s+/).map(function (x) { return x.trim(); }).filter(Boolean), out = [];
-      parts.forEach(function (n, i) { if (i) out.push(', '); out.push(h('a', { href: href(n), style: 'color:inherit', text: n })); });
+      parts.forEach(function (n, i) { var u = href(n); if (i) out.push(', '); out.push(u ? h('a', { href: u, style: 'color:inherit', text: n }) : n); });
       return out;
     }
     return h('section', { class: 'card facts' }, [h('h2', { text: 'Details' })].concat(rows.filter(function (r) { return r[1]; }).map(function (r) {
