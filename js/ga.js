@@ -19,8 +19,19 @@
   window.gtag('config', ID);
   // Custom events: window.mfTrack(name, params). Parameters are short labels and ids, never personal details.
   window.mfTrack = function (name, params) { try { if (!window[off]) window.gtag('event', name, params || {}); } catch (e) {} };
-  var s = document.createElement('script');
-  s.async = true;
-  s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
-  document.head.appendChild(s);
+  // gtag.js (about 180 KB) loads once the page has finished loading and settled (3 s after the load event), or at the first scroll,
+  // tap or key press, whichever comes first, so it doesn't compete with the first screen. Events and the page view wait in dataLayer
+  // until then, so nothing is lost; only a visit that ends before either moment is not counted.
+  var started = false, evs = ['scroll', 'pointerdown', 'keydown', 'touchstart'];
+  function start() {
+    if (started) return; started = true;
+    evs.forEach(function (ev) { window.removeEventListener(ev, start, true); });
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
+    document.head.appendChild(s);
+  }
+  evs.forEach(function (ev) { window.addEventListener(ev, start, { capture: true, passive: true }); });
+  function later() { setTimeout(start, 3000); }
+  if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
 })();
