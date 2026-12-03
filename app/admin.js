@@ -4383,12 +4383,42 @@ window.ReelAdmin = function (env) {
     if (document.getElementById('creditList')) return;
     document.body.appendChild(h('datalist', { id: 'creditList' }, CREDITS.map(function (c) { return h('option', { value: c }); })));
   }
+  // Where to watch: a live, read-only preview of what the Streaming platform / Streaming platform URL fields above
+  // already add to the site's Where to watch list (same merge the title page itself does), for any service not
+  // already its own row here. Never written into draft.watch on its own, so the two can't drift out of sync;
+  // "Make it its own row" copies it in, once, if you want to hand-edit it (e.g. add a language).
+  function wwGhostRows() {
+    var named = String(draft.platform || '').split('/').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!named.length) return [];
+    var have = (draft.watch || []).map(function (w) { return String((w || {}).platform || '').trim().toLowerCase(); });
+    var url = safeUrl(draft.platformUrl);
+    return named.filter(function (p) { return have.indexOf(p.toLowerCase()) === -1; }).map(function (p, i) {
+      return { platform: p, url: named.length === 1 || i === 0 ? url : '' };
+    });
+  }
+  function wwGhostNote() {
+    if (draft.section === 'On OTT' && draft.releaseDate) return 'streaming since ' + fmtDate(draft.releaseDate);
+    if (draft.ottReleaseDate) return 'OTT release date ' + fmtDate(draft.ottReleaseDate);
+    return '';
+  }
+  function wwGhostRow(g, draw) {
+    var sub = [g.url ? 'linked' : 'no link set', wwGhostNote()].filter(Boolean).join(' · ');
+    return h('div', { class: 'row ghost', style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;opacity:.65' }, [
+      h('span', { style: 'min-width:0' }, [h('strong', { text: g.platform }), h('span', { class: 'note', style: 'display:block', text: sub })]),
+      h('span', { class: 'note', style: 'margin-left:auto', text: 'From Streaming platform above' }),
+      h('button', { type: 'button', class: 'btn small', disabled: !canWrite, text: 'Make it its own row', on: { click: function () {
+        draft.watch = draft.watch || []; draft.watch.push({ platform: g.platform, kind: 'Stream', langs: '', url: g.url || '' }); touch(); draw();
+      } } })
+    ]);
+  }
   function listEditor(title, key, cols, empty) {
     var rows = h('div', { class: 'rows' });
     function draw() {
       rows.innerHTML = '';
       var arr = draft[key] || [];
-      if (!arr.length) rows.appendChild(h('div', { class: 'note', text: empty }));
+      var ghost = key === 'watch' ? wwGhostRows() : [];
+      if (!arr.length && !ghost.length) rows.appendChild(h('div', { class: 'note', text: empty }));
+      ghost.forEach(function (g) { rows.appendChild(wwGhostRow(g, draw)); });
       if (key === 'boDaily' && arr.length) rows.appendChild(h('div', { class: 'row v bod bohead', 'aria-hidden': 'true' },
         ['Date', 'India nett that day (₹ Cr)', 'India gross that day (₹ Cr)', 'Total India nett (₹ Cr)', 'Total India gross (₹ Cr)', 'Total worldwide (₹ Cr)', 'India nett by language so far', ''].map(function (t) { return h('span', { text: t }); })));
       arr.forEach(function (item, i) {
@@ -4585,7 +4615,7 @@ window.ReelAdmin = function (env) {
           .catch(function (e) { setStatus('Upload failed' + (e && e.message ? ': ' + e.message : '') + '.'); });
       });
     }
-    var hint = key === 'watch' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Every place to watch it, shown on the title page in this order: Subscription and Free rows under Stream, Rent and Buy rows under Rent or buy. Languages are the audio languages on that service (e.g. Hindi, Tamil); once two languages appear, visitors get language chips to filter by. Pasting a link fills in the service. The Streaming platform above still drives badges and lists; a service named there but missing here shows as a Stream row with its link.' }) : key === 'boDaily' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'One row per day, in ₹ crore. Only that day’s India nett is needed; the rest is optional. By language is the India nett so far, per language version (put it on the newest row). On save, the newest row fills the box office figures above (latest day, change vs the day before, totals and date). The title page draws the chart, weeks and clubs (India nett) from these rows.' }) : key === 'interviews' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Shown on the title page as Cast interviews, after Songs, in this order. Drag ⋮⋮ (or focus it and press ↑ ↓) to reorder. “Who’s in it” shows under each video, with its length. Press and entertainment channels are fine here; trailers and songs stay official only.' }) : key === 'posters' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Shown on the title page as a row of posters after the videos, in this order, once there are 2 or more. A poster shows only after you pick its permission. ★ makes it the page poster used on cards and the banner. Credit is shown in the viewer (e.g. the studio). Visitors can’t right-click, drag or long-press to save them.' }) : key === 'extras' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Shown on the title page as Fan videos, below Reviews, in this order. Drag ⋮⋮ (or focus it and press ↑ ↓) to reorder. Channel shows under each video. Post-credit scene breakdowns and compilations get a Spoilers label. Turn on Blur to hide a thumbnail until it’s played.' }) : key === 'videos' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Drag ⋮⋮ (or focus it and press ↑ ↓) to reorder: the title page shows trailers and songs in this order, and the first trailer is the main one. ★ picks the video the ' + bname + ' page banner plays for this title, and adds the title to the ' + bname + ' banner when you save. With none picked, it plays ' + (draft.section === 'TV shows' ? 'the first trailer, or else the first promo, clip or episode.' : 'the newest song.') }) : null;
+    var hint = key === 'watch' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Every place to watch it, shown on the title page in this order: Subscription and Free rows under Stream, Rent and Buy rows under Rent or buy. Languages are the audio languages on that service (e.g. Hindi, Tamil); once two languages appear, visitors get language chips to filter by. Pasting a link fills in the service. The faded row above, if there is one, is the Streaming platform from Basics — it shows on the title page whether or not you add it here; click “Make it its own row” only if you want to hand-edit it, e.g. to add a language.' }) : key === 'boDaily' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'One row per day, in ₹ crore. Only that day’s India nett is needed; the rest is optional. By language is the India nett so far, per language version (put it on the newest row). On save, the newest row fills the box office figures above (latest day, change vs the day before, totals and date). The title page draws the chart, weeks and clubs (India nett) from these rows.' }) : key === 'interviews' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Shown on the title page as Cast interviews, after Songs, in this order. Drag ⋮⋮ (or focus it and press ↑ ↓) to reorder. “Who’s in it” shows under each video, with its length. Press and entertainment channels are fine here; trailers and songs stay official only.' }) : key === 'posters' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Shown on the title page as a row of posters after the videos, in this order, once there are 2 or more. A poster shows only after you pick its permission. ★ makes it the page poster used on cards and the banner. Credit is shown in the viewer (e.g. the studio). Visitors can’t right-click, drag or long-press to save them.' }) : key === 'extras' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Shown on the title page as Fan videos, below Reviews, in this order. Drag ⋮⋮ (or focus it and press ↑ ↓) to reorder. Channel shows under each video. Post-credit scene breakdowns and compilations get a Spoilers label. Turn on Blur to hide a thumbnail until it’s played.' }) : key === 'videos' ? h('div', { class: 'note', style: 'margin-top:8px', text: 'Drag ⋮⋮ (or focus it and press ↑ ↓) to reorder: the title page shows trailers and songs in this order, and the first trailer is the main one. ★ picks the video the ' + bname + ' page banner plays for this title, and adds the title to the ' + bname + ' banner when you save. With none picked, it plays ' + (draft.section === 'TV shows' ? 'the first trailer, or else the first promo, clip or episode.' : 'the newest song.') }) : null;
     return h('section', { class: 'card' }, [h('div', { class: 'head' }, [h('h2', { text: title }), h('span', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [ytBtn, upBtn, extra, add])]), rows, hint]);
   }
 
@@ -4790,6 +4820,11 @@ window.ReelAdmin = function (env) {
     ]);
     main.appendChild(h('section', { class: 'card' }, [h('h2', { text: 'Basics' }), g1]));
     if (ottCardFor(draft)) main.appendChild(ottCard());
+
+    // Where to watch: every streaming, rental and purchase option (draft.watch).
+    if (!document.getElementById('wwSvcList')) document.body.appendChild(h('datalist', { id: 'wwSvcList' }, OTT_LIST.concat(['Apple TV', 'YouTube', 'Google TV', 'Prime Video Store', 'BookMyShow Stream']).map(function (x) { return h('option', { value: x }); })));
+    main.appendChild(listEditor('Where to watch', 'watch', [{ k: 'platform', label: 'Service', list: 'wwSvcList' }, { k: 'kind', label: 'Type', options: WATCH_KINDS }, { k: 'langs', label: 'Languages, e.g. Hindi, Tamil' }, { k: 'url', label: 'Link https://' }], 'No services listed. Add one row per service; the Streaming platform above is still shown on its own.'));
+
     if (movies.some(function (m) { return m.id === currentId; })) main.appendChild(seoCard());
 
     // images
@@ -4861,10 +4896,6 @@ window.ReelAdmin = function (env) {
       gL.id = 'linksBody';
       main.appendChild(h('section', { class: 'card', id: 'linksCard' }, [head, gL]));
     }
-
-    // Where to watch: every streaming, rental and purchase option (draft.watch).
-    if (!document.getElementById('wwSvcList')) document.body.appendChild(h('datalist', { id: 'wwSvcList' }, OTT_LIST.concat(['Apple TV', 'YouTube', 'Google TV', 'Prime Video Store', 'BookMyShow Stream']).map(function (x) { return h('option', { value: x }); })));
-    main.appendChild(listEditor('Where to watch', 'watch', [{ k: 'platform', label: 'Service', list: 'wwSvcList' }, { k: 'kind', label: 'Type', options: WATCH_KINDS }, { k: 'langs', label: 'Languages, e.g. Hindi, Tamil' }, { k: 'url', label: 'Link https://' }], 'No services listed. Add one row per service; the Streaming platform above is still shown on its own.'));
 
     var g2 = h('div', { class: 'grid' }, [
       field('Languages', 'languages', { placeholder: 'Hindi, English' }),
