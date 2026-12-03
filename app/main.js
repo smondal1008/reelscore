@@ -3926,8 +3926,16 @@
     vd.muted = !vd.muted; S.play.muted = vd.muted;
     if (b) { b.textContent = vd.muted ? '🔇' : '🔊'; b.setAttribute('aria-label', vd.muted ? 'Unmute' : 'Mute'); }
   }
+  // The banner starts rotating after the visitor's first scroll, tap or key press. Until then it stays on its first slide: a slide
+  // that paints later would count as the page's Largest Contentful Paint (Chrome keeps updating it until the first input).
+  var heroTouched = false;
+  (function () {
+    var evs = ['scroll', 'pointerdown', 'keydown', 'touchstart'];
+    function touched() { heroTouched = true; evs.forEach(function (ev) { window.removeEventListener(ev, touched, true); }); }
+    evs.forEach(function (ev) { window.addEventListener(ev, touched, { capture: true, passive: true }); });
+  })();
   setInterval(function () {
-    if (S.route !== (S.heroCtx || 'home') || S.heroPause || S.play || document.hidden || !S.feat || S.feat.length < 2) return;
+    if (!heroTouched || S.route !== (S.heroCtx || 'home') || S.heroPause || S.play || document.hidden || !S.feat || S.feat.length < 2) return;
     S.slide = (S.slide + 1) % S.feat.length; drawHero();
   }, 8000);
   // Credit for data from open sources (TVmaze is CC BY-SA and asks for a link; Wikidata is CC0 but credited anyway).
