@@ -1629,6 +1629,50 @@ window.ReelAdmin = function (env) {
   var MSG_TOPICS = { correction: 'Correction', add: 'Add a title or person', takedown: 'Takedown or copyright', privacy: 'Privacy or data', partner: 'Partnership', other: 'Something else' };
   function renderMsgCount() { var el = $('msgCount'); if (!el) return; var n = msgs.filter(function (m) { return !m.data.done; }).length; el.textContent = msgLoaded && n ? String(n) : ''; }
   function msgWhen(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  // Notifications: send a notice to every visitor's bell. It shows until it expires or is deleted.
+  var ntMode = false, ntDocs = [], ntLoaded = false, ntErr = '', ntForm = { title: '', body: '', link: '', days: '14' };
+  function renderNotices() {
+    var main = $('main'); main.innerHTML = '';
+    var nowIso = new Date().toISOString();
+    var field = function (label, key, ph, max, area) {
+      var el = h(area ? 'textarea' : 'input', { class: 'in', placeholder: ph, maxLength: max, rows: area ? 3 : null, value: ntForm[key], style: 'width:100%;box-sizing:border-box' });
+      el.value = ntForm[key]; el.addEventListener('input', function () { ntForm[key] = el.value; });
+      return h('label', { style: 'display:block;margin-top:12px' }, [h('span', { class: 'note', text: label }), el]);
+    };
+    var send = h('button', { type: 'button', class: 'btn primary', disabled: !canWrite, text: 'Send to everyone', on: { click: function () {
+      var t = ntForm.title.trim(), b = ntForm.body.trim(), l = ntForm.link.trim(), d = parseInt(ntForm.days, 10);
+      if (!t) { setStatus('Add a title first.'); return; }
+      if (l && !/^(\/|https:\/\/)/.test(l)) { setStatus('The link should start with / (a page on the site) or https://.'); return; }
+      askConfirm('Send this to everyone?', '“' + t + '” appears in every visitor’s notification bell' + (d ? ' for ' + d + ' days' : ' until you delete it') + '.', 'Send', false).then(function (yes) {
+        if (!yes) return;
+        var doc = { title: t, body: b, link: l, at: new Date().toISOString(), until: d > 0 ? new Date(Date.now() + d * 864e5).toISOString() : '' };
+        db.collection('notices').add(doc).then(function () { ntForm = { title: '', body: '', link: '', days: ntForm.days }; setStatus('Sent'); renderNotices(); }).catch(function (e) { setStatus('Couldn’t send' + (e && e.message ? ': ' + e.message : '') + '.'); });
+      });
+    } } });
+    var days = h('select', { class: 'in' }, [['3', '3 days'], ['7', '7 days'], ['14', '14 days'], ['30', '30 days'], ['0', 'Until I delete it']].map(function (o) { var op = h('option', { value: o[0], text: o[1] }); if (o[0] === ntForm.days) op.selected = true; return op; }));
+    days.addEventListener('change', function () { ntForm.days = days.value; });
+    main.appendChild(h('section', { class: 'card' }, [
+      h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'Visitors’ notification bell' }), h('h1', { text: 'Notifications' })])]),
+      h('div', { class: 'note', text: 'Release-day and “people you follow” notifications are automatic. Use this to send your own: a new feature, a festival list, a big release. Each one appears once in every visitor’s bell.' }),
+      field('Title (what shows in bold)', 'title', 'Jawan streaming from tonight', 80, false),
+      field('Message (optional)', 'body', 'Now on Netflix in Hindi, Tamil and Telugu.', 200, true),
+      field('Link (optional, e.g. /movie/jawan-2023 or https://…)', 'link', '/movie/…', 300, false),
+      h('label', { style: 'display:block;margin-top:12px' }, [h('span', { class: 'note', text: 'Show for' }), days]),
+      h('div', { style: 'margin-top:14px' }, [send])
+    ]));
+    main.appendChild(h('section', { class: 'card' }, [
+      h('div', { class: 'head' }, [h('h2', { text: 'Sent' })]),
+      h('div', { class: 'note', text: ntErr ? ntErr : !ntLoaded ? 'Loading…' : ntDocs.length ? '' : 'Nothing sent yet.' })
+    ].concat(ntDocs.map(function (n) {
+      var d = n.data, live = !d.until || d.until > nowIso;
+      return h('div', { style: 'border-top:1px solid var(--line,#2a2a35);padding:12px 0;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap' + (live ? '' : ';opacity:.6') }, [
+        h('div', { style: 'min-width:0' }, [h('b', { text: d.title || '' }), d.body ? h('div', { text: d.body }) : null,
+          h('div', { class: 'note', text: msgWhen(d.at) + ' · ' + (live ? (d.until ? 'shows until ' + msgWhen(d.until) : 'shows until deleted') : 'expired') + (d.link ? ' · ' + d.link : '') })]),
+        h('button', { type: 'button', class: 'btn', disabled: !canWrite, text: 'Delete', on: { click: function () {
+          askConfirm('Delete this notification?', 'It disappears from everyone’s bell.', 'Delete', true).then(function (yes) { if (yes) db.doc('notices/' + n.id).delete().then(function () { setStatus('Deleted'); }).catch(function (e) { setStatus('Couldn’t delete' + (e && e.message ? ': ' + e.message : '') + '.'); }); });
+        } } })]);
+    }))));
+  }
   function renderMessages() {
     var main = $('main'); main.innerHTML = '';
     var open = msgs.filter(function (m) { return !m.data.done; }), done = msgs.length - open.length;
@@ -3117,7 +3161,7 @@ window.ReelAdmin = function (env) {
       movies.find(function (m) { return (m.data.slugHistory || []).indexOf(k) !== -1; }) || null;
   }
   var PAGE_GROUP = { titles: 'titles', ottdates: 'titles', people: 'people', popular: 'people', banner: 'home', moviesbanner: 'home', tvbanner: 'home', rows: 'home', buttons: 'home', genres: 'home',
-    news: 'writing', blog: 'writing', lists: 'writing', messages: 'messages' }, LAST_IN_GROUP = {};
+    news: 'writing', blog: 'writing', lists: 'writing', messages: 'messages', notices: 'notices' }, LAST_IN_GROUP = {};
   // Writing tab: drafts waiting across News, Blog and Lists.
   function writeCountEl() {
     var el = $('writeCount'); if (!el) return;
@@ -3139,7 +3183,7 @@ window.ReelAdmin = function (env) {
     document.querySelectorAll('#asub .asubg').forEach(function (d) { d.hidden = d.getAttribute('data-g') !== grp; });
     var asub = $('asub'); if (asub) asub.hidden = !document.querySelector('#asub .asubg:not([hidden])');
     document.querySelectorAll('#asub a[data-p]').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('data-p') === sub ? 'page' : 'false'); });
-    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
+    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', notices: 'Notifications', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
     document.title = names[page] + ' · Admin · MoodnFlix';
   }
   function resolveTitle() {
@@ -3153,7 +3197,7 @@ window.ReelAdmin = function (env) {
   }
   function route(sub) {
     var parts = String(sub || '').split('/').filter(Boolean);
-    featuredMode = false; pbMode = null; odMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; msgMode = false; newsMode = false; wantSlug = null;
+    featuredMode = false; pbMode = null; odMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; msgMode = false; ntMode = false; newsMode = false; wantSlug = null;
     if (parts[0] === 'people' && parts[1]) { page = 'person'; personEdMode = true; var pk = personKey(decodeURIComponent(parts[1])); if (pk !== peWant) pe = null; peWant = pk; }
     else if (parts[0] === 'people') { page = 'people'; peopleMode = true; }
     else if (parts[0] === 'lists') { page = 'lists'; listsMode = true; var lw = (parts[1] || '').replace(/[^A-Za-z0-9-]/g, ''); if (lw !== lsWant) { lsEd = null; lsDirty = false; } lsWant = lw; }
@@ -3166,6 +3210,7 @@ window.ReelAdmin = function (env) {
     else if (parts[0] === 'genres') { page = 'genres'; genMode = true; }
     else if (parts[0] === 'ott-dates') { page = 'ottdates'; odMode = true; }
     else if (parts[0] === 'messages') { page = 'messages'; msgMode = true; }
+    else if (parts[0] === 'notifications') { page = 'notices'; ntMode = true; }
     else if (parts[0] === 'news' || parts[0] === 'blog') { if (newsKind !== parts[0]) { newsEd = null; newsDirty = false; } newsKind = parts[0]; page = parts[0]; newsMode = true; newsWant = (parts[1] || '').replace(/[^A-Za-z0-9-]/g, ''); if (newsWant !== (newsEd && (newsEd.id || 'new'))) { newsEd = null; newsDirty = false; } }
     else if (parts[0] === 'titles' && parts[1]) { page = 'title'; wantSlug = parts[1].toLowerCase(); }
     else { page = 'titles'; readListState(); }
@@ -4708,6 +4753,7 @@ window.ReelAdmin = function (env) {
     if (genMode) { renderGenres(); return; }
     if (odMode) { renderOttDates(); return; }
     if (msgMode) { renderMessages(); return; }
+    if (ntMode) { renderNotices(); return; }
     if (newsMode) { renderNews(); return; }
     var main = $('main'); main.innerHTML = '';
     if (!draft) {
@@ -5217,6 +5263,10 @@ window.ReelAdmin = function (env) {
     msgs = snap.docs.map(function (x) { return { id: x.id, data: x.data() || {} }; }); msgLoaded = true; msgErr = '';
     renderMsgCount(); if (msgMode) renderMessages();
   }, function () { msgLoaded = true; msgErr = 'Messages can’t be read yet. Publish the latest firestore.rules in the Firebase console (Firestore › Rules).'; if (msgMode) renderMessages(); });
+  db.collection('notices').orderBy('at', 'desc').limit(100).onSnapshot(function (snap) {
+    ntDocs = snap.docs.map(function (x) { return { id: x.id, data: x.data() || {} }; }); ntLoaded = true; ntErr = '';
+    if (ntMode) renderNotices();
+  }, function () { ntLoaded = true; ntErr = 'Notifications can’t be read yet. Publish the latest firestore.rules in the Firebase console (Firestore › Rules).'; if (ntMode) renderNotices(); });
   db.collection('news').onSnapshot(function (snap) {
     newsDocs = snap.docs.map(function (x) { return { id: x.id, data: x.data() || {} }; }); newsLoaded = true; newsErr = '';
     newsCountEl(); lsCountEl(); writeCountEl(); if (newsMode && !newsDirty) renderNews();

@@ -932,6 +932,7 @@
     if (raf) return;
     raf = requestAnimationFrame(function () { raf = null; S.pending = false; fillNavCity(); draw(); fillNames(); });
   }
+  setTimeout(function () { try { setupNotifications(); } catch (e) {} }, 0);
   // Phones: a slim header (logo, search, account, menu). The menu opens the page links, and the City picker
   // move into it while the screen is phone-sized (the same elements, so everything that fills or reads them still works).
   (function () {
@@ -7548,6 +7549,89 @@
     return h('div', { class: 'wrapx' }, [h('div', { class: 'tscard' }, [h('div', {}, [h('b', { text: 'Get picks that fit you' }), h('p', { class: 'note', text: 'Rate 5 films you’ve seen, it takes about a minute.' })]), b])]);
   }
 
+  // Notification centre: a bell in the header. Items are worked out in the browser from your list and who you follow
+  // (release day, coming up, new from people you follow) plus notices an admin sends from Admin › Notifications.
+  var NF = { notices: [], open: false, view: 'list', sig: '' };
+  function nfKey(k) { return 'mnf_' + k + ':' + (S.uid || 'anon'); }
+  function nfLoad(k, d) { try { var v = JSON.parse(localStorage.getItem(nfKey(k)) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+  function nfSave(k, v) { try { localStorage.setItem(nfKey(k), JSON.stringify(v)); } catch (e) {} }
+  function nfPrefs() { return Object.assign({ release: true, people: true, notice: true }, nfLoad('nprefs', {})); }
+  function nfDayWord(n) { return n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days'; }
+  function nfBuild() {
+    var out = [], pr = nfPrefs(), seen = {}, wl = (S.mine.watchlist || []), faces = (S.mine.faces || []);
+    var iso = function (d) { return String(d || '').slice(0, 10); };
+    S.movies.forEach(function (m) {
+      if (m.data.published === false || !m.data.releaseDate || m.data.releaseDate.length < 10) return;
+      var rd = iso(m.data.releaseDate), ago = daysSince(rd), inW = wl.indexOf(m.id) !== -1;
+      var place = streamFirst(m) ? 'streaming' + (String(m.data.platform || '').split(/\s*[,/&]\s*/)[0] ? ' on ' + String(m.data.platform).split(/\s*[,/&]\s*/)[0] : '') : 'in theatres';
+      if (pr.release && inW && ago >= 0 && ago <= 7) {
+        out.push({ id: 'rel:' + m.id + ':' + rd, kind: ago === 0 ? 'Release day' : 'Now out', title: m.data.title + (ago === 0 ? ' is out today' : ' is out now'), body: 'On your watchlist, ' + place + '.', at: rd + 'T00:00:00', m: m, href: movieUrl(m) }); seen[m.id] = 1;
+      } else if (pr.release && inW && ago < 0 && ago >= -3) {
+        out.push({ id: 'soon:' + m.id + ':' + rd, kind: 'Coming up', title: m.data.title + ' is out ' + nfDayWord(-ago), body: 'On your watchlist.', at: today() + 'T00:00:00', m: m, href: movieUrl(m) }); seen[m.id] = 1;
+      }
+    });
+    if (pr.people && faces.length) S.movies.forEach(function (m) {
+      if (seen[m.id] || m.data.published === false || !m.data.releaseDate || m.data.releaseDate.length < 10) return;
+      var ago = daysSince(iso(m.data.releaseDate)); if (ago > 7 || ago < -14) return;
+      var p = tasteFeatures(m).p, who = faces.filter(function (x) { return p[x]; })[0]; if (!who) return;
+      out.push({ id: 'ppl:' + m.id + ':' + iso(m.data.releaseDate), kind: 'People you follow', title: m.data.title + (ago >= 0 ? ' is out' : ' is coming ' + nfDayWord(-ago)), body: 'With ' + faceName(who) + ', who you follow.', at: iso(m.data.releaseDate) + 'T00:00:00', m: m, href: movieUrl(m) });
+    });
+    if (pr.notice) NF.notices.forEach(function (n) { out.push({ id: 'n:' + n.id, kind: 'From MoodnFlix', title: n.title, body: n.body || '', at: n.at, href: n.link || '', notice: true }); });
+    var cut = Date.now() - 30 * 864e5;
+    return out.filter(function (x) { return Date.parse(x.at) >= cut; }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }).slice(0, 40);
+  }
+  function nfUnread(list) { var rd = nfLoad('nread', {}); return list.filter(function (x) { return !rd[x.id]; }).length; }
+  function nfMark(ids) { var rd = nfLoad('nread', {}); ids.forEach(function (i) { rd[i] = 1; }); var ks = Object.keys(rd); if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(function (k) { delete rd[k]; }); nfSave('nread', rd); }
+  function nfBadge() {
+    var b = $('nfBtn'); if (!b) return; var n = nfUnread(nfBuild()), c = $('nfCount');
+    c.textContent = n > 9 ? '9+' : String(n); c.hidden = !n;
+    b.setAttribute('aria-label', n ? 'Notifications, ' + n + ' unread' : 'Notifications');
+  }
+  function nfWhen(at) { var d = daysSince(String(at).slice(0, 10)); if (d <= 0) return String(at).length > 10 && /T\d\d:\d\d/.test(at) && !/T00:00:00$/.test(at) ? new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Today'; if (d === 1) return 'Yesterday'; return fmtDate(String(at).slice(0, 10)); }
+  function nfClose() { var pn = $('nfPanel'); if (pn) pn.remove(); NF.open = false; NF.view = 'list'; var b = $('nfBtn'); if (b) b.setAttribute('aria-expanded', 'false'); document.body.classList.remove('nf-open'); }
+  function nfDraw() {
+    var old = $('nfPanel'); if (old) old.remove();
+    var list = nfBuild(), rd = nfLoad('nread', {}), kids;
+    if (NF.view === 'settings') {
+      var pr = nfPrefs();
+      var tog = function (k, t, sub) { var on = !!pr[k]; return h('button', { type: 'button', class: 'nf-tg', role: 'switch', 'aria-checked': String(on), on: { click: function () { var q = nfPrefs(); q[k] = !q[k]; nfSave('nprefs', q); nfDraw(); nfBadge(); } } }, [h('span', { class: 'nf-tt' }, [h('b', { text: t }), h('span', { text: sub })]), h('span', { class: 'nf-sw' + (on ? ' on' : '') }, [h('i')])]); };
+      kids = [h('div', { class: 'nf-hd' }, [h('button', { type: 'button', class: 'nf-ic', 'aria-label': 'Back', text: '←', on: { click: function () { NF.view = 'list'; nfDraw(); } } }), h('h2', { text: 'Notification settings' })]),
+        tog('release', 'Watchlist releases', 'A film on your list is coming up or out'), tog('people', 'People I follow', 'New releases from actors and directors you follow'), tog('notice', 'From MoodnFlix', 'News and announcements from us'),
+        h('p', { class: 'note nf-fn', text: 'Saved on this device.' })];
+    } else {
+      var today_ = list.filter(function (x) { return daysSince(String(x.at).slice(0, 10)) <= 0; }), earlier = list.filter(function (x) { return daysSince(String(x.at).slice(0, 10)) > 0; });
+      var rowEl = function (x) {
+        var un = !rd[x.id];
+        return h('a', { class: 'nf-row' + (un ? ' un' : ''), href: x.href || '#', on: { click: function (e) { nfMark([x.id]); if (!x.href) { e.preventDefault(); nfDraw(); nfBadge(); return; } nfClose(); nfBadge(); if (/^\//.test(x.href) && e.button === 0 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(x.href); } } } }, [
+          h('span', { class: 'nf-dot', 'aria-hidden': 'true' }),
+          x.m ? h('span', { class: 'nf-ph art', style: art(x.m, 'poster', 120), 'aria-hidden': 'true' }) : h('span', { class: 'nf-ph nf-ic2', 'aria-hidden': 'true', text: '📣' }),
+          h('span', { class: 'nf-tx' }, [h('span', { class: 'nf-k', text: x.kind }), h('b', { text: x.title }), x.body ? h('span', { class: 'nf-b', text: x.body }) : null]),
+          h('span', { class: 'nf-w', text: nfWhen(x.at) })]);
+      };
+      kids = [h('div', { class: 'nf-hd' }, [h('h2', { text: 'Notifications' }), h('span', { class: 'nf-sp' }),
+        list.length ? h('button', { type: 'button', class: 'nf-la', text: 'Mark all as read', on: { click: function () { nfMark(list.map(function (x) { return x.id; })); nfDraw(); nfBadge(); } } }) : null,
+        h('button', { type: 'button', class: 'nf-ic', 'aria-label': 'Notification settings', text: '⚙', on: { click: function () { NF.view = 'settings'; nfDraw(); } } }),
+        h('button', { type: 'button', class: 'nf-ic nf-x', 'aria-label': 'Close', text: '×', on: { click: nfClose } })])];
+      if (!list.length) kids.push(h('div', { class: 'nf-empty' }, [h('div', { class: 'nf-bell', 'aria-hidden': 'true', text: '🔔' }), h('b', { text: 'Nothing new yet' }), h('p', { text: 'Add films to your watchlist and follow people. We will tell you when they are out or have something new.' }), h('a', { class: 'btn small primary', href: '/my-list', text: 'Open My List' })]));
+      else {
+        if (today_.length) kids.push(h('div', { class: 'nf-g', text: 'Today' })); today_.forEach(function (x) { kids.push(rowEl(x)); });
+        if (earlier.length) kids.push(h('div', { class: 'nf-g', text: 'Earlier' })); earlier.forEach(function (x) { kids.push(rowEl(x)); });
+      }
+    }
+    var pn = h('div', { id: 'nfPanel', class: 'nf-panel', role: 'dialog', 'aria-label': 'Notifications' }, kids);
+    var bb = $('nfBtn'), rc = bb ? bb.getBoundingClientRect() : null;
+    if (rc && window.innerWidth > 760) { pn.style.top = Math.round(rc.bottom + 10) + 'px'; pn.style.right = Math.max(8, Math.round(window.innerWidth - rc.right)) + 'px'; }
+    document.body.appendChild(pn);
+    document.body.classList.add('nf-open');
+  }
+  function setupNotifications() {
+    var b = $('nfBtn'); if (!b || b._nf) return; b._nf = 1;
+    b.addEventListener('click', function (e) { e.stopPropagation(); if (NF.open) { nfClose(); return; } NF.open = true; NF.view = 'list'; b.setAttribute('aria-expanded', 'true'); nfDraw(); });
+    document.addEventListener('click', function (e) { if (NF.open && !e.target.closest('#nfPanel') && !e.target.closest('#nfBtn')) nfClose(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && NF.open) { nfClose(); b.focus(); } });
+    nfBadge(); setInterval(function () { var n = S.movies.length + ':' + NF.notices.length + ':' + (S.mine.watchlist || []).length + ':' + (S.mine.faces || []).length + ':' + (S.uid || ''); if (n !== NF.sig) { NF.sig = n; nfBadge(); if (NF.open) nfDraw(); } }, 3000);
+  }
+
   // Profile picture in the header: opens a small menu with your name, My List and Sign out.
   function setupMeMenu(me) {
     var wrap = $('meWrap'), btn = $('meBtn'), menu = $('meMenu'), av = $('meAvatar'), ini = $('meIni');
@@ -7602,6 +7686,13 @@
     S.authDone = true; if ((!S.uid || S.canEdit) && S.loaded) render();
     return cl.use('assets').then(function (a) { S.assets = a; }).catch(function () {});
   }).then(function () { return cl.use('db'); }).then(function (db) {
+    // Notices an admin sent (Admin › Notifications): anyone can read the current ones.
+    if (db) db.collection('notices').orderBy('at', 'desc').limit(30).onSnapshot(function (snap) {
+      var nowIso = new Date().toISOString();
+      NF.notices = snap.docs.map(function (x) { var d = x.data() || {}; return { id: x.id, title: String(d.title || ''), body: String(d.body || ''), link: String(d.link || ''), at: String(d.at || ''), until: String(d.until || '') }; })
+        .filter(function (n) { return n.title && n.at && (!n.until || n.until > nowIso); });
+      nfBadge(); if (NF.open) nfDraw();
+    }, function () {});
     // Admins: unpublished titles, which the public catalogue leaves out, so their pages can be previewed.
     if (S.canEdit && db) db.collection('movies').where('published', '==', false).onSnapshot(function (snap) {
       S.hiddenAdmin = {}; snap.docs.forEach(function (x) { S.hiddenAdmin[x.id] = { id: x.id, data: fixSection(x.data()) }; }); render();

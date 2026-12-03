@@ -11,6 +11,9 @@ service cloud.firestore {
     match /people/{id}   { allow read: if true; allow write: if isAdmin(); }
     match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
 
+    // Notices sent from Admin › Notifications: anyone can read them, only admins write.
+    match /notices/{id} { allow read: if true; allow write: if isAdmin(); }
+
     // News stories: anyone can read published ones; drafts are for admins only. Only admins write.
     match /news/{id} {
       allow read: if resource.data.status == 'published' || isAdmin();

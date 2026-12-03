@@ -53,6 +53,7 @@
       <input id="sq" type="search" placeholder="Search titles, cast" autocomplete="off">
     </div></div>
     <div class="results" id="results" hidden></div>
+    <button type="button" class="nfbtn" id="nfBtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span class="nfcount" id="nfCount" hidden></span></button>
     <div class="me" id="meWrap" hidden>
       <button type="button" class="mebtn" id="meBtn" aria-haspopup="true" aria-expanded="false" aria-controls="meMenu" aria-label="Your account"><img class="avatar" id="meAvatar" alt="" hidden><span class="avatar meini" id="meIni" aria-hidden="true" hidden></span></button>
       <div class="memenu" id="meMenu" hidden>
@@ -103,6 +104,7 @@
         <a href="/admin/home-banner" data-g="home">Home page</a>
         <a href="/admin/news" data-g="writing">Writing <span class="cnt" id="writeCount"></span></a>
         <a href="/admin/messages" data-g="messages">Messages <span class="cnt" id="msgCount"></span></a>
+        <a href="/admin/notifications" data-g="notices">Notifications</a>
       </nav>
     </div>
     <div class="status" id="status" role="status">Connecting…</div>
