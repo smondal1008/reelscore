@@ -4738,15 +4738,21 @@
       h('div', { class: 'kicker', text: 'Releases ' + fmtDate(d.releaseDate, true) }),
       h('button', { type: 'button', class: 'btn', 'aria-pressed': String(hasReminder(m.id)), on: { click: function () { toggleRemind(m.id); } } }, [hasReminder(m.id) ? '🔔 Reminder set' : 'Remind me on release'])
     ]);
-    var fs = score(m.id, S.mine.following), fr = fs.raters;
-    var right = h('div', { class: 'vs-peer' }, [
-      h('div', { class: 'kicker', text: 'People you follow' }),
-      fr.length >= 3 ? h('div', { class: 'vs-big' }, [h('span', { class: 'big', style: 'font-size:34px', text: fs.pct + '%' }), h('span', { class: 'vs-cap', text: fr.length + ' ratings' })])
-        : h('div', { style: 'font-size:15px;font-weight:600', text: fr.length ? fr.length + (fr.length === 1 ? ' person you follow rated it' : ' people you follow rated it') : (S.mine.following.length ? 'None of them have rated it yet' : 'You’re not following anyone yet') }),
-      fr.length ? h('div', { class: 'faces' }, fr.slice(0, 5).map(function (u) { return avatarEl(u, 32); })) : null,
-      fr.length >= 3 ? null : h('div', { class: 'note' }, ['Their score shows at 3 ratings. ', h('a', { href: '/my-list', text: 'Find people' })])
-    ]);
-    return h('section', { class: 'card vstrip', id: 'verdict', 'aria-label': 'Verdict' }, [left, h('div', { class: 'vs-sep' }), mid, h('div', { class: 'vs-sep' }), boCall(m) || right]);
+    // Third column: the lead cast, linking to their people pages (following isn't live, so no "People you follow").
+    var cast = (m.data.cast || []).filter(function (c) { return c && c.name && !CREW_RE.test(c.role || '') && personSlug(c.name); });
+    var cmark = cast.filter(function (c) { return c.lead; });
+    var cpick = cmark.concat(cast.filter(function (c) { return cmark.indexOf(c) === -1; })).slice(0, 3);
+    var right = cpick.length ? h('div', { class: 'vs-peer vs-cast' }, [
+      h('div', { class: 'vs-casth' }, [h('div', { class: 'kicker', text: 'Cast to explore' }),
+        h('a', { href: '#cast', class: 'vs-all', text: 'See all', on: { click: function (e) { var t = document.getElementById('cast'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } })])
+    ].concat(cpick.map(function (c, i) {
+      var ph = personPhotoUrl(c.name), sub = charOf(c) || (HOST_RE.test(c.role || '') ? String(c.role).replace(/^as\s+/i, '') : '');
+      return h('a', { class: 'vcast', href: personUrl(c.name) }, [
+        ph ? h('img', { src: ph, alt: '', class: 'vc-f', loading: 'lazy' }) : h('span', { class: 'vc-f', style: 'background:' + PAL[i % PAL.length][1], 'aria-hidden': 'true', text: initials(c.name) }),
+        h('span', { class: 'vc-t' }, [h('b', { text: c.name }), sub ? h('small', { text: sub }) : null])]);
+    }))) : null;
+    var third = boCall(m) || right;
+    return h('section', { class: 'card vstrip' + (third ? '' : ' vs2'), id: 'verdict', 'aria-label': 'Verdict' }, [left, h('div', { class: 'vs-sep' }), mid].concat(third ? [h('div', { class: 'vs-sep' }), third] : []));
   }
 
   // Box office: the tiles are in place; figures come once there's a source for them.
