@@ -4103,7 +4103,7 @@
     var items = vidItems(m), groups = vidGroups(m, items);
     var bo = boxOfficeBlock(m), boc = boCollBlock(m);
     var act = actionBlock(m, rel, ott);
-    var side = h('aside', { class: 'tside', 'aria-label': 'Where to watch and details' }, [act, factsBlock(m), planBlock(m), triviaBlock(m), pollBlock(m), locationsBlock(m), awardsBlock(m)]);
+    var side = h('aside', { class: 'tside', 'aria-label': 'Where to watch and details' }, [act, factsBlock(m), planBlock(m), triviaBlock(m), pollBlock(m), listsBlock(m), directorBlock(m), locationsBlock(m), awardsBlock(m)]);
     var vsecs = groups.map(function (g) { return keep && keep.id === g.id && keep._mid === m.id ? keep : vidSection(m, g, items); });
     // Fan videos (announcements, breakdowns, post-credit) sit below Reviews; the other video sections stay near the top.
     var fan = null; vsecs = vsecs.filter(function (s) { if (s && s.id === 'extras') { fan = s; return false; } return true; });
@@ -5281,11 +5281,59 @@
         return h('button', { type: 'button', class: 'po', 'aria-pressed': String(mine === k), on: { click: function () { vote(k); } } }, [
           pct !== null ? h('span', { class: 'pobar', style: 'width:' + pct + '%' }) : null,
           ph ? h('img', { src: ph, alt: '', class: 'pof', loading: 'lazy' }) : h('span', { class: 'pof', style: 'background:' + PAL[i % PAL.length][1], 'aria-hidden': 'true', text: initials(c.name) }),
-          h('span', { class: 'pon', text: c.name }),
-          pct !== null ? h('span', { class: 'pop', text: pct + '%' }) : null
+          h('span', { class: 'pon' }, [c.name, mine === k ? h('span', { class: 'poy', text: 'Your vote' }) : null]),
+          pct !== null ? h('span', { class: 'pop', text: pct + '%' }) : h('span', { class: 'pov', 'aria-hidden': 'true', text: 'Vote' })
         ]);
       })),
       h('div', { class: 'note', text: mine ? tot + (tot === 1 ? ' vote' : ' votes') + ' · tap your pick again to take it back' : 'Results show after you vote.' })
+    ]);
+  }
+  // Lists this title is in, then lists that share its cast or crew, then lists in its language (up to 3). Hidden when none apply.
+  function listsFor(m) {
+    var src = S.newsLive ? listsLive().map(function (p) { return { slug: p.slug, title: p.title, ids: (Array.isArray(p.items) ? p.items : []).map(function (x) { return x && x.id; }).filter(Boolean) }; }) : (Array.isArray(window.RS_LISTS) ? window.RS_LISTS : []);
+    if (!src.length) return [];
+    var keysOf = function (x) {
+      var k = {};
+      (x.data.cast || []).filter(function (c) { return c && c.name && !CREW_RE.test(c.role || ''); }).slice(0, 3).forEach(function (c) { var q = personSlug(c.name); if (q) k[q] = 1; });
+      String(x.data.director || '').split(/,| and /).forEach(function (n) { var q = n.trim() && personSlug(n); if (q) k[q] = 1; });
+      return k;
+    };
+    var mine = keysOf(m), lang = langOf(m.data), out = [];
+    src.forEach(function (p) {
+      var items = (p.ids || []).map(function (id) { return S.byId[id]; }).filter(Boolean);
+      if (!items.length) return;
+      var rank = 9, why = '';
+      if ((p.ids || []).indexOf(m.id) !== -1) { rank = 0; why = isTv(m) ? 'Includes this show' : 'Includes this film'; }
+      else if (items.some(function (x) { var k = keysOf(x); return Object.keys(k).some(function (q) { return mine[q]; }); })) { rank = 1; why = 'Same cast or crew'; }
+      else if (lang && items.filter(function (x) { return langOf(x.data) === lang; }).length * 2 >= items.length) { rank = 2; why = 'Same language'; }
+      if (rank < 9) out.push({ slug: p.slug, title: p.title, n: items.length, why: why, rank: rank });
+    });
+    return out.sort(function (a, b) { return a.rank - b.rank || b.n - a.n; }).slice(0, 3);
+  }
+  function listsBlock(m) {
+    var ls = listsFor(m); if (!ls.length) return null;
+    return h('section', { class: 'card side-x', id: 'inlists', 'aria-labelledby': 'h-inl' }, [
+      h('h2', { id: 'h-inl', text: 'Featured in lists' }),
+      h('div', { class: 'inl' }, ls.map(function (l) {
+        return h('a', { class: 'inli', href: '/lists/' + l.slug }, [h('span', {}, [h('b', { text: l.title }), h('span', { class: 'note', text: l.n + (l.n === 1 ? ' title' : ' titles') + ' · ' + l.why })]), h('span', { class: 'inlc', 'aria-hidden': 'true', text: '›' })]);
+      })),
+      h('a', { class: 'sx-more', href: '/lists', text: 'See all lists' })
+    ]);
+  }
+  // Other titles by this title's director (the first one named), newest first; up to 3. Hidden when there are none.
+  function directorBlock(m) {
+    var name = String(m.data.director || '').split(/,| and /).map(function (n) { return n.trim(); }).filter(function (n) { return n && personSlug(n); })[0];
+    if (!name) return null;
+    var slug = personSlug(name);
+    var others = S.movies.filter(function (x) { return x.id !== m.id && String(x.data.director || '').split(/,| and /).some(function (n) { return n.trim() && personSlug(n) === slug; }); })
+      .sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || ''); }).slice(0, 3);
+    if (!others.length) return null;
+    return h('section', { class: 'card side-x', id: 'indir', 'aria-labelledby': 'h-ind' }, [
+      h('h2', { id: 'h-ind', text: 'More from ' + name }),
+      h('div', { class: 'indr' }, others.map(function (x) {
+        return h('a', { class: 'indi', href: movieUrl(x) }, [h('span', { class: 'indp', style: art(x, 'poster', 160), 'aria-hidden': 'true' }), h('b', { text: x.data.title }), h('span', { class: 'note', text: (x.data.releaseDate || '').slice(0, 4) })]);
+      })),
+      h('a', { class: 'sx-more', href: personUrl(name), text: 'See ' + name.split(' ')[0] + '’s page' })
     ]);
   }
   function locationsBlock(m) {
