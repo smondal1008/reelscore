@@ -4253,7 +4253,7 @@
             var y = String(d.releaseDate || '').slice(0, 4), bits = [isTv(m) ? tvYears(d) : y, d.languages, d.genre, d.runtime].filter(Boolean);
             return bits.length || d.certificate ? h('p', { class: 'tmeta' }, [bits.join(' · '), d.certificate ? h('span', { class: 'cert', text: d.certificate }) : null]) : null;
           })(),
-          heroLine(d) ? h('p', { class: 'lede hook', text: heroLine(d) }) : null,
+          heroLine(d) ? h('p', { class: 'lede hook' }, [heroLine(d), heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? ' ' : null, heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? h('a', { class: 'hook-more', href: '#about', text: 'Read full story', on: { click: function (e) { var t = document.getElementById('about'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } }) : null]) : null,
           srcCredit(d),
           h('div', { class: 'acts2' }, [
             playBtn,

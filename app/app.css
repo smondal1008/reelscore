@@ -2254,3 +2254,5 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .indi b { font-size: 12px; font-weight: 600; line-height: 1.25; }
 .indp { display: block; aspect-ratio: 2/3; border-radius: 10px; background-size: cover; background-position: center; background-color: var(--panel2); border: 1px solid var(--line); }
 .sx-more { font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
+.lede.hook .hook-more { color: var(--accent, #F5A623); font-weight: 600; white-space: nowrap; text-decoration: none; }
+.lede.hook .hook-more:hover { text-decoration: underline; }
