@@ -4265,6 +4265,7 @@
     vd.muted = !vd.muted; S.tplay.muted = vd.muted;
     if (b) { b.textContent = vd.muted ? '🔇' : '🔊'; b.setAttribute('aria-label', vd.muted ? 'Unmute' : 'Mute'); }
   }
+  function d0(m) { return m.data || {}; }
   function reviewsBlock(m, rel) {
     var box = h('section', { class: 'card', id: 'reviews', 'aria-labelledby': 'h-rv' }, [h('h2', { id: 'h-rv', text: 'Reviews' })]);
     var myR = S.uid && S.reviews[S.uid] && (S.reviews[S.uid].items || {})[m.id];
@@ -4288,11 +4289,34 @@
           return sel;
         })() : null
       ]);
+      // Review helper: admin view only for now. Drafts 2-3 lines from the verdict and whatever is already typed; nothing posts until you press Post.
+      var helpBtn = null;
+      if (seeN()) {
+        helpBtn = h('button', { type: 'button', class: 'btn small', text: '✨ Help me write', title: 'Draft a few lines from your verdict (admin only for now)' });
+        helpBtn.addEventListener('click', function () {
+          var vd = myVerdict(m.id);
+          if (!vd) { toast('Pick a verdict first.'); return; }
+          if (!window.reelIdToken) { toast('Sign in first.'); return; }
+          helpBtn.disabled = true; helpBtn.textContent = 'Writing…';
+          var done = function () { helpBtn.disabled = false; helpBtn.textContent = '✨ Help me write'; };
+          window.reelIdToken().then(function (tok) {
+            return fetch('/api/review-helper', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+              body: JSON.stringify({ title: d0(m).title, year: String(d0(m).releaseDate || '').slice(0, 4), kind: isTv(m) ? 'TV show' : 'Film', genre: d0(m).genre || '', verdict: vd, where: wh.where === 'theatre' ? 'In a theatre' : (wh.where === 'ott' ? 'On OTT' + (wh.via ? ' (' + wh.via + ')' : '') : ''), notes: ta.value }) })
+              .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); });
+          }).then(function (x) {
+            done();
+            if (!x.ok || !x.j.draft) { toast((x.j && x.j.error) || 'Couldn’t draft that. Try again.'); return; }
+            ta.value = x.j.draft; S.reviewDraft[m.id] = ta.value; ta.focus();
+            toast('Draft ready. Edit it, then post.');
+          }).catch(function () { done(); toast('Couldn’t reach the helper.'); });
+        });
+      }
       box.appendChild(h('div', { class: 'field' }, [
         h('label', { class: 'l', for: 'rvText', text: myR ? 'Your review' : 'Write a review' }), ta, whereRow,
         h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px' }, [
           h('label', { style: 'display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)' }, [sp, 'Contains spoilers']),
           h('span', { style: 'display:flex;gap:8px' }, [
+            helpBtn,
             myR ? h('button', { type: 'button', class: 'btn small', text: 'Delete', on: { click: function () { saveReview(m.id, '', false); } } }) : null,
             h('button', { type: 'button', class: 'btn small primary', text: myR ? 'Update review' : 'Post review', on: { click: function () {
               var t = ta.value.trim(); if (!t) { toast('Write something first.'); return; }
