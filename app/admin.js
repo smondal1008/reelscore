@@ -1173,17 +1173,12 @@ window.ReelAdmin = function (env) {
           h('div', { style: 'font-weight:600;font-size:14px' }, [p.name, popOf(p.key) === 'pin' ? h('span', { class: 'star', title: 'Always shown in Popular', text: ' ★ Popular' }) : popOf(p.key) === 'hide' ? h('span', { class: 'note', text: ' · hidden from Popular' }) : null]),
           h('div', { style: 'font-size:13px;margin-top:2px;word-break:break-all' }, [h('a', { href: page, target: '_blank', rel: 'noopener', text: '/person/' + p.key }),
             (function () { var g = seoOf(p.key); return h('span', { class: g.on ? 'note' : 'warn', style: 'margin-left:8px;white-space:nowrap', title: g.text, text: (g.on ? '✓ ' : '') + g.short }); })()]),
-          h('div', { class: 'note', style: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis', title: p.titles.join(', '), text: (p.titles.length ? p.titles.length + (p.titles.length === 1 ? ' title · ' : ' titles · ') + p.titles.join(', ') : 'Not on any title yet') + (bio ? ' · has bio' : '') }),
+          h('div', { class: 'note', text: (p.titles.length ? p.titles.length + (p.titles.length === 1 ? ' title' : ' titles') : 'Not on any title yet') + (bio ? ' · has bio' : '') }),
           dup ? h('div', { class: 'warn', style: 'margin-top:4px' }, ['Possible duplicate of '].concat(dup.slice(0, 2).map(function (d2, i) {
             return h('span', {}, [i ? ', ' : '', h('b', { text: d2.name }), ' ', h('button', { type: 'button', class: 'btn small', style: 'height:26px;padding:0 10px', disabled: !canWrite, text: 'Merge into this', on: { click: function () { mergeInto(p, d2); } } })]);
           }))) : null
         ]),
         h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [
-          (function () {
-            var sel = h('select', { class: 'in', style: 'height:36px;width:auto;font-size:13px', 'aria-label': 'Popular list setting for ' + p.name, disabled: !canWrite }, POP_OPTS.map(function (o) { return h('option', { value: o[0], text: o[1], selected: popOf(p.key) === o[0] }); }));
-            sel.addEventListener('change', function () { setPopular(p.key, p.name, sel.value).then(function () { renderPeople(); }); });
-            return sel;
-          })(),
           h('button', { type: 'button', class: 'btn small', text: 'Copy URL', on: { click: function () { copyToClipboard(page, 'Copied ' + page); } } }),
           h('a', { class: 'btn small', href: '/admin/people/' + p.key, text: 'Edit', style: 'text-decoration:none' }),
           url ? h('button', { type: 'button', class: 'btn small', text: 'Remove photo', disabled: !canWrite, on: { click: function () { removePhoto(p.name); } } }) : null
