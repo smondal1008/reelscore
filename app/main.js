@@ -4031,6 +4031,16 @@
     openFeedback({ type: el.getAttribute('data-feedback') || '' });
   }, true);
   function footer() {
+    // Same markup as the pre-rendered footer (scripts/build.mjs, window.RS_FOOT), so the page doesn't shift when the app takes over.
+    var F = window.RS_FOOT;
+    if (F && F.cols && F.cols.length) {
+      return h('footer', { class: 'ft' }, [
+        h('nav', { class: 'ft-grid', 'aria-label': 'Footer' }, F.cols.filter(function (c) { return c[1].length; }).map(function (c) {
+          return h('div', { class: 'ft-col' }, [h('b', { text: c[0] })].concat(c[1].map(function (l) { var a = h('a', { href: l[1], text: l[0] }); if (l[2]) a.setAttribute('data-feedback', ''); return a; })));
+        })),
+        h('div', { class: 'ft-base' }, [h('span', { text: F.note })].concat((F.base || []).map(function (l) { return h('a', { href: l[1], text: l[0] }); }), [h('span', { class: 'note', text: F.credit })]))
+      ]);
+    }
     return h('footer', { class: 'ft' }, [h('span', { text: 'MoodnFlix · Verdicts and reviews are public.' }), h('a', { href: '/about', text: 'About & how scores work' }), h('a', { href: '/news', text: 'News' }), h('a', { href: '/lists', text: 'Lists' }), h('a', { href: '/blog', text: 'Blog' }), h('a', { href: '/privacy', text: 'Privacy' }), h('a', { href: '/terms', text: 'Terms' }), h('a', { href: '/contact', text: 'Contact' }), h('a', { href: '/contact', 'data-feedback': '', text: 'Send feedback' }), h('span', { class: 'note', text: 'Some data: Wikidata (CC0) and TVmaze (CC BY-SA 4.0)' })]);
   }
 

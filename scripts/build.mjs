@@ -527,7 +527,7 @@ function page(shell, { title, description, canonical, ogPath, ogType, image, wid
   // heroHtml: the page's first screen as the app draws it (see homeHeroMarkup / titleHeroMarkup), shown before any script
   // runs. With it on top, the search-engine block's poster is below the first screen, so it loads lazily.
   if (heroHtml) body = body.replace(' fetchpriority="high"', ' loading="lazy" fetchpriority="low"');
-  return html.replace(slot, '<div class="view" id="view-' + route + '">' + (heroHtml || '') + '<div class="pr" data-prerendered>' + body + '</div></div>' + seedTag);
+  return html.replace(slot, '<div class="view" id="view-' + route + '">' + (heroHtml || '') + '<div class="pr" data-prerendered>' + body + '</div><!--ft--></div>' + seedTag);
 }
 
 // ---------- News stories (Firestore "news", status "published"; written in Admin > News) ----------
@@ -1755,7 +1755,17 @@ async function main() {
   const stats = { lang: {}, year: {} };
   movies.forEach(m => { if (isTv(m.data)) return; const l = String(m.data.languages || '').split(/[,;]/)[0].trim(), y = String(m.data.releaseDate || '').slice(0, 4);
     if (/^[A-Za-z]+$/.test(l)) stats.lang[l] = (stats.lang[l] || 0) + 1; if (/^\d{4}$/.test(y)) stats.year[y] = (stats.year[y] || 0) + 1; });
-  const catJs = 'window.RS_CAT=' + JSON.stringify(hashed['/catalogue.json']) + ';window.RS_CAT_CORE=' + JSON.stringify(hashed['/catalogue-core.json']) + ';window.RS_CAT_OLD=' + JSON.stringify(hashed['/catalogue-older.json']) + ';window.RS_STATS=' + JSON.stringify(stats) + ';window.RS_ROWS=' + JSON.stringify(data.rows) + ';window.RS_LAYOUT=' + JSON.stringify(data.layout).replace(/</g, '\\u003c') + ';window.RS_FEATURED=' + JSON.stringify(data.featured || []) + ';' + HERO_JS + 'window.RS_BTNS=' + JSON.stringify(data.buttons) + ';window.RS_NEWS=' + JSON.stringify(newsSorted.slice(0, 300).map(p => ({ kind: postKind(p), slug: p.slug, title: p.title, publishedAt: p.publishedAt || '', coverUrl: p.coverUrl || '', coverAlt: p.coverAlt || '', titles: Array.isArray(p.titles) ? p.titles : [] }))).replace(/</g, '\\u003c') + ';\n';
+  // Footer: the same links in the pre-rendered pages (so crawlers see them without running any script) and in the app
+  // (app/main.js footer() draws window.RS_FOOT with the same markup). Only language and genre pages that exist are linked.
+  const FOOT = { cols: [
+    ['Explore', [['In theatres', '/browse/movies-in-theatres'], ['Coming soon', '/browse/movies-coming-soon'], ['On OTT', '/browse/movies-on-ott'], ['TV shows', '/browse/tv-shows'], ['All movies', '/browse/movies'], ['People', '/people']]],
+    ['Languages', ['Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Kannada', 'Bengali', 'Marathi', 'Gujarati', 'Punjabi', 'Bhojpuri', 'English'].map(l => [l + ' movies', langHref(l)]).filter(x => /^\/[a-z]+-movies$/.test(x[1]))],
+    ['Genres', ['Action', 'Comedy', 'Drama', 'Thriller', 'Horror', 'Romance', 'Family', 'Mythological'].map(g => [g, '/genre/' + g.toLowerCase()]).filter(x => fs.existsSync(path.join(OUT, x[1].slice(1) + '.html')))],
+    ['MoodnFlix', [['About & how scores work', '/about'], ['News', '/news'], ['Lists', '/lists'], ['Blog', '/blog'], ['Contact', '/contact'], ['Send feedback', '/contact', 1]]]
+  ], base: [['Privacy', '/privacy'], ['Terms', '/terms']], note: 'MoodnFlix · Verdicts and reviews are public.', credit: 'Some data: Wikidata (CC0) and TVmaze (CC BY-SA 4.0)' };
+  const footHtml = '<footer class="ft"><nav class="ft-grid" aria-label="Footer">' + FOOT.cols.filter(c => c[1].length).map(c => '<div class="ft-col"><b>' + esc(c[0]) + '</b>' + c[1].map(l => '<a href="' + l[1] + '"' + (l[2] ? ' data-feedback=""' : '') + '>' + esc(l[0]) + '</a>').join('') + '</div>').join('') + '</nav>' +
+    '<div class="ft-base"><span>' + esc(FOOT.note) + '</span>' + FOOT.base.map(l => '<a href="' + l[1] + '">' + esc(l[0]) + '</a>').join('') + '<span class="note">' + esc(FOOT.credit) + '</span></div></footer>';
+  const catJs = 'window.RS_CAT=' + JSON.stringify(hashed['/catalogue.json']) + ';window.RS_CAT_CORE=' + JSON.stringify(hashed['/catalogue-core.json']) + ';window.RS_CAT_OLD=' + JSON.stringify(hashed['/catalogue-older.json']) + ';window.RS_STATS=' + JSON.stringify(stats) + ';window.RS_FOOT=' + JSON.stringify(FOOT) + ';window.RS_ROWS=' + JSON.stringify(data.rows) + ';window.RS_LAYOUT=' + JSON.stringify(data.layout).replace(/</g, '\\u003c') + ';window.RS_FEATURED=' + JSON.stringify(data.featured || []) + ';' + HERO_JS + 'window.RS_BTNS=' + JSON.stringify(data.buttons) + ';window.RS_NEWS=' + JSON.stringify(newsSorted.slice(0, 300).map(p => ({ kind: postKind(p), slug: p.slug, title: p.title, publishedAt: p.publishedAt || '', coverUrl: p.coverUrl || '', coverAlt: p.coverAlt || '', titles: Array.isArray(p.titles) ? p.titles : [] }))).replace(/</g, '\\u003c') + ';\n';
   const catPtr = '/assets/cat-' + crypto.createHash('sha256').update(catJs).digest('hex').slice(0, 10) + '.js';
   fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true }); fs.writeFileSync(path.join(OUT, catPtr), catJs);
   const htmlFiles = []; (function walk(dir) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) { if (e.name !== 'assets') walk(f); } else if (e.name.endsWith('.html') && e.name !== 'setup.html') htmlFiles.push(f); } })(OUT);
@@ -1764,6 +1774,7 @@ async function main() {
     for (const [from, to] of Object.entries(hashed)) { if (/^\/catalogue/.test(from)) continue; const a = '"' + from + '"'; if (html.includes(a)) { html = html.split(a).join('"' + to + '"'); changed = true; } }
     // Pages without a seed need the core catalogue first, so the browser starts fetching it while it reads the page.
     const pre = html.includes('id="rs-seed"') ? '' : '\n<link rel="preload" href="' + hashed['/catalogue-core.json'] + '" as="fetch" crossorigin="anonymous">';
+    if (html.includes('<!--ft-->')) { html = html.split('<!--ft-->').join(footHtml); changed = true; }
     if (html.includes('<!--/seo-->')) { html = html.replace('<!--/seo-->', '<!--/seo-->\n<script defer src="' + catPtr + '"></script>' + pre); changed = true; }
     if (changed) fs.writeFileSync(f, html);
   }
