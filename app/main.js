@@ -5348,13 +5348,32 @@
     var slug = personSlug(name);
     var others = S.movies.filter(function (x) { return x.id !== m.id && String(x.data.director || '').split(/,| and /).some(function (n) { return n.trim() && personSlug(n) === slug; }); })
       .sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || ''); }).slice(0, 3);
-    if (!others.length) return null;
+    if (others.length < 3) return newLangBlock(m);
     return h('section', { class: 'card side-x', id: 'indir', 'aria-labelledby': 'h-ind' }, [
       h('h2', { id: 'h-ind', text: 'More from ' + name }),
       h('div', { class: 'indr' }, others.map(function (x) {
         return h('a', { class: 'indi', href: movieUrl(x) }, [h('span', { class: 'indp', style: art(x, 'poster', 160), 'aria-hidden': 'true' }), h('b', { text: x.data.title }), h('span', { class: 'note', text: (x.data.releaseDate || '').slice(0, 4) })]);
       })),
       h('a', { class: 'sx-more', href: personUrl(name), text: 'See ' + name.split(' ')[0] + '’s page' })
+    ]);
+  }
+  // Fallback for the director card: this week's releases in the same language (needs a language and at least one other film).
+  function newLangBlock(m) {
+    var L = langOf(m.data); if (!L) return null;
+    var now = new Date(), dow = (now.getDay() + 6) % 7;
+    var iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    var from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow), to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
+    var a = iso(from), b = iso(to);
+    var items = S.movies.filter(function (x) { return x.id !== m.id && langOf(x.data) === L && x.data.releaseDate && x.data.releaseDate >= a && x.data.releaseDate <= b; })
+      .sort(function (p, q) { return p.data.releaseDate.localeCompare(q.data.releaseDate) || String(p.data.title).localeCompare(String(q.data.title)); }).slice(0, 3);
+    if (!items.length) return null;
+    return h('section', { class: 'card side-x', id: 'innew', 'aria-labelledby': 'h-innew' }, [
+      h('h2', { id: 'h-innew', text: 'New in ' + L + ' this week' }),
+      h('div', { class: 'indr' }, items.map(function (x) {
+        var where = streamFirst(x) ? (String(x.data.platform || '').split(/\s*[,/&]\s*/)[0] || 'OTT') : 'In theatres';
+        return h('a', { class: 'indi', href: movieUrl(x) }, [h('span', { class: 'indp', style: art(x, 'poster', 160), 'aria-hidden': 'true' }), h('b', { text: x.data.title }), h('span', { class: 'note', text: fmtDate(x.data.releaseDate) + ' · ' + where })]);
+      })),
+      h('a', { class: 'sx-more', href: browseHref({ lang: L, status: 'All' }), text: 'See all ' + L + ' releases' })
     ]);
   }
   function locationsBlock(m) {
