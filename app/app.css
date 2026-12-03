@@ -2256,3 +2256,9 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .sx-more { font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
 .lede.hook .hook-more { color: var(--accent, #F5A623); font-weight: 600; white-space: nowrap; text-decoration: none; }
 .lede.hook .hook-more:hover { text-decoration: underline; }
+.tp .poster.zoomable { padding: 0; cursor: zoom-in; font: inherit; color: inherit; background-size: cover; background-position: center; }
+.tp .poster.zoomable:focus-visible { outline: 2px solid var(--accent, #F5A623); outline-offset: 3px; }
+.pz { position: fixed; inset: 0; z-index: 9999; background: rgba(8,8,12,.92); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
+.pz-img { max-width: min(92vw, 640px); max-height: 88vh; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.7); object-fit: contain; }
+.pz-x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(244,241,234,.25); background: rgba(20,20,26,.8); color: #F4F1EA; font-size: 26px; line-height: 1; cursor: pointer; }
+body.pz-open { overflow: hidden; }

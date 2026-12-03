@@ -4208,6 +4208,16 @@
   function pinSideSoon() { if (!sidePin.raf) sidePin.raf = requestAnimationFrame(pinSide); }
   if (!sidePin.on) { sidePin.on = true; window.addEventListener('scroll', pinSideSoon, { passive: true }); window.addEventListener('resize', pinSideSoon); }
 
+  // Poster lightbox on the title page: tap the poster for a large view; tap anywhere, ×, or Esc to close.
+  function openPosterZoom(m) {
+    var url = artUrl(m, 'poster', 1000); if (!url) return;
+    var prev = document.activeElement, box;
+    function close() { if (!box) return; document.removeEventListener('keydown', onKey); box.remove(); box = null; document.body.classList.remove('pz-open'); if (prev && prev.focus) prev.focus(); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    var x = h('button', { type: 'button', class: 'pz-x', 'aria-label': 'Close', text: '×', on: { click: close } });
+    box = h('div', { class: 'pz', role: 'dialog', 'aria-modal': 'true', 'aria-label': m.data.title + ' poster', on: { click: close } }, [x, h('img', { class: 'pz-img', src: url, alt: m.data.title + ' poster' })]);
+    document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); x.focus();
+  }
   function titleHero(m, tags) {
     var d = m.data, clip = safeUrl(d.trailerFileUrl);
     var playing = !!(S.tplay && S.tplay.id === m.id && clip);
@@ -4236,7 +4246,7 @@
       playing ? miniBtn('btn small tp-mini', function () { var t = video ? video.currentTime : 0, cx = vidItems(m).filter(function (x) { return x.clip === clip; })[0]; stopTitleTrailer(); toMini(m, cx || { clip: clip, title: 'Trailer', kind: 'Trailer', cat: 'trailers' }, t); }) : null,
       playing ? h('div', { class: 'vprog', 'aria-hidden': 'true' }, [h('span', { id: 'tProg' })]) : null,
       h('div', { class: 'in' }, [
-        h('div', { class: 'poster art', style: art(m, 'poster', 480), role: 'img', 'aria-label': d.title + ' poster' }),
+        artUrl(m, 'poster', 480) ? h('button', { type: 'button', class: 'poster art zoomable', style: art(m, 'poster', 480), 'aria-label': 'View ' + d.title + ' poster larger', on: { click: function () { openPosterZoom(m); } } }) : h('div', { class: 'poster art', style: art(m, 'poster', 480), role: 'img', 'aria-label': d.title + ' poster' }),
         h('div', { class: 'txt' }, [
           (function () {
             var f = S.titleFrom;
