@@ -176,6 +176,11 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/person/tripti-dimri",
+      "destination": "/person/triptii-dimri",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {
