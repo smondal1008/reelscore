@@ -1637,6 +1637,7 @@ body.r-lists .pr .crumbs { display: block; }
   .menubtn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; order: 10; flex: none; }
   .menubtn:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .nav .authbtn { order: 5; }
+  .nav.open { z-index: 30; } /* the open menu must sit above sticky bars (My List sections, tabs) */
   .nav.open nav.links { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; position: absolute; left: 0; right: 0; top: 100%; z-index: 40; padding: 8px 16px 16px; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 18px 30px rgba(0,0,0,.45); }
   .nav.open nav.links a.lnk { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px; }
   .nav.open nav.links a.lnk[hidden] { display: none; }
