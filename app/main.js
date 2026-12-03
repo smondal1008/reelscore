@@ -4187,6 +4187,25 @@
     return nav;
   }
 
+  // Title page, wide screens: the right column follows you down once its last card has come into view, so the space
+  // beside Cast & crew and Reviews isn't empty. It stops at the first full-width row (More titles, footer).
+  var sidePin = { on: false, raf: 0 };
+  function pinSide() {
+    sidePin.raf = 0;
+    var v = $('view-title'), side = v && v.querySelector('.tside');
+    if (!side || S.route !== 'title') return;
+    if (window.innerWidth <= 900) { if (side.style.transform) side.style.transform = ''; return; }
+    var y = window.scrollY, cur = side._shift || 0, r = side.getBoundingClientRect(), top0 = r.top + y - cur, hgt = r.height;
+    var bar = v.querySelector('.ptabs'), barH = bar ? bar.getBoundingClientRect().height : 0;
+    var pinTop = Math.min(barH + 16, window.innerHeight - hgt - 16);
+    var stop = v.querySelector(':scope > .sect, :scope > .fixrow, :scope > footer.ft');
+    var limit = stop ? stop.getBoundingClientRect().top + y - 24 : Infinity;
+    var shift = Math.max(0, Math.min(y + pinTop - top0, limit - hgt - top0));
+    if (Math.abs(shift - cur) > 0.5) { side._shift = shift; side.style.transform = shift ? 'translateY(' + shift + 'px)' : ''; }
+  }
+  function pinSideSoon() { if (!sidePin.raf) sidePin.raf = requestAnimationFrame(pinSide); }
+  if (!sidePin.on) { sidePin.on = true; window.addEventListener('scroll', pinSideSoon, { passive: true }); window.addEventListener('resize', pinSideSoon); }
+
   function titleHero(m, tags) {
     var d = m.data, clip = safeUrl(d.trailerFileUrl);
     var playing = !!(S.tplay && S.tplay.id === m.id && clip);
