@@ -25,6 +25,9 @@
   };
   try { localStorage.removeItem('rs_lang'); } catch (e) {} // the old header language picker's saved choice
   try { S.city = localStorage.getItem('rs_city') || ''; } catch (e) { S.city = ''; }
+  // A cookie keeps the city too, for browsers that clear or block local storage; a signed-in visitor's city also lives in
+  // their profile, so it follows them to other devices.
+  if (!S.city) { try { var cm = document.cookie.match(/(?:^|;\s*)rs_city=([^;]+)/); if (cm) S.city = decodeURIComponent(cm[1]); } catch (e) {} }
   // Cities for ticket booking links. Popular ones are always listed; any other city can be added per title.
   var POP_CITIES = ['Mumbai', 'Delhi-NCR', 'Bengaluru', 'Hyderabad', 'Chandigarh', 'Ahmedabad', 'Pune', 'Chennai', 'Kolkata', 'Kochi'];
   // Booking links by city. Older titles have a single bookingUrl, which was added for Bengaluru.
@@ -54,6 +57,8 @@
   function setCity(v) {
     S.city = v || '';
     try { if (S.city) localStorage.setItem('rs_city', S.city); else localStorage.removeItem('rs_city'); } catch (e) {}
+    try { document.cookie = 'rs_city=' + (S.city ? encodeURIComponent(S.city) : '') + ';path=/;max-age=' + (S.city ? 31536000 : 0) + ';SameSite=Lax'; } catch (e) {}
+    if (S.uid && S.db) { try { S.db.doc('data/users/' + S.uid + '/profile').edit([{ field: 'city', value: S.city }]).catch(function () {}); } catch (e) {} }
     S.lastDrawn = null; render(true);
   }
   function fillNavCity() {
@@ -7521,6 +7526,9 @@
       var d = snap.exists ? snap.data() : {};
       if (d.ratedAt && typeof d.ratedAt === 'object') S.ratedAt = Object.assign({}, d.ratedAt, S.ratedAt || {});
       if (d.ratedOffDone) S.ratedOffDone = true;
+      // The saved city fills in when this browser has none; a city picked here and not saved yet goes up to the profile.
+      if (typeof d.city === 'string' && d.city && !S.city) { S.city = d.city; try { localStorage.setItem('rs_city', S.city); } catch (e) {} S.lastDrawn = null; render(true); }
+      else if (S.city && !d.city && snap.exists) { try { S.db.doc('data/users/' + S.uid + '/profile').edit([{ field: 'city', value: S.city }]).catch(function () {}); } catch (e) {} }
       if (d.taste && typeof d.taste === 'object') S.taste = d.taste; if (d.tasteDone) S.tasteDone = d.tasteDone;
       if (!snap.exists && !d.tasteDone && !S.mineLoaded) S.tasteAuto = true;
       var key = function (o) { return JSON.stringify([o.watchlist || [], o.following || [], o.faces || [], o.reminders || [], o.wtw || [], o.nope || [], o.seen || []]); };
