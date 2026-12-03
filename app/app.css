@@ -689,6 +689,7 @@ a.chip[aria-pressed="true"] { color: #0B0A0F; }
 .vs-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); }
 .vs-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
 .vs-leg > span { display: inline-flex; align-items: center; gap: 6px; }
+.vs-leg > span.note { display: block; }
 .vs-link { font-size: 13px; }
 .vb2 { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 14px; border: 1px solid var(--line2); background: var(--panel2); color: var(--text); cursor: pointer; text-align: left; }
 .vb2 .vi { width: 34px; height: 34px; border-radius: 11px; background: var(--line); display: flex; align-items: center; justify-content: center; flex: none; }
