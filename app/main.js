@@ -5505,7 +5505,7 @@
         var cb = h('input', { type: 'checkbox', checked: !!pick[u], style: 'width:18px;height:18px;accent-color:var(--accent)', on: { change: function () { pick[u] = cb.checked; } } });
         return h('label', { class: 'person', style: 'cursor:pointer' }, [cb, avatarEl(u, 32), personEl(u, 'nmx')]);
       })));
-    } else box.appendChild(h('div', { class: 'note' }, ['Follow people to invite them here, or just send the plan to anyone. ', h('a', { href: '/my-list', text: 'Find people' })]));
+    } else box.appendChild(h('div', { class: 'note', text: 'Send the plan to anyone that you want to watch this together.' }));
     var msg = planTextWithLink(m);
     box.appendChild(h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
       h('a', { class: 'btn primary', href: 'https://wa.me/?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', text: 'Send on WhatsApp' }),
