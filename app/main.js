@@ -49,7 +49,9 @@
   }
   // Every city with a link from any partner (the first partner's link wins for a city both cover).
   function allBookUrls(d) { var o = {}; bookPartners(d).forEach(function (p) { Object.keys(p.urls).forEach(function (c) { if (!o[c] && safeUrl(p.urls[c])) o[c] = p.urls[c]; }); }); return o; }
-  function partnersFor(d, city) { return city ? bookPartners(d).filter(function (p) { return !!safeUrl(p.urls[city]); }).map(function (p) { return { platform: p.platform, url: safeUrl(p.urls[city]) }; }) : []; }
+  // A link with no booking site named in Admin takes its name (and so its logo) from the address.
+  function bookSiteOf(url) { var h = ''; try { h = new URL(url).hostname.toLowerCase(); } catch (e) {} return /bookmyshow/.test(h) ? 'BookMyShow' : /district\.in$/.test(h) ? 'District' : /pvr/.test(h) ? 'PVR INOX' : /ticketnew/.test(h) ? 'TicketNew' : ''; }
+  function partnersFor(d, city) { return city ? bookPartners(d).filter(function (p) { return !!safeUrl(p.urls[city]); }).map(function (p) { var u = safeUrl(p.urls[city]); return { platform: p.platform || bookSiteOf(u), url: u }; }) : []; }
   function partnerNames(d) { return bookPartners(d).map(function (p) { return p.platform; }).filter(Boolean); }
   function hasBooking(d) { return bookPartners(d).length > 0; }
   function bookUrlFor(d) { var p = partnersFor(d, S.city)[0]; return p ? p.url : ''; }
