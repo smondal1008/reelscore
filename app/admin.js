@@ -1056,6 +1056,21 @@ window.ReelAdmin = function (env) {
     });
     return out;
   }
+  // Languages of the published titles each person is credited on (cast and directors): { personKey: { Hindi: 1, Tamil: 1 } }.
+  function personLangMap() {
+    var map = {};
+    movies.forEach(function (m) {
+      var d = m.data; if (d.published === false) return;
+      var ls = (Array.isArray(d.languages) ? d.languages : String(d.languages || d.language || '').split(/[,;\/]/)).map(function (x) { return String(x).trim(); }).filter(Boolean);
+      if (!ls.length) return;
+      var keys = {};
+      (d.cast || []).forEach(function (c) { if (c.name) keys[personKey(c.name)] = 1; });
+      directorNames(d).forEach(function (n) { keys[personKey(n)] = 1; });
+      Object.keys(keys).forEach(function (k) { var e = map[k] || (map[k] = {}); ls.forEach(function (l) { e[l] = 1; }); });
+    });
+    return map;
+  }
+  function peopleLangSel() { return Object.keys(peopleFilters).filter(function (k) { return k.indexOf('l_') === 0; }).map(function (k) { return k.slice(2); }); }
   // Keys of the people the Cast & crew list is showing with the current search and filters, or null when none are on.
   // The person screen uses it so Previous / Next walk the same filtered list.
   function filteredPeopleKeys(list) {
@@ -1071,13 +1086,15 @@ window.ReelAdmin = function (env) {
     var seoOf = function (k) { return seoMemo[k] || (seoMemo[k] = personSeo(k, tCounts)); };
     var genderOf = function (k) { return (people[k] && people[k].gender) || 'unset'; };
     var gSel = ['Female', 'Male', 'Non-binary', 'unset'].filter(function (g) { return peopleFilters['g_' + g]; });
+    var lSel = peopleLangSel(), lMap = lSel.length ? personLangMap() : null;
     var out = {};
     list.forEach(function (p) {
       if ((!q || p.name.toLowerCase().indexOf(q) !== -1 || p.key.indexOf(q) !== -1 || ((people[p.key] && people[p.key].aka) || []).join(' ').toLowerCase().indexOf(q) !== -1) &&
         (!peopleFilters.nophoto || !personPhoto(p.name)) && (!peopleFilters.dupes || dupMap[p.key]) &&
         (!peopleFilters.pin || popOf(p.key) === 'pin') && (!peopleFilters.hide || popOf(p.key) === 'hide') &&
         (!peopleFilters.notgoogle || seoOf(p.key).page) && (!peopleFilters.ingoogle || seoOf(p.key).on) && (!cinK || cinK[p.key]) &&
-        (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1)) out[p.key] = 1;
+        (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1) &&
+        (!lSel.length || lSel.some(function (l) { return lMap[p.key] && lMap[p.key][l]; }))) out[p.key] = 1;
     });
     return out;
   }
@@ -1103,12 +1120,18 @@ window.ReelAdmin = function (env) {
     // Filters combine: every ticked filter must match; the gender chips are alternatives (Female or Male).
     function genderOf(k) { return (people[k] && people[k].gender) || 'unset'; }
     var gSel = ['Female', 'Male', 'Non-binary', 'unset'].filter(function (g) { return peopleFilters['g_' + g]; });
+    var lMap = personLangMap(), lSel = peopleLangSel(), lN = {};
+    list.forEach(function (p) { Object.keys(lMap[p.key] || {}).forEach(function (l) { lN[l] = (lN[l] || 0) + 1; }); });
+    // The language chips: the most common languages first; a ticked language always stays visible.
+    var lAll = Object.keys(lN).sort(function (a, b) { return lN[b] - lN[a] || a.localeCompare(b); }), lShow = lAll.slice(0, 14);
+    lSel.forEach(function (l) { if (lShow.indexOf(l) === -1) lShow.push(l); });
     var shown = list.filter(function (p) {
       return (!q || p.name.toLowerCase().indexOf(q) !== -1 || p.key.indexOf(q) !== -1 || ((people[p.key] && people[p.key].aka) || []).join(' ').toLowerCase().indexOf(q) !== -1) &&
         (!peopleFilters.nophoto || !personPhoto(p.name)) && (!peopleFilters.dupes || dupMap[p.key]) &&
         (!peopleFilters.pin || popOf(p.key) === 'pin') && (!peopleFilters.hide || popOf(p.key) === 'hide') &&
         (!peopleFilters.notgoogle || seoOf(p.key).page) && (!peopleFilters.ingoogle || seoOf(p.key).on) && (!peopleFilters.cinemas || cinAll[p.key]) &&
-        (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1);
+        (!gSel.length || gSel.indexOf(genderOf(p.key)) !== -1) &&
+        (!lSel.length || lSel.some(function (l) { return lMap[p.key] && lMap[p.key][l]; }));
     });
     var search = h('input', { class: 'in', id: 'pplQ', type: 'search', placeholder: 'Search by name or URL' }); search.value = peopleQ;
     var searchTimer = 0;
@@ -1123,14 +1146,17 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'note', text: 'Everyone credited on any title, with their public page. Each person has one page and one photo, matched by name, so fix spelling mistakes with Rename or Merge rather than adding a second person.' }),
       h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center' }, [
         h('label', { class: 'sr', for: 'pplQ', text: 'Search people' }), h('span', { style: 'flex:1;min-width:200px' }, [search]),
-        chip('nophoto', 'Missing photo'), chip('ingoogle', 'People in Google (' + inGoogleN + ')'), chip('notgoogle', 'People not in Google (' + notGoogleN + ')'), chip('cinemas', 'In cinemas now (' + cinN + ')'), chip('dupes', 'Possible duplicates' + (dupCount ? ' (' + dupCount + ')' : '')), chip('pin', 'Always popular' + (pinN ? ' (' + pinN + ')' : '')), chip('hide', 'Never popular' + (hideN ? ' (' + hideN + ')' : ''))
+        chip('nophoto', 'Missing photo'), chip('ingoogle', 'Indexable people (' + inGoogleN + ')'), chip('notgoogle', 'Not indexable (' + notGoogleN + ')'), chip('cinemas', 'In cinemas now (' + cinN + ')'), chip('dupes', 'Possible duplicates' + (dupCount ? ' (' + dupCount + ')' : '')), chip('pin', 'Always popular' + (pinN ? ' (' + pinN + ')' : '')), chip('hide', 'Never popular' + (hideN ? ' (' + hideN + ')' : ''))
       ]),
       h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px', role: 'group', 'aria-label': 'Filter by gender' }, [
         h('span', { class: 'note', style: 'margin:0', text: 'Gender' }),
         chip('g_Female', 'Female (' + (gN.Female || 0) + ')'), chip('g_Male', 'Male (' + (gN.Male || 0) + ')'), chip('g_Non-binary', 'Non-binary (' + (gN['Non-binary'] || 0) + ')'), chip('g_unset', 'Gender not set (' + (gN.unset || 0) + ')'),
         anyFilter ? h('button', { type: 'button', class: 'btn small', text: 'Clear filters', on: { click: function () { peopleFilters = {}; peoplePage = 1; renderPeople(); } } }) : null
       ]),
-      h('div', { class: 'note', text: 'Filters add up: for example, Female + Missing photo lists women without a photo. Ticking several genders shows any of them.' })
+      h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px', role: 'group', 'aria-label': 'Filter by language' }, [
+        h('span', { class: 'note', style: 'margin:0', text: 'Language' })
+      ].concat(lShow.map(function (l) { return chip('l_' + l, l + ' (' + (lN[l] || 0) + ')'); }))),
+      h('div', { class: 'note', text: 'Filters add up: for example, Female + Missing photo lists women without a photo. Ticking several genders or languages shows any of them. A person counts for a language when they are credited on a published title in it.' })
     ]);
     var pages = Math.max(1, Math.ceil(shown.length / PEOPLE_PAGE));
     if (peoplePage > pages) peoplePage = pages;
