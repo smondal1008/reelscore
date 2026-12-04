@@ -1251,12 +1251,23 @@ async function main() {
     sitemap.push({ loc: '/movies', pri: '0.7' });
     // Same rows as the app's TV Shows page (app/main.js drawTvRows, OTTS); every show is listed on /browse/tv-shows.
     const OTT_RE = { netflix: /netflix/i, 'prime-video': /prime video|amazon prime/i, jiohotstar: /hotstar|jiocinema|voot|star ?plus|star bharat|star vijay|colors|\bmtv\b|disney|asianet|nickelodeon/i, zee5: /zee|&\s*tv/i, sonyliv: /sony|\bsab\b/i };
-    const ottIs = (m, k) => { const p = String(m.data.platform || ''); if (!p) return false; for (const [kk, re] of Object.entries(OTT_RE)) if (re.test(p)) return kk === k; return false; };
+    // On a service: its Streaming platform, or a Where to watch entry on a subscription (rentals and buys left out).
+    // Same rule as app/main.js ottHas.
+    const ottIs = (m, k) => {
+      const p = String(m.data.platform || ''), re = OTT_RE[k];
+      if (p) { for (const [kk, rr] of Object.entries(OTT_RE)) if (rr.test(p)) return kk === k; }
+      return !!re && (m.data.watch || []).some(w => w && re.test(String(w.platform || '')) && (!w.kind || /^(subscription|free)/i.test(String(w.kind))));
+    };
+    // New on a service: on it in the last 12 months (its OTT date, else its release date). Same as app/main.js drawTvRows.
+    const tvOttDate = (m) => m.data.ottReleaseDate || m.data.releaseDate || '';
+    const yrAgo = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toISOString().slice(0, 10); })();
+    const ottNew = (m, k) => { const t = tvOttDate(m); return ottIs(m, k) && t >= yrAgo && t <= today; };
+    const byOttDate = (a, b) => tvOttDate(b).localeCompare(tvOttDate(a));
     const gIs = (m, g) => { const r = GENRE_RULES.find(x => x[0] === g); return !!r && r[1].test(String(m.data.genre || '').toLowerCase()); };
     const yNow = String(new Date().getFullYear()), fresh = shows.filter(m => String(m.data.releaseDate || '').slice(0, 4) === yNow);
     const tvRows = [fresh.length >= 6 ? ['New this year', fresh, '/browse/tv-shows?year=' + yNow] : ['New shows', shows, '/browse/tv-shows'],
-      ['New on Netflix', shows.filter(m => ottIs(m, 'netflix')), '/browse/tv-shows?ott=netflix'], ['New on Prime Video', shows.filter(m => ottIs(m, 'prime-video')), '/browse/tv-shows?ott=prime-video'],
-      ['New on JioHotstar', shows.filter(m => ottIs(m, 'jiohotstar')), '/browse/tv-shows?ott=jiohotstar'],
+      ['New on Netflix', shows.filter(m => ottNew(m, 'netflix')).sort(byOttDate), '/browse/tv-shows?ott=netflix'], ['New on Prime Video', shows.filter(m => ottNew(m, 'prime-video')).sort(byOttDate), '/browse/tv-shows?ott=prime-video'],
+      ['New on JioHotstar', shows.filter(m => ottNew(m, 'jiohotstar')).sort(byOttDate), '/browse/tv-shows?ott=jiohotstar'],
       ...[['Thriller', 'Thriller & crime'], ['Comedy', 'Comedy'], ['Romance', 'Romance'], ['Action', 'Action'], ['Horror', 'Horror']].map(([g, t]) => [t, shows.filter(m => gIs(m, g)), '/browse/tv-shows?genre=' + encodeURIComponent(g)]),
       ['On ZEE5', shows.filter(m => ottIs(m, 'zee5')), '/browse/tv-shows?ott=zee5'], ['On SonyLIV', shows.filter(m => ottIs(m, 'sonyliv')), '/browse/tv-shows?ott=sonyliv'],
       ['Reality & game shows', shows.filter(m => /reality|talk|game|quiz|talent/i.test(String(m.data.genre || ''))), null]];

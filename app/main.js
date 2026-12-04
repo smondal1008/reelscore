@@ -5654,6 +5654,15 @@
     ['eros-now', 'Eros Now', /eros/i], ['youtube', 'YouTube', /youtube/i], ['tvfplay', 'TVFPlay', /\btvf/i], ['doordarshan', 'Doordarshan', /\bdd\b|doordarshan/i]];
   function ottOf(d) { var p = String(d.platform || ''); if (!p) return ''; for (var i = 0; i < OTTS.length; i++) if (OTTS[i][2].test(p)) return OTTS[i][0]; return ''; }
   function ottName(slug) { for (var i = 0; i < OTTS.length; i++) if (OTTS[i][0] === slug) return OTTS[i][1]; return ''; }
+  // On a service: its Streaming platform, or a Where to watch entry you can watch on a subscription (rentals and
+  // buys are left out, since those say nothing about the service carrying the title).
+  var WATCH_INCL = /^(subscription|free)/i;
+  function ottHas(d, slug) {
+    if (ottOf(d) === slug) return true;
+    var re = null; for (var i = 0; i < OTTS.length; i++) if (OTTS[i][0] === slug) re = OTTS[i][2];
+    if (!re) return false;
+    return (d.watch || []).some(function (w) { return w && re.test(String(w.platform || '')) && (!w.kind || WATCH_INCL.test(String(w.kind))); });
+  }
   // The services that some title in the list streams on, in OTTS order, for the dropdown.
   function ottOptions(list, keep) {
     var have = {}; list.forEach(function (m) { var o = ottOf(m.data); if (o) have[o] = 1; });
@@ -6424,14 +6433,18 @@
     var rows = [];
     if (fresh.length >= 6) rows.push(['New this year', fresh, tvHref('year=' + y)]);
     else rows.push(['New shows', all.slice().sort(newest), tvHref('')]);
+    // New on a service: on it in the last 12 months (its OTT date, else its release date), newest first.
+    var tvToday = today(), tvAgo = new Date(); tvAgo.setFullYear(tvAgo.getFullYear() - 1);
+    var tvYAgo = tvAgo.toISOString().slice(0, 10), tvOttDate = function (m) { return m.data.ottReleaseDate || m.data.releaseDate || ''; };
     [['netflix', 'New on Netflix'], ['prime-video', 'New on Prime Video'], ['jiohotstar', 'New on JioHotstar']].forEach(function (o) {
-      rows.push([o[1], by(function (m) { return ottOf(m.data) === o[0]; }), tvHref('ott=' + o[0])]);
+      rows.push([o[1], all.filter(function (m) { var t = tvOttDate(m); return ottHas(m.data, o[0]) && t >= tvYAgo && t <= tvToday; })
+        .sort(function (a, b) { return tvOttDate(b).localeCompare(tvOttDate(a)); }), tvHref('ott=' + o[0])]);
     });
     [['Thriller', 'Thriller & crime'], ['Comedy', 'Comedy'], ['Romance', 'Romance'], ['Action', 'Action'], ['Horror', 'Horror']].forEach(function (g) {
       rows.push([g[1], by(function (m) { return genreTags(m.data).indexOf(g[0]) !== -1; }), tvHref('genre=' + encodeURIComponent(g[0]))]);
     });
     [['zee5', 'On ZEE5'], ['sonyliv', 'On SonyLIV']].forEach(function (o) {
-      rows.push([o[1], by(function (m) { return ottOf(m.data) === o[0]; }), tvHref('ott=' + o[0])]);
+      rows.push([o[1], by(function (m) { return ottHas(m.data, o[0]); }), tvHref('ott=' + o[0])]);
     });
     rows.push(['Reality & game shows', by(function (m) { return /reality|talk|game|quiz|talent/i.test(m.data.genre || ''); }), null]);
     rows.forEach(function (r) {
@@ -6462,7 +6475,7 @@
     // New on a service: on it in the last 12 months (its OTT date, else its release date).
     var ottDate = function (m) { return m.data.ottReleaseDate || m.data.releaseDate || ''; };
     [['netflix', 'Netflix'], ['prime-video', 'Prime Video'], ['zee5', 'ZEE5'], ['jiohotstar', 'JioHotstar'], ['sonyliv', 'SonyLIV']].forEach(function (o) {
-      add('New on ' + o[1], out.filter(function (m) { var t = ottDate(m); return ottOf(m.data) === o[0] && t >= yAgo && t <= td; }).sort(function (a, b) { return ottDate(b).localeCompare(ottDate(a)); }), { ottNew: true }, '/browse?ott=' + o[0]);
+      add('New on ' + o[1], out.filter(function (m) { var t = ottDate(m); return ottHas(m.data, o[0]) && t >= yAgo && t <= td; }).sort(function (a, b) { return ottDate(b).localeCompare(ottDate(a)); }), { ottNew: true }, '/browse?ott=' + o[0]);
     });
     // Latest in each language: released in the last 12 months, busiest languages first.
     var recent = out.filter(function (m) { return (m.data.releaseDate || '') >= yAgo; }), lc = {};
