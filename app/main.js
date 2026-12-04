@@ -199,6 +199,13 @@
   // Not out yet: a future date, or listed as Coming soon. Undated titles in other sections count as released.
   function isUpcoming(m) { var d = m.data.releaseDate; return d ? d > today() : m.data.section === 'Coming soon'; }
   function isOtt(m) { return m.data.section === 'On OTT'; }
+  // On a service now, whatever the stored section says. A film whose OTT date has passed often still sits in
+  // Older releases or Coming soon because nothing rolls the section over, and its poster would lose the logo.
+  function onOttNow(m) {
+    var d = m.data; if (!String(d.platform || '').trim() || d.section === 'TV shows' || !released(m)) return false;
+    var ott = /^\d{4}-\d{2}-\d{2}$/.test(d.ottReleaseDate || '') ? d.ottReleaseDate : '';
+    return d.nowPlaying === 'ott' || (!!ott && ott <= today());
+  }
   // Not out yet and going straight to streaming (Now playing "Direct to OTT") with its platform set: its cards show the
   // platform's logo too (home Coming soon row, Movies, Browse).
   function directSoon(m) { var d = m.data; return !!String(d.platform || '').trim() && d.nowPlaying === 'direct' && d.section !== 'TV shows' && !released(m); }
@@ -1176,7 +1183,7 @@
       h('div', { class: 'pw' }, [
         h('a', { class: 'pa art', href: movieUrl(m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }, [
           h('span', { class: 'pfade' }), h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title }), top,
-          d.platform && (isOtt(m) || isTv(m)) ? platBadge(d.platform, isTv(m)) : directSoon(m) ? platBadge(d.platform, false, true) : null,
+          d.platform && (isOtt(m) || isTv(m) || onOttNow(m)) ? platBadge(d.platform, isTv(m)) : directSoon(m) ? platBadge(d.platform, false, true) : null,
           // Now playing pill (left out for "Now on OTT" when the platform logo already says it)
           up ? (due ? h('span', { class: 'nppill duepill', text: due }) : null)
             : npLabel(m) && !(nowPlayingOf(d) === 'ott' && d.platform) && !(opts.inTheatresList && nowPlayingOf(d) === 'theatres') ? h('span', { class: 'nppill', text: npLabel(m) }) : null,
