@@ -137,8 +137,10 @@ async function start() {
   let isAdmin = false;
   if (user) {
     try { isAdmin = (await F.getDoc(F.doc(fs, 'admins/' + user.uid))).exists(); } catch (e) { isAdmin = false; }
-    // Public profile so friends can find and follow each other.
-    F.setDoc(F.doc(fs, 'users/' + user.uid), {
+    // Public profile so friends can find and follow each other. Not for anonymous visitors: they have no name yet, so
+    // their answers show "Anonymous"; signing in keeps the same account and writes the real name here, which then shows
+    // on everything they posted.
+    if (!isAnon) F.setDoc(F.doc(fs, 'users/' + user.uid), {
       name: user.displayName || 'Someone',
       avatarUrl: user.photoURL || '',
       updatedAt: new Date().toISOString()

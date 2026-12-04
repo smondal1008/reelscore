@@ -5,6 +5,7 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function named() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
 
     // Catalogue: anyone can read, only admins can change.
     match /movies/{id}   { allow read: if true; allow write: if isAdmin(); }
@@ -28,6 +29,48 @@ service cloud.firestore {
     match /reviews/{uid} {
       allow read: if true;
       allow write: if isOwner(uid) && request.resource.data.size() <= 3;
+    }
+
+    // Questions about a title, and their answers (the Questions section on title pages). Asking needs a real account;
+    // answering does not. An anonymous answer that carries a link or a phone number must arrive held for review. Only the
+    // team (admins) can post as the team, approve, or remove. People can delete their own.
+    match /questions/{qid} {
+      allow read: if resource.data.status == 'live' || isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if (named() || isAdmin())
+        && request.resource.data.keys().hasOnly(['mid', 'text', 'uid', 'at', 'status', 'team'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.mid is string
+        && request.resource.data.text is string && request.resource.data.text.size() >= 3 && request.resource.data.text.size() <= 200
+        && request.resource.data.status in ['live', 'held']
+        && (!('team' in request.resource.data) || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+    match /answers/{aid} {
+      allow read: if resource.data.status == 'live' || isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['qid', 'mid', 'text', 'uid', 'at', 'spoiler', 'status', 'team'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.qid is string && request.resource.data.mid is string
+        && request.resource.data.text is string && request.resource.data.text.size() >= 2 && request.resource.data.text.size() <= 1000
+        && request.resource.data.status in ['live', 'held']
+        && (!('team' in request.resource.data) || isAdmin())
+        && (named() || request.resource.data.status == 'held'
+            || !request.resource.data.text.lower().matches('(?s).*(https?://|www[.]|[a-z0-9-]+[.](com|in|net|org|io|co|ly|me|xyz|info|app|link)([/[:space:]]|$)|[0-9][0-9 ()+-]{8,}[0-9]).*'));
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+    // Who found which answers helpful: one doc per person, like verdicts.
+    match /helpful/{uid} {
+      allow read: if true;
+      allow write: if isOwner(uid) && request.resource.data.size() <= 2;
+    }
+    // Reports on a question or answer, one per person per item; only the team reads them.
+    match /reports/{rid} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && rid == request.resource.data.id + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['kind', 'id', 'mid', 'uid', 'at']);
     }
 
     // Public name + avatar so friends can find and follow each other.

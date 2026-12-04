@@ -1708,6 +1708,83 @@ window.ReelAdmin = function (env) {
       ]));
     });
   }
+  // ---------- Questions: moderation for the Questions section on title pages ----------
+  // Two queues: anonymous answers held because they carry a link or a phone number (they don't show on the site until
+  // approved), and anything people have reported (it stays up until you decide). Seed questions and answers from the
+  // title page itself while signed in here: the "Post as the MoodnFlix team" box labels them as the team.
+  var qaMode = false, qaHeld = [], qaReports = [], qaItems = {}, qaLoaded = 0, qaErr = '';
+  function qaMovie(mid) { return movies.find(function (m) { return m.id === mid; }) || null; }
+  function renderQACount() {
+    var el = $('qaCount'); if (!el) return;
+    var ids = {}; qaReports.forEach(function (r) { ids[r.data.kind + ':' + r.data.id] = 1; });
+    var n = qaHeld.length + Object.keys(ids).length; el.textContent = n ? String(n) : '';
+  }
+  function qaSet(kind, id, status, note) {
+    return db.doc((kind === 'question' ? 'questions/' : 'answers/') + id).update({ status: status }).then(function () { setStatus(note); })
+      .catch(function (e) { setStatus('Couldn’t save' + (e && e.message ? ': ' + e.message : '') + '.'); throw e; });
+  }
+  function qaClearReports(kind, id) {
+    return Promise.all(qaReports.filter(function (r) { return r.data.kind === kind && r.data.id === id; }).map(function (r) { return db.doc('reports/' + r.id).delete(); }));
+  }
+  function qaFetch(kind, id) {
+    var k = kind + ':' + id; if (qaItems[k] !== undefined) return;
+    qaItems[k] = null;
+    db.doc((kind === 'question' ? 'questions/' : 'answers/') + id).get().then(function (s) {
+      qaItems[k] = s.exists ? { id: id, data: s.data() || {} } : false;
+      var d = qaItems[k] && qaItems[k].data;
+      if (d && d.qid && qaItems['question:' + d.qid] === undefined) qaFetch('question', d.qid);
+      if (qaMode) renderQA();
+    }, function () { qaItems[k] = false; });
+  }
+  function qaCard(kind, it, acts, extra) {
+    var d = it.data, m = qaMovie(d.mid), q = d.qid ? qaItems['question:' + d.qid] : null;
+    if (d.qid && q === undefined) qaFetch('question', d.qid);
+    return h('section', { class: 'card' }, [
+      h('div', { style: 'display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap' }, [
+        h('div', {}, [h('b', { text: kind === 'question' ? 'Question' : 'Answer' }), h('span', { class: 'note', text: ' · ' + (m ? m.data.title : d.mid) + (d.team ? ' · as the team' : '') + (extra ? ' · ' + extra : '') })]),
+        h('span', { class: 'note', text: msgWhen(d.at) })]),
+      q && q.data ? h('div', { class: 'note', style: 'margin-top:6px', text: 'Asked: ' + q.data.text }) : null,
+      m ? h('div', { class: 'note', style: 'margin-top:4px' }, [h('a', { href: '/movie/' + slugOf(m) + '#questions', target: '_blank', rel: 'noopener', text: 'Open title page' })]) : null,
+      h('p', { style: 'white-space:pre-wrap;margin:10px 0 0;line-height:1.5;overflow-wrap:anywhere', text: d.text || '' }),
+      d.spoiler ? h('div', { class: 'note', text: 'Marked as a spoiler' }) : null,
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' }, acts)
+    ]);
+  }
+  function renderQA() {
+    var main = $('main'); main.innerHTML = '';
+    var groups = {}, order = [];
+    qaReports.forEach(function (r) { var k = r.data.kind + ':' + r.data.id; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
+    main.appendChild(h('section', { class: 'card' }, [
+      h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'On title pages' }), h('h1', { text: 'Questions' })])]),
+      h('div', { class: 'note', text: qaErr ? qaErr : qaLoaded < 2 ? 'Loading…' : (qaHeld.length || order.length) ? qaHeld.length + ' waiting for review, ' + order.length + ' reported.' : 'Nothing waiting.' }),
+      h('div', { class: 'note', style: 'margin-top:6px', text: 'To seed questions and answers, open a title page while signed in here and tick “Post as the MoodnFlix team”.' })
+    ]));
+    if (qaHeld.length) main.appendChild(h('h2', { style: 'margin:24px 0 8px;font-size:18px', text: 'Waiting for review' }));
+    qaHeld.forEach(function (it) {
+      var kind = it.kind;
+      main.appendChild(qaCard(kind, it, [
+        h('button', { type: 'button', class: 'btn primary', disabled: !canWrite, text: 'Approve', on: { click: function () { qaSet(kind, it.id, 'live', 'Approved. It’s on the title page now.'); } } }),
+        h('button', { type: 'button', class: 'btn', disabled: !canWrite, text: 'Remove', on: { click: function () { qaSet(kind, it.id, 'removed', 'Removed'); } } })
+      ], 'has a link or phone number'));
+    });
+    if (order.length) main.appendChild(h('h2', { style: 'margin:24px 0 8px;font-size:18px', text: 'Reported' }));
+    order.forEach(function (k) {
+      var r = groups[k][0].data, it = qaItems[k];
+      if (it === undefined) { qaFetch(r.kind, r.id); it = null; }
+      if (!it) {
+        main.appendChild(h('section', { class: 'card' }, [h('div', { class: 'note', text: it === false ? 'This ' + r.kind + ' was already deleted.' : 'Loading…' }),
+          it === false ? h('button', { type: 'button', class: 'btn', style: 'margin-top:10px', disabled: !canWrite, text: 'Clear report', on: { click: function () { qaClearReports(r.kind, r.id).then(function () { setStatus('Cleared'); }); } } }) : null]));
+        return;
+      }
+      var n = groups[k].length;
+      main.appendChild(qaCard(r.kind, it, [
+        h('button', { type: 'button', class: 'btn', disabled: !canWrite, text: 'Keep it', on: { click: function () { qaClearReports(r.kind, r.id).then(function () { setStatus('Kept. Report cleared.'); }); } } }),
+        h('button', { type: 'button', class: 'btn', disabled: !canWrite, text: 'Remove', on: { click: function () {
+          qaSet(r.kind, r.id, 'removed', 'Removed').then(function () { delete qaItems[k]; return qaClearReports(r.kind, r.id); });
+        } } })
+      ], 'reported by ' + n + (n === 1 ? ' person' : ' people') + (it.data.status !== 'live' ? ' · ' + it.data.status : '')));
+    });
+  }
   // ---------- News: our own stories (Firestore "news"), shown at /news and /news/<slug> ----------
   // A draft is visible only here. Publish puts it on /news straight away; the next deploy writes its page for Google.
   // The product blog is the same thing with kind "blog" (Admin > Blog, /blog/<slug> on the site).
@@ -3185,7 +3262,7 @@ window.ReelAdmin = function (env) {
       movies.find(function (m) { return (m.data.slugHistory || []).indexOf(k) !== -1; }) || null;
   }
   var PAGE_GROUP = { titles: 'titles', ottdates: 'titles', people: 'people', popular: 'people', banner: 'home', moviesbanner: 'home', tvbanner: 'home', rows: 'home', buttons: 'home', genres: 'home',
-    news: 'writing', blog: 'writing', lists: 'writing', messages: 'messages', notices: 'notices' }, LAST_IN_GROUP = {};
+    news: 'writing', blog: 'writing', lists: 'writing', messages: 'messages', questions: 'messages', notices: 'notices' }, LAST_IN_GROUP = {};
   // Writing tab: drafts waiting across News, Blog and Lists.
   function writeCountEl() {
     var el = $('writeCount'); if (!el) return;
@@ -3207,7 +3284,7 @@ window.ReelAdmin = function (env) {
     document.querySelectorAll('#asub .asubg').forEach(function (d) { d.hidden = d.getAttribute('data-g') !== grp; });
     var asub = $('asub'); if (asub) asub.hidden = !document.querySelector('#asub .asubg:not([hidden])');
     document.querySelectorAll('#asub a[data-p]').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('data-p') === sub ? 'page' : 'false'); });
-    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', notices: 'Notifications', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
+    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', questions: 'Questions', notices: 'Notifications', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
     document.title = names[page] + ' · Admin · MoodnFlix';
   }
   function resolveTitle() {
@@ -3221,7 +3298,7 @@ window.ReelAdmin = function (env) {
   }
   function route(sub) {
     var parts = String(sub || '').split('/').filter(Boolean);
-    featuredMode = false; pbMode = null; odMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; msgMode = false; ntMode = false; newsMode = false; wantSlug = null;
+    featuredMode = false; pbMode = null; odMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; msgMode = false; qaMode = false; ntMode = false; newsMode = false; wantSlug = null;
     if (parts[0] === 'people' && parts[1]) { page = 'person'; personEdMode = true; var pk = personKey(decodeURIComponent(parts[1])); if (pk !== peWant) pe = null; peWant = pk; }
     else if (parts[0] === 'people') { page = 'people'; peopleMode = true; }
     else if (parts[0] === 'lists') { page = 'lists'; listsMode = true; var lw = (parts[1] || '').replace(/[^A-Za-z0-9-]/g, ''); if (lw !== lsWant) { lsEd = null; lsDirty = false; } lsWant = lw; }
@@ -3234,6 +3311,7 @@ window.ReelAdmin = function (env) {
     else if (parts[0] === 'genres') { page = 'genres'; genMode = true; }
     else if (parts[0] === 'ott-dates') { page = 'ottdates'; odMode = true; }
     else if (parts[0] === 'messages') { page = 'messages'; msgMode = true; }
+    else if (parts[0] === 'questions') { page = 'questions'; qaMode = true; }
     else if (parts[0] === 'notifications') { page = 'notices'; ntMode = true; }
     else if (parts[0] === 'news' || parts[0] === 'blog') { if (newsKind !== parts[0]) { newsEd = null; newsDirty = false; } newsKind = parts[0]; page = parts[0]; newsMode = true; newsWant = (parts[1] || '').replace(/[^A-Za-z0-9-]/g, ''); if (newsWant !== (newsEd && (newsEd.id || 'new'))) { newsEd = null; newsDirty = false; } }
     else if (parts[0] === 'titles' && parts[1]) { page = 'title'; wantSlug = parts[1].toLowerCase(); }
@@ -4862,6 +4940,7 @@ window.ReelAdmin = function (env) {
     if (genMode) { renderGenres(); return; }
     if (odMode) { renderOttDates(); return; }
     if (msgMode) { renderMessages(); return; }
+    if (qaMode) { renderQA(); return; }
     if (ntMode) { renderNotices(); return; }
     if (newsMode) { renderNews(); return; }
     var main = $('main'); main.innerHTML = '';
@@ -5377,6 +5456,18 @@ window.ReelAdmin = function (env) {
     msgs = snap.docs.map(function (x) { return { id: x.id, data: x.data() || {} }; }); msgLoaded = true; msgErr = '';
     renderMsgCount(); if (msgMode) renderMessages();
   }, function () { msgLoaded = true; msgErr = 'Messages can’t be read yet. Publish the latest firestore.rules in the Firebase console (Firestore › Rules).'; if (msgMode) renderMessages(); });
+  (function () {
+    var hq = [], ha = [], err = function () { qaLoaded = 2; qaErr = 'Questions can’t be read yet. Publish the latest firestore.rules in the Firebase console (Firestore › Rules).'; if (qaMode) renderQA(); };
+    var merge = function () { qaHeld = hq.concat(ha).sort(function (a, b) { return String(a.data.at).localeCompare(String(b.data.at)); }); renderQACount(); if (qaMode) renderQA(); };
+    var rows = function (snap, kind) { return snap.docs.map(function (x) { return { id: x.id, kind: kind, data: x.data() || {} }; }); };
+    db.collection('questions').where('status', '==', 'held').onSnapshot(function (s) { hq = rows(s, 'question'); merge(); }, err);
+    db.collection('answers').where('status', '==', 'held').onSnapshot(function (s) { ha = rows(s, 'answer'); qaLoaded = Math.max(qaLoaded, 1); merge(); }, err);
+    db.collection('reports').onSnapshot(function (s) {
+      qaReports = s.docs.map(function (x) { return { id: x.id, data: x.data() || {} }; }).sort(function (a, b) { return String(a.data.at).localeCompare(String(b.data.at)); });
+      qaLoaded = 2; qaErr = ''; qaReports.forEach(function (r) { delete qaItems[r.data.kind + ':' + r.data.id]; });
+      renderQACount(); if (qaMode) renderQA();
+    }, err);
+  })();
   db.collection('notices').orderBy('at', 'desc').limit(100).onSnapshot(function (snap) {
     ntDocs = snap.docs.map(function (x) { return { id: x.id, data: x.data() || {} }; }); ntLoaded = true; ntErr = '';
     if (ntMode) renderNotices();

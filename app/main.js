@@ -371,10 +371,11 @@
   // For the few things that need a name on them: an anonymous account is not enough.
   // `before` runs only when the sign-in is about to be asked for, so a caller can put anything it would lose in the
   // reload somewhere safe first.
-  function namedUser(before) {
+  function namedUser(before, why) {
     if (S.uid && !S.anon) return true;
     if (before) { try { before(); } catch (e) {} }
-    if (window.reelSignIn) window.reelSignIn('Sign in to post a review'); else toast('Sign in to post a review.');
+    why = why || 'Sign in to post a review';
+    if (window.reelSignIn) window.reelSignIn(why); else toast(why + '.');
     return false;
   }
   function needUser() { if (S.uid) { tallyAction(); return true; } if (!S.db || !S.uid) { if (window.reelSignIn) window.reelSignIn('Sign in to do that'); else toast('Sign in to do that.');return false; } return true; }
@@ -715,7 +716,8 @@
   function clone(o) { return JSON.parse(JSON.stringify(o || {})); }
 
   // ---------- names ----------
-  function personEl(uid, cls) { return h('span', { 'data-uid': uid, class: cls || '', text: uid === S.uid ? 'You' : 'Someone' }); }
+  // `fallback` is what shows for someone with no name: "Anonymous" on Questions, where people can post without signing in.
+  function personEl(uid, cls, fallback) { return h('span', { 'data-uid': uid, 'data-fallback': fallback || null, class: cls || '', text: uid === S.uid ? 'You' : (fallback || 'Someone') }); }
   function avatarEl(uid, size) { return h('img', { 'data-ava': uid, alt: '', width: size || 34, height: size || 34, style: 'border-radius:50%;background:#2E2A38' }); }
   function fillNames() {
     if (!S.user) return;
@@ -723,7 +725,7 @@
     document.querySelectorAll('[data-uid],[data-ava]').forEach(function (el) { ids[el.getAttribute('data-uid') || el.getAttribute('data-ava')] = 1; });
     var list = Object.keys(ids); if (!list.length) return;
     S.user.profiles(list).then(function (ps) {
-      document.querySelectorAll('[data-uid]').forEach(function (el) { var p = ps[el.getAttribute('data-uid')]; if (p && el.getAttribute('data-uid') !== S.uid) el.textContent = p.name || 'Someone'; });
+      document.querySelectorAll('[data-uid]').forEach(function (el) { var p = ps[el.getAttribute('data-uid')]; if (p && el.getAttribute('data-uid') !== S.uid) el.textContent = (p.name && p.name !== 'Someone' ? p.name : '') || el.getAttribute('data-fallback') || 'Someone'; });
       document.querySelectorAll('[data-ava]').forEach(function (el) { var p = ps[el.getAttribute('data-ava')]; if (p && p.avatarUrl) el.src = p.avatarUrl; });
     });
   }
@@ -4269,7 +4271,7 @@
     // Fan videos (announcements, breakdowns, post-credit) sit below Reviews; the other video sections stay near the top.
     var fan = null; vsecs = vsecs.filter(function (s) { if (s && s.id === 'extras') { fan = s; return false; } return true; });
     if (fan) groups.forEach(function (g) { if (g.id === 'extras') fan._n = g.idx.length; });
-    var story = storyBlock(m), cast = castBlock(m), reviews = rel ? reviewsBlock(m, rel) : null, news = newsBlock(m), critics = criticsBlock(m);
+    var story = storyBlock(m), cast = castBlock(m), reviews = rel ? reviewsBlock(m, rel) : null, news = newsBlock(m), critics = criticsBlock(m), questions = questionsBlock(m);
     var posters = postersBlock(m);
     if (reviews) { reviews.classList.remove('card'); reviews.classList.add('tsec'); }
     var more = pinFirst(S.movies.filter(function (x) { return x.data.section === d.section && x.id !== m.id; }).sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || ''); }), rowPins(d.section)).slice(0, 24);
@@ -4309,6 +4311,7 @@
       ['cast', 'Cast', 0],
       boc ? ['bocoll', 'Collections', 0] : null,
       reviews ? ['reviews', 'Reviews', nRev] : null,
+      questions ? ['questions', 'Questions', 0] : null,
       critics ? ['critics', 'What critics said', (m.data.critics || []).length] : null,
       fan ? ['extras', 'Fan videos', fan._n || 0] : null,
       news ? ['news', 'News', 0] : null,
@@ -4319,7 +4322,7 @@
     put(bo);
     vsecs.forEach(put);
     put(posters);
-    put(story); put(cast); put(boc); put(reviews); put(critics); put(fan); put(news);
+    put(story); put(cast); put(boc); put(reviews); put(questions); put(critics); put(fan); put(news);
     if (rs) put(rs);
     if (rc) put(rc);
     if (r) put(r);
@@ -4483,6 +4486,209 @@
     if (art) sec.appendChild(h('p', { class: 'note crsrc' }, ['Scores collected from the Wikipedia article ',
       h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(art.replace(/ /g, '_')), target: '_blank', rel: 'noopener', text: art }),
       /^\d{4}-\d{2}-\d{2}$/.test(m.data.criticsAt || '') ? ' on ' + fmtDate(m.data.criticsAt, true) + '.' : '.']));
+    return sec;
+  }
+  // ---------- Questions about a film (design board "Buzz, step one: questions about the film") ----------
+  // People ask before they book ("Worth it in theatres?", "OK for kids?") and people who have seen it answer. Asking
+  // needs a real account; answering does not: an anonymous visitor's answer shows as "Anonymous", and because signing in
+  // keeps the same account, their name then appears on everything they posted. Answering a released title asks for a
+  // verdict first, so every answer carries its weight and adds to the score. Reported answers stay up until reviewed in
+  // Admin > Questions; an anonymous answer with a link or a phone number waits for review before it appears (the same
+  // test is in firestore.rules). The team seeds questions and answers on big releases, always labelled as the team.
+  var QA_LINK = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|in|net|org|io|co|ly|me|xyz|info|app|link)([\/\s]|$)|[0-9][0-9 ()+-]{8,}[0-9])/i;
+  function qaCommon(m) {
+    if (isTv(m)) return ['Worth starting?', 'OK to watch with family?', 'Does it get better after episode 1?', 'Slow in parts?'];
+    if (bigScreen(m)) return ['Worth it in theatres?', 'OK to watch with kids?', 'Is there a scene after the credits?', 'How are the songs?', 'Slow in parts?'];
+    return ['Worth the watch?', 'OK to watch with family?', 'How are the songs?', 'Slow in parts?'];
+  }
+  function qaId(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  // One title's questions and answers at a time, kept live; the helpful marks are everyone's, loaded once.
+  function qaWatch(m) {
+    if (!S.db) return null;
+    if (!S.helpfulOn) {
+      S.helpfulOn = true; S.helpful = S.helpful || {};
+      S.db.collection('helpful').onSnapshot(function (snap) {
+        var all = {}; snap.docs.forEach(function (x) { all[x.id] = x.data() || {}; });
+        if (S.uid && S.helpful[S.uid] && !all[S.uid]) all[S.uid] = S.helpful[S.uid];
+        S.helpful = all; qaRedraw();
+      }, function () {});
+    }
+    if (S.qa && S.qa.mid === m.id) { S.qa.m = m; return S.qa; }
+    if (S.qa) S.qa.unsub.forEach(function (f) { try { f(); } catch (e) {} });
+    var st = S.qa = { mid: m.id, m: m, qs: [], as: [], mine: [], unsub: [], ready: 0, err: false };
+    var rows = function (snap) { return snap.docs.map(function (x) { return { id: x.id, d: x.data() || {} }; }); };
+    var done = function () { if (S.qa === st) qaRedraw(); };
+    var fail = function () { st.err = true; done(); };
+    st.unsub.push(S.db.collection('questions').where('mid', '==', m.id).where('status', '==', 'live').onSnapshot(function (s) { st.qs = rows(s); st.ready |= 1; done(); }, fail));
+    st.unsub.push(S.db.collection('answers').where('mid', '==', m.id).where('status', '==', 'live').onSnapshot(function (s) { st.as = rows(s); st.ready |= 2; done(); }, fail));
+    if (S.uid) st.unsub.push(S.db.collection('answers').where('mid', '==', m.id).where('uid', '==', S.uid).onSnapshot(function (s) { st.mine = rows(s); done(); }, function () {}));
+    return st;
+  }
+  // Redraws only this section. Not while someone is typing in it: the redraw waits until they leave the box.
+  function qaRedraw(force) {
+    var el = document.getElementById('questions'), st = S.qa;
+    if (!el || !st || !st.m) return;
+    var a = document.activeElement;
+    if (!force && a && el.contains(a) && /^(TEXTAREA|INPUT)$/.test(a.tagName)) { S.qaLater = true; return; }
+    S.qaLater = false;
+    var nb = questionsBlock(st.m);
+    if (nb) { el.replaceWith(nb); fillNames(); } else el.remove();
+  }
+  function helpfulN(aid) { var n = 0; Object.keys(S.helpful || {}).forEach(function (u) { if (((S.helpful[u] || {}).items || {})[aid]) n++; }); return n; }
+  function iFoundHelpful(aid) { return !!(S.uid && S.helpful && S.helpful[S.uid] && (S.helpful[S.uid].items || {})[aid]); }
+  function toggleHelpful(aid) {
+    if (!needUser()) return;
+    var cur = clone(S.helpful[S.uid] || { items: {} }); cur.items = cur.items || {};
+    if (cur.items[aid]) delete cur.items[aid]; else cur.items[aid] = true;
+    cur.at = new Date().toISOString(); S.helpful[S.uid] = cur; qaRedraw(true);
+    S.db.doc('helpful/' + S.uid).set(cur).catch(function () { toast('Couldn’t save. Try again.'); });
+  }
+  function askQuestion(m, text, team) {
+    text = String(text || '').trim().replace(/\s+/g, ' ');
+    if (!S.canEdit && !namedUser(function () {}, 'Sign in to ask a question')) return;
+    if (text.length < 3) { toast('Write a question first.'); return; }
+    var st = S.qa; if (!st) return;
+    var same = st.qs.filter(function (q) { return String(q.d.text).toLowerCase() === text.toLowerCase(); })[0];
+    if (same) { S.qaOpen[same.id] = true; S.qaAsk = ''; qaRedraw(true); toast('Already asked. Add your answer below.'); return; }
+    var id = qaId('q'), doc = { mid: m.id, text: text.slice(0, 200), uid: S.uid, at: new Date().toISOString(), status: 'live' };
+    if (team && S.canEdit) doc.team = true;
+    st.qs.push({ id: id, d: doc }); S.qaAsk = ''; S.qaAskText = ''; qaRedraw(true);
+    trk('question_asked', { title_id: m.id, team: !!doc.team });
+    guard(S.db.doc('questions/' + id).set(doc), 'Question posted');
+  }
+  function postAnswer(m, q) {
+    var dr = S.qaDraft[q.id] || {}, text = String(dr.text || '').trim(), team = !!(dr.team && S.canEdit);
+    if (!S.uid) { needUser(); return; }
+    if (text.length < 2) { toast('Write your answer first.'); return; }
+    if (!team && released(m) && !myVerdict(m.id)) { toast('Pick your verdict first.'); return; }
+    tallyAction();
+    var held = !!S.anon && QA_LINK.test(text);
+    var id = qaId('a'), doc = { qid: q.id, mid: m.id, text: text.slice(0, 1000), uid: S.uid, at: new Date().toISOString(), spoiler: !!dr.spoiler, status: held ? 'held' : 'live' };
+    if (team) doc.team = true;
+    var st = S.qa; (held ? st.mine : st.as).push({ id: id, d: doc });
+    delete S.qaDraft[q.id]; S.qaAnswering = ''; S.qaOpen[q.id] = true; qaRedraw(true);
+    trk('question_answered', { title_id: m.id, held: held, team: team });
+    guard(S.db.doc('answers/' + id).set(doc), held ? 'Thanks. Your answer will appear once it’s been reviewed.' : 'Answer posted');
+  }
+  function reportQA(kind, it) {
+    if (!needUser()) return;
+    S.db.doc('reports/' + it.id + '_' + S.uid).set({ kind: kind, id: it.id, mid: it.d.mid, uid: S.uid, at: new Date().toISOString() })
+      .then(function () { toast('Thanks. We’ll review it.'); }, function () { toast('Already reported. We’ll review it.'); });
+  }
+  function deleteMyAnswer(a) {
+    var st = S.qa; if (!st) return;
+    st.as = st.as.filter(function (x) { return x.id !== a.id; }); st.mine = st.mine.filter(function (x) { return x.id !== a.id; }); qaRedraw(true);
+    guard(S.db.doc('answers/' + a.id).delete(), 'Answer deleted');
+  }
+  function qaAnswerEl(m, a) {
+    var d = a.d, team = !!d.team, vv = !team && S.verdicts[d.uid] && (S.verdicts[d.uid].v || {})[m.id];
+    var lab = vv ? vset(m).filter(function (x) { return x[0] === vv; })[0] : null;
+    var hidden = d.spoiler && !S.spoilerShown['a' + a.id], mineA = d.uid === S.uid, n = helpfulN(a.id), on = iFoundHelpful(a.id);
+    return h('div', { class: 'qa-a' }, [
+      h('div', { class: 'qa-who' }, team ? [h('span', { class: 'qa-team', 'aria-hidden': 'true', text: 'M' }), h('span', { text: 'MoodnFlix' }), h('span', { class: 'qa-tag', text: 'FROM THE TEAM' })]
+        : [avatarEl(d.uid, 28), personEl(d.uid, '', 'Anonymous'), lab ? h('span', { class: 'vtag', style: 'background:' + VCOL[vv], text: lab[1].toUpperCase() }) : null,
+          d.status === 'held' ? h('span', { class: 'miss', text: 'WAITING FOR REVIEW' }) : null, d.spoiler ? h('span', { class: 'miss', text: 'SPOILER' }) : null]),
+      h('p', { class: 'qa-t' + (hidden ? ' spoil' : ''), text: d.text }),
+      hidden ? h('button', { type: 'button', class: 'btn small ghost', style: 'align-self:flex-start', text: 'Show spoiler', on: { click: function () { S.spoilerShown['a' + a.id] = true; qaRedraw(true); } } }) : null,
+      d.status === 'held' ? null : h('div', { class: 'qa-foot' }, [
+        h('button', { type: 'button', class: 'btn small qa-btn', 'aria-pressed': String(on), 'aria-label': 'Helpful' + (n ? ', ' + n : ''), on: { click: function () { toggleHelpful(a.id); } } }, [icon('thumb', 14), 'Helpful' + (n ? ' ' + n : '')]),
+        h('span', { class: 'sp' }),
+        mineA ? h('button', { type: 'button', class: 'btn small ghost', text: 'Delete', on: { click: function () { deleteMyAnswer(a); } } })
+          : h('button', { type: 'button', class: 'btn small ghost', text: 'Report', on: { click: function () { reportQA('answer', a); } } })
+      ])
+    ]);
+  }
+  function qaForm(m, q) {
+    var dr = S.qaDraft[q.id] || (S.qaDraft[q.id] = { text: '', spoiler: false, team: false });
+    var needV = !dr.team && released(m) && !myVerdict(m.id);
+    var ta = h('textarea', { rows: 3, maxLength: 1000, placeholder: 'What would you tell a friend?', 'aria-label': 'Your answer' });
+    ta.value = dr.text;
+    ta.addEventListener('input', function () { dr.text = ta.value; });
+    ta.addEventListener('blur', function () { if (S.qaLater) setTimeout(function () { qaRedraw(); }, 0); });
+    var sp = h('input', { type: 'checkbox', checked: !!dr.spoiler, style: 'width:18px;height:18px;accent-color:var(--accent)' });
+    sp.addEventListener('change', function () { dr.spoiler = sp.checked; });
+    var tm = S.canEdit ? h('input', { type: 'checkbox', checked: !!dr.team, style: 'width:18px;height:18px;accent-color:var(--accent)' }) : null;
+    if (tm) tm.addEventListener('change', function () { dr.team = tm.checked; qaRedraw(true); });
+    return h('div', { class: 'qa-form' }, [
+      needV ? h('p', { class: 'qa-lbl', text: 'First, your verdict' }) : null,
+      needV ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Your verdict' }, vset(m).map(function (x) {
+        return h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', text: x[1], on: { click: function () { setVerdict(m.id, x[0]); qaRedraw(true); } } });
+      })) : null,
+      ta,
+      h('label', { class: 'qa-chk' }, [sp, 'Contains spoilers']),
+      tm ? h('label', { class: 'qa-chk' }, [tm, 'Post as the MoodnFlix team']) : null,
+      S.anon && !dr.team ? h('p', { class: 'note', style: 'margin:0' }, ['Posting as Anonymous. ', h('a', { href: '#', text: 'Sign in', on: { click: function (e) { e.preventDefault(); if (window.reelSignIn) window.reelSignIn('Sign in to show your name on your answers'); } } }), ' to show your name, here and on everything you’ve posted.']) : null,
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
+        h('button', { type: 'button', class: 'btn primary', text: 'Post answer', on: { click: function () { postAnswer(m, q); } } }),
+        h('button', { type: 'button', class: 'btn ghost', text: 'Cancel', on: { click: function () { S.qaAnswering = ''; qaRedraw(true); } } })
+      ])
+    ]);
+  }
+  function questionsBlock(m) {
+    var st = qaWatch(m); if (!st || st.err) return null;
+    S.qaOpen = S.qaOpen || {}; S.qaDraft = S.qaDraft || {};
+    var t = m.data.title, ready = (st.ready & 3) === 3;
+    var byQ = {}, seen = {};
+    st.as.concat(st.mine.filter(function (x) { return x.d.status === 'held'; })).forEach(function (a) {
+      if (seen[a.id]) return; seen[a.id] = 1; (byQ[a.d.qid] = byQ[a.d.qid] || []).push(a);
+    });
+    var rank = function (a) { return helpfulN(a.id) * 10 + (a.d.team ? 5 : 0); };
+    var qs = st.qs.slice().sort(function (a, b) {
+      var na = (byQ[a.id] || []).length ? 1 : 0, nb = (byQ[b.id] || []).length ? 1 : 0;
+      return nb - na || (b.d.team ? 1 : 0) - (a.d.team ? 1 : 0) || String(b.d.at).localeCompare(String(a.d.at));
+    });
+    var sec = h('section', { class: 'tsec', id: 'questions', 'aria-labelledby': 'h-qa' }, [
+      h('div', { class: 'tsec-h' }, [h('h2', { id: 'h-qa' }, ['Questions about ' + t, ' ', seeN() && qs.length ? h('span', { class: 'cnt', text: String(qs.length) }) : null])]),
+      h('p', { class: 'note', style: 'margin:0;font-size:14px;color:var(--muted)', text: released(m) ? 'Ask before you watch. Answers come from people who have given ' + t + ' a verdict.' : 'Ask before it’s out. People who have seen it can answer once it releases.' })
+    ]);
+    if (!ready) { sec.appendChild(h('div', { class: 'note', text: 'Loading questions…' })); return sec; }
+    // Asking: a box for your own question, or one tap on a common one.
+    var asking = S.qaAsk === m.id, askTeam = !!S.qaAskTeam;
+    var askBox = function () {
+      var ta = h('textarea', { rows: 2, maxLength: 200, placeholder: 'What do you want to know about ' + t + '?', 'aria-label': 'Your question' });
+      ta.value = S.qaAskText || '';
+      ta.addEventListener('input', function () { S.qaAskText = ta.value; });
+      ta.addEventListener('blur', function () { if (S.qaLater) setTimeout(function () { qaRedraw(); }, 0); });
+      var tm = S.canEdit ? h('input', { type: 'checkbox', checked: askTeam, style: 'width:18px;height:18px;accent-color:var(--accent)' }) : null;
+      if (tm) tm.addEventListener('change', function () { S.qaAskTeam = tm.checked; });
+      return h('div', { class: 'qa-form', style: 'border-top:0;padding-top:0' }, [ta, tm ? h('label', { class: 'qa-chk' }, [tm, 'Ask as the MoodnFlix team']) : null,
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
+          h('button', { type: 'button', class: 'btn primary', text: 'Post question', on: { click: function () { askQuestion(m, S.qaAskText, S.qaAskTeam); } } }),
+          h('button', { type: 'button', class: 'btn ghost', text: 'Cancel', on: { click: function () { S.qaAsk = ''; qaRedraw(true); } } })])]);
+    };
+    var openAsk = function () { if (!S.canEdit && !namedUser(function () {}, 'Sign in to ask a question')) return; S.qaAsk = m.id; qaRedraw(true); };
+    var asked = {}; qs.forEach(function (q) { asked[String(q.d.text).toLowerCase()] = 1; });
+    var common = qaCommon(m).filter(function (x) { return !asked[x.toLowerCase()]; });
+    if (!qs.length) {
+      sec.appendChild(h('div', { class: 'qa-empty' }, [
+        h('b', { text: 'No questions yet' }),
+        h('p', { class: 'note', style: 'margin:0;font-size:13px', text: 'Tap one to ask it, or write your own.' }),
+        h('div', { class: 'chips' }, common.map(function (x) { return h('button', { type: 'button', class: 'chip', text: x, on: { click: function () { askQuestion(m, x, false); } } }); })),
+        asking ? askBox() : h('div', {}, [h('button', { type: 'button', class: 'btn primary small', text: 'Ask your own', on: { click: openAsk } })])
+      ]));
+      return sec;
+    }
+    sec.appendChild(asking ? askBox() : h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, [
+      h('button', { type: 'button', class: 'btn primary', text: 'Ask a question', on: { click: openAsk } })]));
+    sec.appendChild(h('div', { class: 'qa-list' }, qs.map(function (q) {
+      var all = (byQ[q.id] || []).slice().sort(function (a, b) { return rank(b) - rank(a) || String(b.d.at).localeCompare(String(a.d.at)); });
+      var open = !!S.qaOpen[q.id], answering = S.qaAnswering === q.id, show = open ? all : all.slice(0, 1);
+      var kids = [h('p', { class: 'qa-q', text: q.d.text })];
+      if (q.d.team) kids.push(h('div', { class: 'qa-who' }, [h('span', { class: 'qa-team', 'aria-hidden': 'true', text: 'M' }), h('span', { text: 'Asked by MoodnFlix' })]));
+      if (!all.length) kids.push(h('p', { class: 'note', style: 'margin:0;font-size:13px', text: 'No answers yet.' }));
+      show.forEach(function (a) { kids.push(qaAnswerEl(m, a)); });
+      if (answering) kids.push(qaForm(m, q));
+      kids.push(h('div', { class: 'qa-foot' }, [
+        all.length > 1 ? h('button', { type: 'button', class: 'btn small ghost', text: open ? 'Show fewer' : 'See all ' + all.length + ' answers', on: { click: function () { S.qaOpen[q.id] = !open; qaRedraw(true); } } }) : null,
+        h('span', { class: 'sp' }),
+        answering ? null : h('button', { type: 'button', class: 'btn small', text: all.length ? 'Answer' : 'I’ve seen it, answer', on: { click: function () { if (!S.uid && !needUser()) return; S.qaAnswering = q.id; qaRedraw(true); } } }),
+        q.d.uid === S.uid || q.d.team ? null : h('button', { type: 'button', class: 'btn small ghost', text: 'Report', on: { click: function () { reportQA('question', q); } } })
+      ]));
+      return h('article', { class: 'qa' }, kids);
+    })));
+    if (common.length) sec.appendChild(h('div', { class: 'qa-more' }, [h('span', { class: 'note', text: 'Others ask: ' })].concat(common.slice(0, 3).map(function (x) {
+      return h('button', { type: 'button', class: 'chip', text: x, on: { click: function () { askQuestion(m, x, false); } } });
+    }))));
     return sec;
   }
   function reviewsBlock(m, rel) {
