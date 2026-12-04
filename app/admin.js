@@ -3827,6 +3827,41 @@ window.ReelAdmin = function (env) {
       return res;
     });
   }
+  // The title page preview, which doubles as a drop target: an image dropped on the poster box becomes the poster,
+  // one dropped anywhere else on the card becomes the banner. The Images tab keeps its own drop zones.
+  function previewCard() {
+    var poster = h('div', { class: 'pp', id: 'pvPoster', style: bgUrl(draft.posterUrl) });
+    var hint = h('div', { class: 'pvdrop', 'aria-hidden': 'true' }, [h('span', { id: 'pvDropMsg', text: 'Drop to set the banner' })]);
+    var card = h('div', { class: 'preview', 'aria-label': 'Title page preview' }, [
+      h('div', { class: 'bg', id: 'pvBg', style: bgUrl(draft.bannerUrl) }),
+      h('div', { class: 'fade' }),
+      h('div', { class: 'in2' }, [
+        poster,
+        h('div', {}, [h('div', { class: 'tt', id: 'pvTitle', text: draft.title || 'Untitled' }), h('div', { class: 'sub', text: draft.subtitle || '' })])
+      ]),
+      hint
+    ]);
+    if (!canUpload) return card;
+    var over = 0, kindFor = function (e) { return poster.contains(e.target) || e.target === poster ? 'poster' : 'banner'; };
+    card.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      card.classList.add('over');
+      var msg = $('pvDropMsg'); if (msg) msg.textContent = 'Drop to set the ' + kindFor(e);
+    });
+    card.addEventListener('dragenter', function () { over++; });
+    card.addEventListener('dragleave', function () { if (--over <= 0) { over = 0; card.classList.remove('over'); } });
+    card.addEventListener('drop', function (e) {
+      e.preventDefault(); over = 0; card.classList.remove('over');
+      var kind = kindFor(e), f = e.dataTransfer && e.dataTransfer.files[0];
+      if (!f) return;
+      setStatus('Uploading the ' + kind + '…');
+      uploadTitleImage(kind, f).then(function () {
+        setStatus('Added the ' + kind + '. Save to keep it.');
+        renderEditor();
+      }).catch(function (err) { setStatus('Upload failed: ' + ((err && err.message) || 'error') + '.'); });
+    });
+    return card;
+  }
   // Poster and banner straight from the preview card, so they can be added without opening the Images tab.
   function quickImage(kind) {
     var isPoster = kind === 'poster', urlKey = kind + 'Url', word = isPoster ? 'poster' : 'banner';
@@ -3834,13 +3869,16 @@ window.ReelAdmin = function (env) {
     var pick = h('button', { type: 'button', class: 'btn small', disabled: !canUpload,
       text: (safeUrl(draft[urlKey]) ? 'Replace ' : '+ Add ') + word, on: { click: function () { fileIn.click(); } } });
     var openPrev = function () { if (safeUrl(draft[urlKey])) imagePreview(draft[urlKey], (isPoster ? 'Poster' : 'Banner') + ' of ' + (draft.title || 'this title'), isPoster ? 2 / 3 : 16 / 9); };
-    var view = h('button', { type: 'button', class: 'btn small', hidden: !safeUrl(draft[urlKey]), text: 'Preview', on: { click: openPrev } });
+    // .btn sets display, which beats the hidden attribute, so the button is hidden by style instead.
+    var view = h('button', { type: 'button', class: 'btn small', text: 'Preview', on: { click: openPrev } });
+    var showView = function (on) { view.style.display = on ? '' : 'none'; };
+    showView(!!safeUrl(draft[urlKey]));
     fileIn.addEventListener('change', function () {
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
       var was = pick.textContent; pick.disabled = true; pick.textContent = 'Uploading…';
       uploadTitleImage(kind, f).then(function () {
-        pick.disabled = false; pick.textContent = 'Replace ' + word; view.hidden = false;
+        pick.disabled = false; pick.textContent = 'Replace ' + word; showView(true);
         setStatus('Added the ' + word + '. Save to keep it.');
       }).catch(function (e) {
         pick.disabled = false; pick.textContent = was;
@@ -4870,17 +4908,10 @@ window.ReelAdmin = function (env) {
         ]),
         h('div', { class: 'sub', text: miss.length ? 'Missing: ' + miss.map(function (r) { return r[1]; }).join(', ') : 'All key fields filled' })
       ]),
-      h('div', { class: 'preview', 'aria-label': 'Title page preview' }, [
-        h('div', { class: 'bg', id: 'pvBg', style: bgUrl(draft.bannerUrl) }),
-        h('div', { class: 'fade' }),
-        h('div', { class: 'in2' }, [
-          h('div', { class: 'pp', id: 'pvPoster', style: bgUrl(draft.posterUrl) }),
-          h('div', {}, [h('div', { class: 'tt', id: 'pvTitle', text: draft.title || 'Untitled' }), h('div', { class: 'sub', text: draft.subtitle || '' })])
-        ])
-      ]),
+      previewCard(),
       h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px' }, [
         quickImage('poster'), quickImage('banner'),
-        h('span', { class: 'note', text: canUpload ? 'The Images tab has the drop zones and size guidance.' : 'Uploads need editor access.' })
+        h('span', { class: 'note', text: canUpload ? 'Or drop an image on the preview: on the poster for the poster, anywhere else for the banner.' : 'Uploads need editor access.' })
       ]),
       movies.some(function (m) { return m.id === currentId; }) ? h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px' }, [
         h('button', { type: 'button', class: 'btn small' + (isFeatured(currentId) ? ' primary' : ''), 'aria-pressed': String(isFeatured(currentId)), disabled: !canWrite,
