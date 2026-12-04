@@ -3822,9 +3822,22 @@ window.ReelAdmin = function (env) {
     if (!file) return Promise.reject(new Error('no file'));
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return Promise.reject(new Error('use a PNG, JPEG or WebP image'));
     if (file.size > 10 * 1024 * 1024) return Promise.reject(new Error('that image is over 10 MB'));
+    var urlKey = kind + 'Url', idKey = kind + 'Id';
     return assets.upload(file).then(function (res) {
-      draft[kind + 'Url'] = res.url; draft[kind + 'Id'] = res.id; touch(); updatePreview();
-      return res;
+      draft[urlKey] = res.url; draft[idKey] = res.id; updatePreview();
+      // The picture is kept straight away, so it takes no second click. Only these two fields go, never the whole
+      // draft: save() writes every field and checks them all, so it would commit edits still being typed elsewhere
+      // on the page. A title that has not been created yet has no document to write to, so that one waits for Save.
+      var m = movies.filter(function (x) { return x.id === currentId; })[0];
+      if (!m || !db || !canWrite) { touch(); return res; }
+      var wasDirty = dirty, up = {};
+      up[urlKey] = res.url; up[idKey] = res.id; up.updatedAt = new Date().toISOString();
+      return db.doc('movies/' + currentId).update(up).then(function () {
+        m.data[urlKey] = res.url; m.data[idKey] = res.id;
+        res.saved = true;
+        if (!wasDirty) setDirty(false);
+        return res;
+      }).catch(function () { touch(); return res; }); // couldn't write it on its own: leave it for Save
     });
   }
   // The title page preview, which doubles as a drop target: an image dropped on the poster box becomes the poster,
@@ -3855,8 +3868,8 @@ window.ReelAdmin = function (env) {
       var kind = kindFor(e), f = e.dataTransfer && e.dataTransfer.files[0];
       if (!f) return;
       setStatus('Uploading the ' + kind + '…');
-      uploadTitleImage(kind, f).then(function () {
-        setStatus('Added the ' + kind + '. Save to keep it.');
+      uploadTitleImage(kind, f).then(function (res) {
+        setStatus(res.saved ? 'Saved the ' + kind + '.' : 'Added the ' + kind + '. Save to keep it.');
         renderEditor();
       }).catch(function (err) { setStatus('Upload failed: ' + ((err && err.message) || 'error') + '.'); });
     });
@@ -3877,9 +3890,9 @@ window.ReelAdmin = function (env) {
       var f = fileIn.files[0]; fileIn.value = '';
       if (!f) return;
       var was = pick.textContent; pick.disabled = true; pick.textContent = 'Uploading…';
-      uploadTitleImage(kind, f).then(function () {
+      uploadTitleImage(kind, f).then(function (res) {
         pick.disabled = false; pick.textContent = 'Replace ' + word; showView(true);
-        setStatus('Added the ' + word + '. Save to keep it.');
+        setStatus(res.saved ? 'Saved the ' + word + '.' : 'Added the ' + word + '. Save to keep it.');
       }).catch(function (e) {
         pick.disabled = false; pick.textContent = was;
         setStatus('Upload failed: ' + ((e && e.message) || 'error') + '.');
@@ -3932,6 +3945,7 @@ window.ReelAdmin = function (env) {
         pick.disabled = false; pick.textContent = 'Replace';
         if (!view) { view = h('button', { type: 'button', class: 'btn small', text: 'Preview', on: { click: openPrev } }); pick.parentNode.insertBefore(view, pick.nextSibling); }
         updatePreview();
+        if (res.saved) setStatus('Saved the ' + kind + '.');
       }).catch(function (e) {
         pick.disabled = false; pick.textContent = draft[urlKey] ? 'Replace' : 'Choose image';
         errEl.textContent = 'Upload failed' + (e && e.message ? ': ' + e.message : '') + '.'; errEl.hidden = false;
