@@ -4918,7 +4918,15 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'head' }, [
         h('div', {}, [
           h('div', { class: 'sub', text: draft.section + (draft.section === 'On OTT' && draft.platform ? ' · ' + draft.platform : '') + ' · ' + fmtDate(draft.releaseDate) }),
-          h('h1', { text: draft.title || 'Untitled' })
+          h('div', { class: 'ttlrow' }, [
+            h('h1', { text: draft.title || 'Untitled' }),
+            h('button', { type: 'button', class: 'ttlcopy', title: 'Copy the title', 'aria-label': 'Copy the title',
+              on: { click: function (e) {
+                var b = e.currentTarget;
+                copyToClipboard(draft.title || '', 'Copied the title.');
+                b.classList.add('ok'); setTimeout(function () { b.classList.remove('ok'); }, 1200);
+              } } }, [h('span', { 'aria-hidden': 'true', text: '⧉' })])
+          ])
         ]),
         h('div', { class: 'sub', text: miss.length ? 'Missing: ' + miss.map(function (r) { return r[1]; }).join(', ') : 'All key fields filled' })
       ]),
