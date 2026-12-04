@@ -1,6 +1,8 @@
 # Open-data imports
 
-These scripts add titles to Firestore from sources whose licences allow commercial use (ads included):
+These scripts add titles to Firestore from sources whose licences allow commercial use (ads included).
+The film importer covers current and upcoming releases too; those arrive unpublished, since they come
+with no poster. Wikidata is thin on films that have not opened yet, so most runs add nothing.
 
 | Source | Licence | What we take | Credit shown |
 |---|---|---|---|
