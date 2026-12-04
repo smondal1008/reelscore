@@ -1993,13 +1993,31 @@
       h('span', { class: 'ppl' }, film ? ['in ', h('b', { text: film })] : [lg])
     ]);
   }
+  // Home banner: the titles pinned in Admin > Home banner keep their slots, in that order. The rest of the 8 slots
+  // are filled automatically from published titles with a banner image: half OTT now (on a platform, released in the
+  // last 30 days), half in theatres or upcoming, newest first, with the other pool covering any shortfall.
+  function homeBannerFeat() {
+    var MAX = 8, pins = (S.featured || []).map(function (id) { return S.byId[id]; }).filter(Boolean).slice(0, MAX);
+    var need = MAX - pins.length;
+    if (need <= 0) return pins;
+    var today = npToday(), cut = (function () { var t = new Date(); t.setDate(t.getDate() - 30); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); })();
+    var used = {}; pins.forEach(function (m) { used[m.id] = true; });
+    var pool = S.movies.filter(function (m) { var d = m.data; return !used[m.id] && d.published !== false && safeUrl(d.bannerUrl) && d.releaseDate; });
+    var byRel = function (a, b) { return a.data.releaseDate < b.data.releaseDate ? 1 : a.data.releaseDate > b.data.releaseDate ? -1 : 0; };
+    var ott = pool.filter(function (m) { var d = m.data; return String(d.platform || '').trim() && d.releaseDate <= today && d.releaseDate >= cut; }).sort(byRel);
+    var thr = pool.filter(function (m) { var d = m.data; return ott.indexOf(m) === -1 && (d.section === 'In theatres' || d.releaseDate > today); }).sort(byRel);
+    var oi = Math.ceil(need / 2), ti = need - oi;
+    var a = ott.slice(0, oi), b = thr.slice(0, ti);
+    var auto = a.concat(b, ott.slice(a.length), thr.slice(b.length)).slice(0, need);
+    return pins.concat(auto);
+  }
   function drawHome() {
     var v = $('view-home');
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
     v.innerHTML = '';
     if (!S.loaded) { v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty', text: S.loadMsg || 'Loading titles…' })])); return; }
     if (!S.movies.length) { v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty', text: 'No titles yet. Add some in Admin.' })])); return; }
-    var feat = S.featured.map(function (id) { return S.byId[id]; }).filter(Boolean);
+    var feat = homeBannerFeat();
     if (!feat.length) {
       feat = S.movies.filter(function (m) { return safeUrl(m.data.bannerUrl); });
       homeSection('In theatres').forEach(function (m) { if (feat.length < 4 && feat.indexOf(m) === -1) feat.push(m); });
