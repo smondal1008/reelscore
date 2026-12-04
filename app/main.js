@@ -339,6 +339,12 @@
       window.reelSignIn(n < 10 ? 'Sign in to keep your ratings and lists' : 'Sign in so you don’t lose your ratings and lists');
     }, 900);
   }
+  // For the few things that need a name on them: an anonymous account is not enough.
+  function namedUser() {
+    if (S.uid && !S.anon) return true;
+    if (window.reelSignIn) window.reelSignIn('Sign in to post a review'); else toast('Sign in to post a review.');
+    return false;
+  }
   function needUser() { if (S.uid) { tallyAction(); return true; } if (!S.db || !S.uid) { if (window.reelSignIn) window.reelSignIn('Sign in to do that'); else toast('Sign in to do that.');return false; } return true; }
   function setVerdict(mid, val) {
     // Signed out: take the verdict now and ask for the sign-in after, rather than turning the first tap into a wall.
@@ -412,7 +418,8 @@
     if (sub) sub.textContent = rateNote();
   }
   function saveReview(mid, text, spoiler, where, via) {
-    if (!needUser() || writing.r) return;
+    // A written review carries a name, so this one still needs a real account, unlike rating and the lists.
+    if (!namedUser() || writing.r) return;
     if (!S.reviewsIn) { toast('Loading reviews. Try again in a moment.'); return; }
     var cur = clone(S.reviews[S.uid] || { items: {} }); cur.items = cur.items || {};
     if (text) { cur.items[mid] = { text: text.slice(0, 2000), spoiler: !!spoiler, at: new Date().toISOString() }; if (where) cur.items[mid].where = where; if (via) cur.items[mid].via = String(via).slice(0, 40); }
