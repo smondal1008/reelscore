@@ -41,7 +41,8 @@
     'thehansindia.com': 'The Hans India', 'news minute': 'The News Minute', quint: 'The Quint', 'free press journal': 'The Free Press Journal',
     'hollywood reporter': 'The Hollywood Reporter', ottplay: 'OTTplay', 'rediff.com': 'Rediff', rediff: 'Rediff',
     'rogerebert.com': 'RogerEbert.com', 'roger ebert': 'RogerEbert.com', 'manorama online': 'Manorama Online', onmanorama: 'Onmanorama',
-    'news18 bengali': 'News18', news18: 'News18', 'times now': 'Times Now', 'hindustan times': 'Hindustan Times' };
+    'news18 bengali': 'News18', news18: 'News18', 'times now': 'Times Now', 'hindustan times': 'Hindustan Times',
+    'marathi news esakal': 'Sakal', esakal: 'Sakal', 'south first': 'The South First' };
   function canon(raw) {
     let p = String(raw || '').replace(/\(.*?\)/g, '').replace(/^www\./i, '').replace(/\s+/g, ' ').trim();
     const key = p.replace(/^the\s+/i, '').toLowerCase();
@@ -50,6 +51,10 @@
   const WORDNUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
     'one-and-a-half': 1.5, 'two-and-a-half': 2.5, 'three-and-a-half': 3.5, 'four-and-a-half': 4.5 };
 
+  const REF = /<ref(?:\s[^>]*?)?(?<!\/)>([\s\S]*?)<\/ref>/gi;
+  // Owners named in publisher=, not mastheads.
+  const OWNER = /^(HT Media|The Times Group|Times Group|Bennett,? Coleman|Network ?18|Living Media|Express Publications|Kasturi (and|&) Sons|The Printers \(Mysore\)|Malayala Manorama Company|ABP Group|Zee Media)/i;
+  const fromHost = u => { try { const h = new URL(u).hostname.replace(/^(www|m|amp)\./, '').split('.'); return canon(h.length > 2 ? h[h.length - 2] : h[0]); } catch (e) { return ''; } };
   const HEAD = /^(={2,})\s*(Critical reception|Critical response|Critical reaction|Reception|Response|Reviews|Critics'? ?response)\s*\1\s*$/i;
   // The section plus its subsections: stop at the next heading of the same level or higher.
   function section(wt) {
@@ -71,9 +76,13 @@
   // Every <ref> that carries a url, with where it sat, so a score can be paired with the review it came from.
   function refs(sec) {
     const out = [];
-    sec.replace(/<ref[^>]*>([\s\S]*?)<\/ref>/gi, (m, body, at) => {
+    // A self-closing <ref name="x" /> reuses a citation given elsewhere. Matched as an opening tag, it swallowed the
+    // text up to the next </ref> and gave the real citation after it the wrong position, so its link was lost.
+    sec.replace(REF, (m, body, at) => {
       const u = (body.match(/\|\s*url\s*=\s*([^|}\s]+)/i) || body.match(/\[(https?:\/\/[^\s\]]+)/) || body.match(/(https?:\/\/[^\s|}\]]+)/) || [])[1];
-      const pub = (body.match(/\|\s*(?:work|newspaper|publisher|website|magazine)\s*=\s*([^|}]+)/i) || [])[1];
+      // The masthead fields before publisher=, which names the owner ("The Times Group"), not the paper.
+      const pub = (body.match(/\|\s*(?:work|newspaper|website|magazine|periodical)\s*=\s*([^|}]+)/i) ||
+        body.match(/\|\s*publisher\s*=\s*([^|}]+)/i) || [])[1];
       if (u) out.push({ at, url: u.trim(), pub: (pub || '').replace(/\[\[|\]\]/g, '').split('|').pop().trim() });
       return m;
     });
@@ -82,6 +91,8 @@
 
   // Scores as published. Each hit keeps its offset so the masthead can be looked for in the words just before it.
   function scores(sec) {
+    // Citations blanked first, offsets kept: a {{Rating|3.5|5}} inside a <ref> is not a second score.
+    sec = sec.replace(REF, m => ' '.repeat(m.length)).replace(/<ref[^>]*\/>/gi, m => ' '.repeat(m.length));
     const hits = [];
     const push = (at, score, max) => {
       score = +score; max = +max;
@@ -100,33 +111,42 @@
     return hits;
   }
 
-  function masthead(sec, at, rf) {
-    // The sentence before the score is where the outlet is named: "Sify gave the film 3/5".
-    const before = sec.slice(Math.max(0, at - 240), at);
-    const links = [...before.matchAll(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)].map(m => m[1].trim());
-    for (let i = links.length - 1; i >= 0; i--) { const hit = links[i].match(PUBRE); if (hit) return hit[1]; }
-    const plain = before.match(PUBRE);
-    if (plain) return plain[1];
-    for (let i = links.length - 1; i >= 0; i--) if (LOOKSPUB.test(links[i])) return links[i];
-    // Nothing named in the prose: fall back to the citation nearest the score.
-    const near = rf.map(r => ({ r, d: Math.abs(r.at - at) })).sort((a, b) => a.d - b.d)[0];
-    if (near && near.d < 400 && near.r.pub) return near.r.pub;
-    return '';
-  }
-
-  function review(rf, at) {
-    const near = rf.map(r => ({ r, d: Math.abs(r.at - at) })).sort((a, b) => a.d - b.d)[0];
-    return near && near.d < 400 && /^https:\/\//.test(near.r.url) ? near.r.url : '';
+  // Who gave the score. Wikipedia cites each critic in the sentence that carries the score ("Sunayana Suresh of The
+  // South First rated it 3/5"), with the citation straight after it. Looking any further back attributes the score to
+  // whichever outlet the previous sentence named: an early version labelled South First's 3/5 on UI as The Hindu's,
+  // when The Hindu gave no score at all. So: the citation that follows the score first (its work= field names the
+  // outlet, and its url is the review), then the outlet named in the score's own sentence, and nothing older.
+  function attribute(sec, at, rf) {
+    const tail = sec.slice(at, at + 700), para = tail.search(/\n\s*\n/);
+    const next = rf.filter(r => r.at > at && (para === -1 || r.at < at + para)).sort((a, b) => a.at - b.at)[0];
+    const url = next && /^https:\/\//.test(next.url) ? next.url : '';
+    if (next && next.pub && !OWNER.test(next.pub)) return { pub: next.pub, url };
+    // The score's own sentence: back to the last citation, line break or full stop, whichever is nearest.
+    let from = Math.max(0, at - 240);
+    const head = sec.slice(from, at);
+    const cut = Math.max(head.lastIndexOf('</ref>') + 6, head.lastIndexOf('/>') + 2, head.lastIndexOf('\n') + 1,
+      head.search(/[.!?]["”']?\s+[A-Z][^.!?]*$/) + 1);
+    const own = head.slice(Math.max(0, cut));
+    const links = [...own.matchAll(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)].map(m => m[1].trim());
+    for (let i = links.length - 1; i >= 0; i--) { const hit = links[i].match(PUBRE); if (hit) return { pub: hit[1], url }; }
+    const plain = own.match(PUBRE);
+    if (plain) return { pub: plain[1], url };
+    // Mastheads are set in italics by convention: ''The South First''.
+    const ital = [...own.matchAll(/''([^']{3,60})''/g)].map(m => m[1].replace(/\[\[|\]\]/g, '').split('|').pop().trim());
+    if (ital.length) return { pub: ital[ital.length - 1], url };
+    for (let i = links.length - 1; i >= 0; i--) if (LOOKSPUB.test(links[i])) return { pub: links[i], url };
+    // Cited only by its owner ("HT Media" for OTTplay): the review's own site names the outlet.
+    return { pub: url ? fromHost(url) : '', url };
   }
 
   function build(sec) {
     const rf = refs(sec), out = [], seen = {};
     for (const s of scores(sec)) {
-      const pub = canon(masthead(sec, s.at, rf));
+      const a = attribute(sec, s.at, rf), pub = canon(a.pub);
       // No masthead, no row: an unattributed number is worse than a gap.
       if (!pub || seen[norm(pub)]) continue;
       seen[norm(pub)] = 1;
-      out.push({ pub: canon(pub), score: s.score, max: s.max, url: review(rf, s.at) });
+      out.push({ pub, score: s.score, max: s.max, url: a.url });
     }
     return out.sort((a, b) => b.score / b.max - a.score / a.max).slice(0, 8);
   }
