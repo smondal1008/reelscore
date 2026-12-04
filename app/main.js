@@ -4302,10 +4302,11 @@
     var nWatch = d.platform ? String(d.platform).split(/\s*[,/&]\s*|\s+and\s+/).filter(Boolean).length : 0;
     put(pageTabs([
       bo ? ['boxoffice', 'Box office', 0] : null
-    ].concat(groups.filter(function (g) { return g.id !== 'extras'; }).map(function (g) { return [g.id, g.label, g.idx.length]; })).concat([
+    // Tab labels are shorter than the section headings: "Interviews" and "Cast" fit the bar on a phone.
+    ].concat(groups.filter(function (g) { return g.id !== 'extras'; }).map(function (g) { return [g.id, g.id === 'interviews' ? 'Interviews' : g.label, g.idx.length]; })).concat([
       posters ? ['posters', 'Posters', postersOf(m).length] : null,
       act ? ['watch', 'Where to watch', nWatch] : null,
-      ['cast', 'Cast & crew', 0],
+      ['cast', 'Cast', 0],
       boc ? ['bocoll', 'Collections', 0] : null,
       reviews ? ['reviews', 'Reviews', nRev] : null,
       critics ? ['critics', 'What critics said', (m.data.critics || []).length] : null,
