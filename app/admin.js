@@ -2594,7 +2594,8 @@ window.ReelAdmin = function (env) {
   function fmtDate(iso) {
     if (!iso) return 'No date';
     if (/^\d{4}$/.test(iso)) return iso;
-    var p = iso.split('-'); var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1] - 1];
+    // Takes a full timestamp too (createdAt and importedAt are ISO): without the slice the day reads NaN.
+    var p = String(iso).slice(0, 10).split('-'); var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1] - 1];
     return (+p[2]) + ' ' + m + ' ' + p[0];
   }
   function blank() {
