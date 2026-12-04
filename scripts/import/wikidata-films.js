@@ -21,7 +21,7 @@
 
   async function list() { // every Indian film with an English Wikipedia article, two years per query to stay under the 60s limit
     const by = {};
-    for (let y = 1970; y <= 2025; y += 2) {
+    for (let y = 1970; y <= new Date().getFullYear() + 1; y += 2) {
       (await q(`SELECT ?f ?fl ?d ?sl ?imdb ?wp WHERE { ?f wdt:P31 wd:Q11424; wdt:P495 wd:Q668; wdt:P577 ?d; wikibase:sitelinks ?sl.
         FILTER(?d >= "${y}-01-01"^^xsd:dateTime && ?d < "${y + 2}-01-01"^^xsd:dateTime)
         ?wp schema:about ?f; schema:isPartOf <https://en.wikipedia.org/>. OPTIONAL{?f wdt:P345 ?imdb} OPTIONAL{?f rdfs:label ?fl FILTER(LANG(?fl)='en')} }`))
@@ -61,20 +61,26 @@
       if (!ind.length || langs.includes('English')) continue;          // Indian-language films only (drops foreign co-productions)
       const cast = Object.entries(D.cast).sort((a, b) => b[1] - a[1]).map(x => x[0]);
       if (!D.dir.length || cast.length < 2) continue;
-      const y = f.d.slice(0, 4); if (+y >= 2026) continue;               // current and upcoming films are curated by hand
+      const y = f.d.slice(0, 4);
       const title = f.wp.replace(/_/g, ' ').replace(/\s*\([^)]*\)\s*$/, '').trim();
       if (have.has(norm(title) + '|' + y) || have.has(norm(f.t) + '|' + y)) continue;
       const slug = slugify(title) + '-' + y; if (!slug || ids.has(slug)) continue; ids.add(slug);
       const gen = D.genre.map(g => g.replace(/ films?$/i, '')).filter(g => GENRES.test(g)).slice(0, 2);
       const mins = +String(D.dur).replace(/[^0-9.]/g, '');
       const c = cast.slice(0, 8).map(n => ({ name: n, role: 'Cast' })); if (D.music[0]) c.push({ name: D.music[0], role: 'Music director' });
-      out.push({ id: slug, data: {
-        title, slug, section: 'Older releases', releaseDate: /-01-01$/.test(f.d) ? y : f.d,
+      // Current and upcoming films used to be left out of the import and added by hand. They come in now, but as
+      // drafts: they arrive with no poster, and an unpublished draft keeps them off the home rows until someone
+      // adds the artwork in Admin. Their section follows the date, so they land in the right row once published.
+      const today = new Date().toISOString().slice(0, 10), rel = /-01-01$/.test(f.d) ? y : f.d;
+      const fresh = rel.length === 10 && rel > today ? 'Coming soon'
+        : rel.length === 10 && (Date.parse(today) - Date.parse(rel)) / 864e5 <= 56 ? 'In theatres' : '';
+      out.push({ id: slug, data: Object.assign(fresh ? { published: false } : {}, {
+        title, slug, section: fresh || 'Older releases', releaseDate: rel,
         languages: [...new Set(ind)].slice(0, 3).join(', '), genre: gen.length ? (gen.join(', ').charAt(0).toUpperCase() + gen.join(', ').slice(1)) : '',
         runtime: mins > 30 && mins < 300 ? Math.floor(mins / 60) + 'h ' + String(Math.round(mins % 60)).padStart(2, '0') + 'm' : '',
         director: D.dir.slice(0, 2).join(', '), cast: c, videos: [], slugHistory: [],
         wikidata: f.q, imdb: f.imdb || '', source: 'Wikidata import (CC0), ' + new Date().toISOString().slice(0, 10), importedAt: new Date().toISOString()
-      } });
+      }) });
     }
     return out;
   }
