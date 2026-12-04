@@ -2940,6 +2940,26 @@ window.ReelAdmin = function (env) {
   }
   // When a title was added: createdAt (set on the first save in Admin) or importedAt (scripted imports). Older hand-added titles have neither.
   function addedAt(d) { return d.createdAt || d.importedAt || ''; }
+  // OTT icons for the titles list: the platform plus any Where to watch services (up to 3), as the same logos the site uses.
+  var OTT_LOGOS = [
+    [/netflix/i, 'https://res.cloudinary.com/g7mcmxdv/image/upload/f_png,h_96/v1795278115/spekvxajic0oi9ol4afr.svg'],
+    [/prime|amazon/i, 'https://res.cloudinary.com/g7mcmxdv/image/upload/f_png,h_96/v1795280078/ac5gnb40dhij723apdsq.svg'],
+    [/hotstar|jiocinema|voot/i, 'https://res.cloudinary.com/g7mcmxdv/image/upload/f_png,h_96/v1795278113/zfybbia3pipljitcb1wl.svg'],
+    [/sony ?liv/i, 'https://res.cloudinary.com/g7mcmxdv/image/upload/f_png,h_96/v1795278117/vybazqeucxvmpipazla0.svg'],
+    [/youtube/i, 'https://res.cloudinary.com/g7mcmxdv/image/upload/f_png,h_96/v1795277562/hbr6zyrvtrw6u2lphsjz.png']
+  ];
+  function ottIcons(d) {
+    var names = [];
+    String(d.platform || '').split('/').forEach(function (x) { if (x.trim()) names.push(x.trim()); });
+    (d.watch || []).forEach(function (w) { if (w && String(w.platform || '').trim()) names.push(String(w.platform).trim()); });
+    names = names.filter(function (n, i) { return names.indexOf(n) === i; }).slice(0, 3);
+    if (!names.length) return [h('span', { class: 'note', text: '—' })];
+    return names.map(function (n) {
+      var hit = OTT_LOGOS.filter(function (x) { return x[0].test(n); })[0];
+      if (hit) return h('img', { class: 'ottlogo', src: hit[1], alt: n, title: n, width: 20, height: 20, loading: 'lazy', decoding: 'async' });
+      return h('span', { class: 'ottlogo', title: n, 'aria-label': n, style: 'display:inline-block;width:20px;height:20px;line-height:20px;border-radius:4px;text-align:center;font-size:11px;font-weight:700;background:var(--line,#ddd);color:var(--ink,#111);margin-right:3px', text: n.charAt(0).toUpperCase() });
+    });
+  }
   function fmtAgo(iso) {
     if (!iso) return '—';
     var t = Date.parse(iso); if (isNaN(t)) return '—';
@@ -3110,7 +3130,7 @@ window.ReelAdmin = function (env) {
     allBox.addEventListener('change', function () { var on = allBox.checked; pageIds.forEach(function (id) { if (on) selIds[id] = true; else delete selIds[id]; }); renderList(); });
     table.appendChild(h('thead', {}, [h('tr', {}, [
       canWrite ? h('th', { class: 'selc', scope: 'col', style: 'width:34px' }, [allBox]) : null,
-      th(null, 'Poster', 'pc'), th('title', 'Title'), th('section', 'Section', 'c-sec'), th('release', 'Release'), h('th', { scope: 'col', class: 'c-lang', text: 'Language' }), th('complete', 'Info filled', 'c-cpl')
+      th(null, 'Poster', 'pc'), th('title', 'Title'), th('section', 'Section', 'c-sec'), th('release', 'Release'), h('th', { scope: 'col', class: 'c-lang', text: 'Language' }), th('added', 'Added', 'nw'), h('th', { scope: 'col', class: 'c-ott', text: 'OTT' }), th('complete', 'Info filled', 'c-cpl')
     ])]));
     var tb = h('tbody');
     slice.forEach(function (m) {
@@ -3131,6 +3151,8 @@ window.ReelAdmin = function (env) {
         h('td', { class: 'c-sec' }, [h('span', { class: 'sec', text: d.section || '—' })]),
         h('td', { class: 'nw', text: fmtDate(d.releaseDate) }),
         h('td', { class: 'nw c-lang', text: langsOf(d).slice(0, 2).join(', ') + (langsOf(d).length > 2 ? ' +' + (langsOf(d).length - 2) : '') || '—' }),
+        h('td', { class: 'nw', text: addedAt(d) ? fmtDate(addedAt(d)) : '—' }),
+        h('td', { class: 'c-ott' }, ottIcons(d)),
         h('td', { class: 'c-cpl' }, [h('span', { class: 'cpl', title: miss.length ? 'Missing: ' + miss.map(function (r) { return r[1]; }).join(', ') : 'All key fields filled' }, [
           h('span', { class: 'bar', 'aria-hidden': 'true' }, [h('span', { style: 'width:' + p + '%' })]), p + '%'])])
       ]);
