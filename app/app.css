@@ -726,6 +726,8 @@ a.crpub:hover { text-decoration: underline; color: var(--accent); }
 .crbar i { display: block; height: 100%; border-radius: 3px; background: var(--muted); }
 .crsc { font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .crsrc { margin: 0; }
+/* On touch screens the outlet name is the link to the review: give it a full 44px tap target. */
+@media (max-width: 720px), (pointer: coarse) { .crlist { gap: 0; } a.crpub { padding: 12px 0; line-height: 20px; } }
 .tpage > .sect, .tpage > footer.ft { clear: both; }
 .tpage > .sect:first-of-type { padding-top: 12px; }
 .tsec-h { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
