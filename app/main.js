@@ -4340,8 +4340,10 @@
     if (S.tabSpy) window.removeEventListener('scroll', S.tabSpy);
     S.tabSpy = function () {
       if (!nav.isConnected) { window.removeEventListener('scroll', S.tabSpy); S.tabSpy = null; return; }
-      var cur = 0, off = nav.getBoundingClientRect().height + 24;
-      tabs.forEach(function (t, i) { var el = $(t[0]); if (el && el.getBoundingClientRect().top - off <= 0) cur = i; });
+      // The current tab is the section that has scrolled furthest up past the bar, by its position on screen rather than
+      // its place in the list: on phones the sections are reordered with CSS, so list order is not page order.
+      var cur = 0, off = nav.getBoundingClientRect().height + 24, best = -Infinity;
+      tabs.forEach(function (t, i) { var el = $(t[0]), y = el ? el.getBoundingClientRect().top - off : 1; if (y <= 0 && y > best) { best = y; cur = i; } });
       links.forEach(function (a, i) { if (i === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
     };
     window.addEventListener('scroll', S.tabSpy, { passive: true });
@@ -5591,7 +5593,7 @@
   function locationsBlock(m) {
     var items = (m.data.locations || []).map(function (l) { return String(l && l.name || '').trim(); }).filter(Boolean);
     if (!items.length) return null;
-    return h('section', { class: 'card side-x', 'aria-labelledby': 'h-loc' }, [
+    return h('section', { class: 'card side-x', id: 'locations', 'aria-labelledby': 'h-loc' }, [
       h('h2', { id: 'h-loc', text: 'Filmed in' }),
       h('div', { class: 'chips' }, items.map(function (n) { return h('a', { class: 'chip lchip', href: 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(n), target: '_blank', rel: 'noopener nofollow', text: n }); }))
     ]);
@@ -5601,7 +5603,7 @@
     if (!items.length) return null;
     var won = items.filter(function (a) { return /^won/i.test(a.result || ''); });
     items = won.concat(items.filter(function (a) { return !/^won/i.test(a.result || ''); }));
-    return h('section', { class: 'card side-x', 'aria-labelledby': 'h-aw' }, [
+    return h('section', { class: 'card side-x', id: 'awards', 'aria-labelledby': 'h-aw' }, [
       h('div', { class: 'sx-h' }, [h('h2', { id: 'h-aw', text: 'Awards' }), h('span', { class: 'note', text: [won.length ? won.length + (won.length === 1 ? ' win' : ' wins') : '', items.length - won.length ? (items.length - won.length) + (items.length - won.length === 1 ? ' nomination' : ' nominations') : ''].filter(Boolean).join(' · ') })]),
       h('ul', { class: 'awards' }, items.map(function (a) {
         var w = /^won/i.test(a.result || '');
@@ -5750,7 +5752,7 @@
   function planBlock(m) {
     var people = S.mine.following;
     var pick = S.planPick[m.id] || (S.planPick[m.id] = {});
-    var box = h('section', { class: 'card' }, [h('h2', { text: isOtt(m) ? 'Plan a watch party' : 'Plan with friends' })]);
+    var box = h('section', { class: 'card', id: 'plan' }, [h('h2', { text: isOtt(m) ? 'Plan a watch party' : 'Plan with friends' })]);
     if (people.length) {
       box.appendChild(h('div', { class: 'note', text: 'Pick who’s coming, then send the plan on WhatsApp.' }));
       box.appendChild(h('div', { class: 'people' }, people.slice(0, 8).map(function (u) {
@@ -5815,7 +5817,7 @@
       parts.forEach(function (n, i) { var u = href(n); if (i) out.push(', '); out.push(u ? h('a', { href: u, style: 'color:inherit', text: n }) : n); });
       return out;
     }
-    return h('section', { class: 'card facts' }, [h('h2', { text: 'Details' })].concat(rows.filter(function (r) { return r[1]; }).map(function (r) {
+    return h('section', { class: 'card facts', id: 'details' }, [h('h2', { text: 'Details' })].concat(rows.filter(function (r) { return r[1]; }).map(function (r) {
       var val = linkers[r[0]] ? h('span', { style: 'text-align:right' }, linkers[r[0]](r[1])) : h('span', { style: 'text-align:right', text: r[1] });
       return h('div', {}, [h('span', { text: r[0] }), val]);
     })));

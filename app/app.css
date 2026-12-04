@@ -795,11 +795,7 @@ a.lead:hover .ln { text-decoration: underline; }
   .tpage .tp .poster { width: 132px; }
   .vbtns .vb2 { flex: 1 1 0; flex-direction: column; gap: 6px; padding: 10px 6px; text-align: center; }
   .vb2 .vt { align-items: center; }
-  .tpage > .tp { order: 1; } .tpage > .vstrip { order: 2; } .tpage > .ptabs { order: 3; }
-  .tpage > .tsec { order: 4; margin: 28px 16px 0; }
-  .tpage > .tside { order: 5; float: none; width: auto; margin: 28px 16px 0; }
-  .tpage > #about, .tpage > #cast, .tpage > #reviews, .tpage > #extras, .tpage > #news { order: 6; }
-  .tpage > .sect { order: 7; } .tpage > .fixrow { order: 8; } .tpage > footer.ft { order: 9; }
+  .tpage > .tsec { margin: 28px 16px 0; }
   .tpage .tp { margin: 8px 12px 0; border-radius: 18px; }
   .tpage .tp .in { padding: 24px 18px 60px; }
   .vstrip { margin: -36px 12px 0; padding: 18px; flex-direction: column; }
@@ -2318,4 +2314,48 @@ body.pz-open { overflow: hidden; }
   .nf-panel { inset: 0 !important; width: auto; max-height: none; border-radius: 0; border: 0; z-index: 9000; }
   .nf-x { display: inline-flex; align-items: center; justify-content: center; }
   body.nf-open { overflow: hidden; }
+}
+
+/* Title page on phones: one column, ordered by what a visitor asks first (design board "Title page on phones —
+   today vs proposed order"). What is it and where do I watch it; what people think and how it is doing; going deeper;
+   planning and discovering. The sidebar stops being one block: its cards join the page's own order, so each sits
+   where it belongs instead of all of them arriving above the Story. Desktop is untouched. Sections not named here
+   fall into the "going deeper" band. At the end of the file so these beat the desktop sidebar's card spacing. */
+@media (max-width: 900px) {
+  .tpage > .tside { display: contents; }
+  /* The second selector outranks the desktop rule that zeroes the gap between stacked sidebar cards. */
+  .tpage > .tside > *, .tpage > .tside > .card + .card { order: 40; margin: 28px 16px 0; }
+  .tpage > .tsec { order: 40; }
+  .tpage > .tp { order: 1; } .tpage > .vstrip { order: 2; } .tpage > .ptabs { order: 3; }
+  .tpage > #about { order: 4; }
+  .tpage > #trailers, .tpage > #songs, .tpage > #interviews, .tpage > #episodes { order: 5; }
+  .tpage > .tside > #watch { order: 7; }
+  .tpage > .tside > #details { order: 8; }
+  .tpage > #cast { order: 9; }
+  .tpage > #reviews { order: 10; }
+  .tpage > #critics { order: 11; }
+  .tpage > #boxoffice, .tpage > #bocoll { order: 12; }
+  .tpage > #news { order: 13; }
+  .tpage > .tside > #trivia { order: 14; }
+  .tpage > #posters { order: 15; }
+  .tpage > .tside > #awards { order: 16; }
+  .tpage > .tside > #poll { order: 17; }
+  .tpage > .tside > #locations { order: 18; }
+  .tpage > .tside > #inlists { order: 19; }
+  .tpage > .tside > #plan { order: 20; }
+  .tpage > .tside > #indir, .tpage > .tside > #innew { order: 21; }
+  .tpage > #extras { order: 22; }
+  .tpage > .sect { order: 90; } .tpage > .fixrow { order: 95; } .tpage > footer.ft { order: 99; }
+  /* The tab bar follows the same order. */
+  .tpage .ptab { order: 40; }
+  .tpage .ptab[href="#trailers"], .tpage .ptab[href="#songs"], .tpage .ptab[href="#interviews"], .tpage .ptab[href="#episodes"] { order: 5; }
+  .tpage .ptab[href="#watch"] { order: 7; }
+  .tpage .ptab[href="#cast"] { order: 9; }
+  .tpage .ptab[href="#reviews"] { order: 10; }
+  .tpage .ptab[href="#critics"] { order: 11; }
+  .tpage .ptab[href="#boxoffice"], .tpage .ptab[href="#bocoll"] { order: 12; }
+  .tpage .ptab[href="#news"] { order: 13; }
+  .tpage .ptab[href="#posters"] { order: 15; }
+  .tpage .ptab[href="#extras"] { order: 22; }
+  .tpage .ptab[href="#similar"], .tpage .ptab[href="#morecast"], .tpage .ptab[href="#more"] { order: 90; }
 }
