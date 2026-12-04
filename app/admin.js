@@ -1387,6 +1387,7 @@ window.ReelAdmin = function (env) {
   var HOME_BUILTIN = [
     ['watchlist', 'My Watchlist', 'personal', '', 'The visitor’s own watchlist'],
     ['trailers', 'New trailers', 'auto', 'trailers', ''],
+    ['week', 'New this week', 'auto', '', 'Films out in cinemas or new on streaming in the last 7 days'],
     ['theatres', 'In theatres', 'auto', 'theatres', ''],
     ['stars', 'Stars in cinemas now', 'auto', '', 'Actors in the films in theatres, leads first'],
     ['because', 'Picked for you', 'personal', '', 'Suggestions from the visitor’s watchlist and verdicts'],

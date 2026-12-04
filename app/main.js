@@ -2044,6 +2044,7 @@
     var HOME_ROWS = {
       'watchlist': function () { return lazySection(function () { return mine.length ? rowSection('My Watchlist', mine, { max: HOME_MAX, wlVerdict: true, upRowOnly: true }, h('span', { class: 'sub' }, [h('a', { href: '/my-list', text: 'See all' })])) : null; }, 0); },
       'trailers': function () { return lazySection(function () { return trailerSection(); }, 2); },
+      'week': function () { return lazySection(function () { var l = newThisWeek(); return l.length >= 4 ? rowSection('New this week', l, { max: HOME_MAX, ottNew: true, seen3: true }, h('span', { class: 'sub', text: 'Out in cinemas and new on streaming' })) : null; }, 'week'); },
       'theatres': function () { return lazySection(function () { return rowSection('In theatres', pinFirst(homeSection('In theatres').slice().sort(function (a, b) {
         var ra = released(a), rb = released(b);
         if (ra !== rb) return ra ? -1 : 1;
@@ -2080,8 +2081,26 @@
   // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
   // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
   // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
-  var HOME_DEFAULT = ['watchlist', 'trailers', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  var HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
   function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
+  // New this week: films that opened in cinemas, and films that landed on a streaming service, in the last 7 days
+  // (10 if a week is thin), newest first. A film counts on whichever of the two dates falls in the window.
+  function newThisWeek() {
+    var td = today(), back = function (n) { var d = new Date(Date.parse(td) - n * 864e5); return d.toISOString().slice(0, 10); };
+    var pick = function (days) {
+      var from = back(days);
+      return S.movies.filter(function (m) {
+        var d = m.data; if (d.published === false || isTv(m)) return false;
+        var rel = d.releaseDate || '', st = streamDate(d);
+        var a = rel >= from && rel <= td, b = st && st >= from && st <= td;
+        if (!a && !b) return false;
+        m._wk = b && (!a || st > rel) ? st : rel;
+        return true;
+      }).sort(function (x, y) { return y._wk.localeCompare(x._wk); });
+    };
+    var l = pick(7);
+    return l.length >= 6 ? l : pick(10);
+  }
   function cleanLayout(d) {
     d = d || {};
     var cats = {}, bySlug = {}, raw = d.cats && typeof d.cats === 'object' ? d.cats : {};
