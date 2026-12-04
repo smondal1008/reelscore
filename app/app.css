@@ -256,7 +256,7 @@
   .pc .ptitle { position: absolute; left: 12px; right: 12px; bottom: 12px; font-family: Anton, "Anton Fallback", Impact, sans-serif; font-size: 26px; line-height: 1.02; text-transform: uppercase; }
   .pc .pfade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(11,10,15,.92), rgba(11,10,15,0) 60%); }
   .pc.img .pfade, .pc.img .ptitle { display: none; }
-  .badge { position: absolute; left: 10px; top: 10px; padding: 5px 8px; border-radius: 6px; background: rgba(11,10,15,.88); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .badge { position: absolute; left: 10px; top: 10px; padding: 5px 8px; border-radius: 6px; background: rgba(11,10,15,.88); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap; max-width: calc(100% - 20px); }
   .badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
   .datebadge { position: absolute; left: 10px; top: 10px; width: 54px; padding: 6px 0; border-radius: 8px; background: rgba(11,10,15,.9); display: flex; flex-direction: column; align-items: center; line-height: 1; }
   .datebadge b { font-family: Anton, "Anton Fallback", Impact, sans-serif; font-size: 22px; font-weight: 400; }

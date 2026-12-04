@@ -244,9 +244,10 @@
     var n = sc.n, k = n.a >= n.b && n.a >= n.c ? 'a' : n.b >= n.c ? 'b' : 'c';
     return { k: k, text: { a: 'Watch in theatres', b: 'Wait for OTT', c: 'Skip it' }[k], icon: { a: 'screen', b: 'tv', c: 'thumbdown' }[k] };
   }
-  // Poster badge: the MoodnFlix % once a title has MIN_SHOW verdicts; before release, the release date; "New" for the first
-  // NEW_DAYS days after release (release day is day 1); after that, with no score yet, no badge. Null means no badge.
-  var NEW_DAYS = 14;
+  // Poster badge: the MoodnFlix % once a title has MIN_SHOW verdicts; before release, the release date; after release,
+  // how long ago for the first AGO_DAYS days ("Today", "Yesterday", "3 days ago"), then "New" to NEW_DAYS; after that,
+  // with no score yet, no badge. Null means no badge.
+  var NEW_DAYS = 14, AGO_DAYS = 7;
   // On streaming rows and pages (ott), a theatre film that came to OTT later counts its days from the streaming date.
   function badgeText(m, sc, noNew, ott) {
     var pct = shownPct(sc || score(m.id));
@@ -255,7 +256,10 @@
     if (noNew) return null;
     var from = m.data.releaseDate, st = ott && !isTv(m) ? streamDate(m.data) : '';
     if (st && st > from && st <= today()) from = st;
-    return daysSince(from) < NEW_DAYS ? 'New' : null;
+    var n = daysSince(from);
+    if (n < 0 || n >= NEW_DAYS) return null;
+    if (n >= AGO_DAYS) return 'New';
+    return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n + ' days ago';
   }
   // Streaming pages: Browse or Movies showing On OTT, or Browse filtered to streaming services.
   function streamingPage() {
