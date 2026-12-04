@@ -204,7 +204,10 @@
   function onOttNow(m) {
     var d = m.data; if (!String(d.platform || '').trim() || d.section === 'TV shows' || !released(m)) return false;
     var ott = /^\d{4}-\d{2}-\d{2}$/.test(d.ottReleaseDate || '') ? d.ottReleaseDate : '';
-    return d.nowPlaying === 'ott' || (!!ott && ott <= today());
+    if (d.nowPlaying === 'ott' || (ott && ott <= today())) return true;
+    // A streaming link and no OTT date: the link itself says it is on the service. Not for a film still in cinemas,
+    // whose link may be an announcement page, and not when the OTT date is still ahead.
+    return !ott && !!safeUrl(d.platformUrl) && d.section !== 'In theatres' && d.nowPlaying !== 'theatres';
   }
   // Not out yet and going straight to streaming (Now playing "Direct to OTT") with its platform set: its cards show the
   // platform's logo too (home Coming soon row, Movies, Browse).
