@@ -4269,7 +4269,7 @@
     // Fan videos (announcements, breakdowns, post-credit) sit below Reviews; the other video sections stay near the top.
     var fan = null; vsecs = vsecs.filter(function (s) { if (s && s.id === 'extras') { fan = s; return false; } return true; });
     if (fan) groups.forEach(function (g) { if (g.id === 'extras') fan._n = g.idx.length; });
-    var story = storyBlock(m), cast = castBlock(m), reviews = rel ? reviewsBlock(m, rel) : null, news = newsBlock(m);
+    var story = storyBlock(m), cast = castBlock(m), reviews = rel ? reviewsBlock(m, rel) : null, news = newsBlock(m), critics = criticsBlock(m);
     var posters = postersBlock(m);
     if (reviews) { reviews.classList.remove('card'); reviews.classList.add('tsec'); }
     var more = pinFirst(S.movies.filter(function (x) { return x.data.section === d.section && x.id !== m.id; }).sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || ''); }), rowPins(d.section)).slice(0, 24);
@@ -4308,6 +4308,7 @@
       ['cast', 'Cast & crew', 0],
       boc ? ['bocoll', 'Collections', 0] : null,
       reviews ? ['reviews', 'Reviews', nRev] : null,
+      critics ? ['critics', 'What critics said', (m.data.critics || []).length] : null,
       fan ? ['extras', 'Fan videos', fan._n || 0] : null,
       news ? ['news', 'News', 0] : null,
       rc || rs || r ? [(rs || rc || r).id, 'More like this', 0] : null
@@ -4317,7 +4318,7 @@
     put(bo);
     vsecs.forEach(put);
     put(posters);
-    put(story); put(cast); put(boc); put(reviews); put(fan); put(news);
+    put(story); put(cast); put(boc); put(reviews); put(critics); put(fan); put(news);
     if (rs) put(rs);
     if (rc) put(rc);
     if (r) put(r);
@@ -4456,6 +4457,31 @@
     if (b) { b.textContent = vd.muted ? '🔇' : '🔊'; b.setAttribute('aria-label', vd.muted ? 'Unmute' : 'Mute'); }
   }
   function d0(m) { return m.data || {}; }
+  // Critic scores read off the title's Wikipedia article (scripts/import/wikipedia-critics.js). Scores, mastheads and
+  // a link to the review — never the review's words, which belong to the publication and not to Wikipedia. And
+  // deliberately not averaged into a headline: the one score on this page is the audience's.
+  function criticsBlock(m) {
+    var rows = (m.data.critics || []).filter(function (c) { return c && c.pub && isFinite(+c.score) && +c.max > 0 && +c.score <= +c.max; });
+    if (!rows.length) return null;
+    var art = String(m.data.criticsWiki || '').trim();
+    var sec = h('section', { class: 'tsec', id: 'critics', 'aria-labelledby': 'h-cr' }, [
+      h('h2', { id: 'h-cr', text: 'What critics said' }),
+      h('p', { class: 'note', text: n(rows.length, 'score', 'scores') + ' from the press, as each publication gave it. Not averaged — the score on this page is yours.' }),
+      h('ul', { class: 'crlist' }, rows.map(function (c) {
+        var pct = Math.max(0, Math.min(100, Math.round(100 * +c.score / +c.max))), url = safeUrl(c.url);
+        return h('li', {}, [
+          url ? h('a', { class: 'crpub', href: url, target: '_blank', rel: 'noopener nofollow', text: c.pub })
+            : h('span', { class: 'crpub', text: c.pub }),
+          h('span', { class: 'crbar', 'aria-hidden': 'true' }, [h('i', { style: 'width:' + pct + '%' })]),
+          h('span', { class: 'crsc', text: String(+c.score) + '/' + String(+c.max) })
+        ]);
+      }))
+    ]);
+    if (art) sec.appendChild(h('p', { class: 'note crsrc' }, ['Scores collected from the Wikipedia article ',
+      h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(art.replace(/ /g, '_')), target: '_blank', rel: 'noopener', text: art }),
+      /^\d{4}-\d{2}-\d{2}$/.test(m.data.criticsAt || '') ? ' on ' + fmtDate(m.data.criticsAt, true) + '.' : '.']));
+    return sec;
+  }
   function reviewsBlock(m, rel) {
     var box = h('section', { class: 'card', id: 'reviews', 'aria-labelledby': 'h-rv' }, [h('h2', { id: 'h-rv', text: 'Reviews' })]);
     var myR = S.uid && S.reviews[S.uid] && (S.reviews[S.uid].items || {})[m.id];

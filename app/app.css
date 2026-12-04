@@ -716,6 +716,16 @@ a.chip[aria-pressed="true"] { color: #0B0A0F; }
 .tside { float: right; width: 340px; margin: 32px 40px 0 28px; display: flex; flex-direction: column; gap: 18px; }
 .tpage > .tsec { margin: 32px 408px 0 40px; display: flex; flex-direction: column; gap: 16px; }
 .tpage > .tsec h2 { margin: 0; font-size: 24px; }
+/* What critics said: masthead, a bar for the score as a share of its own scale, and the score as the paper printed it. */
+.crlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 560px; }
+.crlist li { display: grid; grid-template-columns: minmax(120px, 190px) 1fr 52px; align-items: center; gap: 14px; }
+.crpub { font-size: 15px; font-weight: 600; color: var(--text, inherit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.crpub { text-decoration: none; }
+a.crpub:hover { text-decoration: underline; color: var(--accent); }
+.crbar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+.crbar i { display: block; height: 100%; border-radius: 3px; background: var(--muted); }
+.crsc { font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.crsrc { margin: 0; }
 .tpage > .sect, .tpage > footer.ft { clear: both; }
 .tpage > .sect:first-of-type { padding-top: 12px; }
 .tsec-h { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
