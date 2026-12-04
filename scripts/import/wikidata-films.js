@@ -7,7 +7,9 @@
     'Konkani', 'Bhojpuri', 'Tulu', 'Urdu', 'Hindustani', 'Rajasthani', 'Manipuri', 'Sanskrit', 'Kashmiri', 'Sindhi', 'Haryanvi',
     'Chhattisgarhi', 'Khasi', 'Maithili', 'Garhwali', 'Mizo', 'Bodo', 'Kokborok', 'Santali'];
   const GENRES = /(drama|action|comedy|romance|romantic|thriller|crime|horror|musical|biographical|historical|period|war|family|fantasy|science fiction|mystery|adventure|sport|social|masala|political|coming-of-age|documentary|animated|children|psychological|satire|mythological|devotional|western|spy|heist|disaster|superhero|martial arts|teen|anthology|gangster|legal|survival|black comedy|parody)/i;
-  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+  // & becomes "and", as in slugify: Wikipedia's "Vishwanath & Sons" and a hand-added "Vishwanath and Sons" are one film,
+  // and without this the dedupe missed it and would have created a second copy.
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(.*?\)/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]/g, '');
   const slugify = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   async function q(query) {
@@ -52,7 +54,10 @@
   }
 
   function build(films, det, cat, max) {
-    const have = new Set(), ids = new Set(cat.movies.map(m => m.id)), out = [];
+    // Slugs are compared with any trailing year dropped: a title added by hand is often movies/<slug> while the import
+    // would build <slug>-<year>, and the two are the same film.
+    const bare = s => String(s || '').replace(/-(1[89]|20)\d\d$/, '');
+    const have = new Set(), ids = new Set(cat.movies.map(m => bare(m.id))), out = [];
     cat.movies.forEach(m => { const y = +String(m.data.releaseDate || '').slice(0, 4), t = norm(m.data.title); [y - 1, y, y + 1].forEach(k => have.add(t + '|' + k)); });
     for (const f of films) {
       if (out.length >= max) break;
@@ -64,7 +69,7 @@
       const y = f.d.slice(0, 4);
       const title = f.wp.replace(/_/g, ' ').replace(/\s*\([^)]*\)\s*$/, '').trim();
       if (have.has(norm(title) + '|' + y) || have.has(norm(f.t) + '|' + y)) continue;
-      const slug = slugify(title) + '-' + y; if (!slug || ids.has(slug)) continue; ids.add(slug);
+      const slug = slugify(title) + '-' + y; if (!slug || ids.has(bare(slug))) continue; ids.add(bare(slug));
       const gen = D.genre.map(g => g.replace(/ films?$/i, '')).filter(g => GENRES.test(g)).slice(0, 2);
       const mins = +String(D.dur).replace(/[^0-9.]/g, '');
       const c = cast.slice(0, 8).map(n => ({ name: n, role: 'Cast' })); if (D.music[0]) c.push({ name: D.music[0], role: 'Music director' });
