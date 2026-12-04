@@ -3816,6 +3816,40 @@ window.ReelAdmin = function (env) {
     ]);
   }
 
+  // Checking, uploading and putting an image on the draft, shared by the Images tab's drop zones and the quick
+  // buttons under the preview, so the two cannot drift apart.
+  function uploadTitleImage(kind, file) {
+    if (!file) return Promise.reject(new Error('no file'));
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return Promise.reject(new Error('use a PNG, JPEG or WebP image'));
+    if (file.size > 10 * 1024 * 1024) return Promise.reject(new Error('that image is over 10 MB'));
+    return assets.upload(file).then(function (res) {
+      draft[kind + 'Url'] = res.url; draft[kind + 'Id'] = res.id; touch(); updatePreview();
+      return res;
+    });
+  }
+  // Poster and banner straight from the preview card, so they can be added without opening the Images tab.
+  function quickImage(kind) {
+    var isPoster = kind === 'poster', urlKey = kind + 'Url', word = isPoster ? 'poster' : 'banner';
+    var fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'sr', tabindex: '-1' });
+    var pick = h('button', { type: 'button', class: 'btn small', disabled: !canUpload,
+      text: (safeUrl(draft[urlKey]) ? 'Replace ' : '+ Add ') + word, on: { click: function () { fileIn.click(); } } });
+    var openPrev = function () { if (safeUrl(draft[urlKey])) imagePreview(draft[urlKey], (isPoster ? 'Poster' : 'Banner') + ' of ' + (draft.title || 'this title'), isPoster ? 2 / 3 : 16 / 9); };
+    var view = h('button', { type: 'button', class: 'btn small', hidden: !safeUrl(draft[urlKey]), text: 'Preview', on: { click: openPrev } });
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files[0]; fileIn.value = '';
+      if (!f) return;
+      var was = pick.textContent; pick.disabled = true; pick.textContent = 'Uploading…';
+      uploadTitleImage(kind, f).then(function () {
+        pick.disabled = false; pick.textContent = 'Replace ' + word; view.hidden = false;
+        setStatus('Added the ' + word + '. Save to keep it.');
+      }).catch(function (e) {
+        pick.disabled = false; pick.textContent = was;
+        setStatus('Upload failed: ' + ((e && e.message) || 'error') + '.');
+      });
+    });
+    return h('span', { style: 'display:inline-flex;gap:6px;align-items:center' }, [pick, view, fileIn]);
+  }
+
   function imageSlot(kind) {
     var isPoster = kind === 'poster';
     var urlKey = kind + 'Url', idKey = kind + 'Id';
@@ -3855,8 +3889,7 @@ window.ReelAdmin = function (env) {
       };
       img.src = obj;
       pick.disabled = true; pick.textContent = 'Uploading…';
-      assets.upload(file).then(function (res) {
-        draft[urlKey] = res.url; draft[idKey] = res.id; touch();
+      uploadTitleImage(kind, file).then(function (res) {
         drop.classList.add('has'); drop.setAttribute('style', bgUrl(res.url));
         pick.disabled = false; pick.textContent = 'Replace';
         if (!view) { view = h('button', { type: 'button', class: 'btn small', text: 'Preview', on: { click: openPrev } }); pick.parentNode.insertBefore(view, pick.nextSibling); }
@@ -4844,6 +4877,10 @@ window.ReelAdmin = function (env) {
           h('div', { class: 'pp', id: 'pvPoster', style: bgUrl(draft.posterUrl) }),
           h('div', {}, [h('div', { class: 'tt', id: 'pvTitle', text: draft.title || 'Untitled' }), h('div', { class: 'sub', text: draft.subtitle || '' })])
         ])
+      ]),
+      h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px' }, [
+        quickImage('poster'), quickImage('banner'),
+        h('span', { class: 'note', text: canUpload ? 'The Images tab has the drop zones and size guidance.' : 'Uploads need editor access.' })
       ]),
       movies.some(function (m) { return m.id === currentId; }) ? h('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px' }, [
         h('button', { type: 'button', class: 'btn small' + (isFeatured(currentId) ? ' primary' : ''), 'aria-pressed': String(isFeatured(currentId)), disabled: !canWrite,
