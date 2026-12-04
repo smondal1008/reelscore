@@ -243,10 +243,11 @@
     var tot = n.a + n.b + n.c;
     return { tot: tot, n: n, pct: tot ? Math.round(100 * (n.a + n.b) / tot) : null, raters: raters };
   }
-  // A score is shown once a title has this many verdicts; until then posters say "New". Held at 3 while the site was
-  // new, which hid every score, since no title had reached three. The count is shown beside the score so a percentage
-  // from one or two people reads as what it is.
-  var MIN_SHOW = 1;
+  // A score is shown once a title has this many verdicts; until then posters say "New". Three hid every score while
+  // the site was new, since no title had reached three. One put a score on 192 titles, but a lone verdict can only
+  // read 100% or 0%, and 71% of them said 100%. Two is the lowest number that can show a mixed result. The count is
+  // shown beside the score on the title page, so a thin score reads as thin.
+  var MIN_SHOW = 2;
   function shownPct(sc) { return sc.tot >= MIN_SHOW ? sc.pct : null; }
   // Films in theatres with a score: MoodnFlix's suggestion from the verdict mix. The biggest share decides (ties go to the
   // better one): mostly Must watch → Watch in theatres, mostly Liked it → Wait for OTT, mostly Meh → Skip it.
