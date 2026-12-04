@@ -243,8 +243,10 @@
     var tot = n.a + n.b + n.c;
     return { tot: tot, n: n, pct: tot ? Math.round(100 * (n.a + n.b) / tot) : null, raters: raters };
   }
-  // A score is shown only once a title has this many verdicts; until then posters say "New".
-  var MIN_SHOW = 3;
+  // A score is shown once a title has this many verdicts; until then posters say "New". Held at 3 while the site was
+  // new, which hid every score, since no title had reached three. The count is shown beside the score so a percentage
+  // from one or two people reads as what it is.
+  var MIN_SHOW = 1;
   function shownPct(sc) { return sc.tot >= MIN_SHOW ? sc.pct : null; }
   // Films in theatres with a score: MoodnFlix's suggestion from the verdict mix. The biggest share decides (ties go to the
   // better one): mostly Must watch → Watch in theatres, mostly Liked it → Wait for OTT, mostly Meh → Skip it.
@@ -275,7 +277,42 @@
   function streamingPage() {
     return (S.route === 'browse' && S.browse && (S.browse.status === 'On OTT' || !!S.browse.ott)) || (S.route === 'movies' && S.cat && S.cat.movies && S.cat.movies.status === 'On OTT');
   }
-  function myVerdict(mid) { return S.uid && S.verdicts[S.uid] ? (S.verdicts[S.uid].v || {})[mid] : null; }
+  function myVerdict(mid) {
+    if (S.uid && S.verdicts[S.uid]) return (S.verdicts[S.uid].v || {})[mid];
+    return pendingV()[mid] || null;
+  }
+  // Rating signed out: the verdict is kept on this device and written once the visitor signs in. Signing in reloads
+  // the page, so it has to outlive that, and the rules only let someone write their own verdicts document.
+  var PENDV = 'mf_pending_verdicts', pendVCache = null;
+  // Kept in memory as well: myVerdict runs once per card, and a page can hold hundreds.
+  function pendingV() {
+    if (pendVCache) return pendVCache;
+    try { pendVCache = JSON.parse(localStorage.getItem(PENDV) || '{}') || {}; } catch (e) { pendVCache = {}; }
+    return pendVCache;
+  }
+  function setPendingV(mid, val) {
+    var p = pendingV();
+    if (val) p[mid] = val; else delete p[mid];
+    try {
+      if (Object.keys(p).length) localStorage.setItem(PENDV, JSON.stringify(p)); else localStorage.removeItem(PENDV);
+    } catch (e) {}
+  }
+  function clearPendingV() { pendVCache = {}; try { localStorage.removeItem(PENDV); } catch (e) {} }
+  // Once signed in and the verdicts are loaded, the ones kept on the device go up and the device copy is cleared.
+  function flushPendingV() {
+    var p = pendingV(), ids = Object.keys(p);
+    if (!ids.length || !S.uid || !S.db || !S.verdictsIn || writing.v) return;
+    var cur = clone(S.verdicts[S.uid] || { v: {} }); cur.v = cur.v || {};
+    ids.forEach(function (mid) { if (!cur.v[mid]) cur.v[mid] = p[mid]; });
+    cur.at = new Date().toISOString();
+    S.verdicts[S.uid] = cur; writing.v = true;
+    S.db.doc('verdicts/' + S.uid).set(cur).then(function () {
+      clearPendingV();
+      writing.v = false;
+      toast(ids.length === 1 ? 'Your rating is in.' : 'Your ' + ids.length + ' ratings are in.');
+      render();
+    }, function () { writing.v = false; });
+  }
 
   // ---------- writes ----------
   var writing = {};
@@ -289,7 +326,18 @@
   function trk(n, o) { try { if (window.mfTrack) window.mfTrack(n, o || {}); } catch (e) {} }
   function needUser() { if (!S.db || !S.uid) { if (window.reelSignIn) window.reelSignIn('Sign in to do that'); else toast('Sign in to do that.'); return false; } return true; }
   function setVerdict(mid, val) {
-    if (!needUser() || writing.v || !verdictsReady()) return;
+    // Signed out: take the verdict now and ask for the sign-in after, rather than turning the first tap into a wall.
+    if (!S.db || !S.uid) {
+      var had = pendingV()[mid];
+      setPendingV(mid, had === val ? '' : val);
+      trk('verdict_set', { title_id: mid, verdict: had === val ? 'cleared' : val, source: 'signed_out' });
+      render();
+      if (had === val) return;
+      toast('Kept on this device. Sign in to add it to the score.');
+      if (window.reelSignIn) window.reelSignIn('Sign in to keep your rating');
+      return;
+    }
+    if (writing.v || !verdictsReady()) return;
     var cur = clone(S.verdicts[S.uid] || { v: {} }); cur.v = cur.v || {};
     if (cur.v[mid] === val) delete cur.v[mid]; else cur.v[mid] = val;
     trk('verdict_set', { title_id: mid, verdict: cur.v[mid] || 'cleared', source: S.ts ? 'taste_setup' : S.route });
@@ -7779,6 +7827,7 @@
       // After the first load, verdict changes only update scores and buttons on a drawn home page.
       if (S.verdictsIn && S.route === 'home' && S.lastDrawn === 'home:' && S.loaded) patchVerdicts(); else if (!(S.verdictsIn && S.loaded && patchTitleBits())) render();
       S.verdictsIn = true;
+      flushPendingV();
     }, function () {});
     // Search phrases edited in Admin › Home page › Genres; without the doc the built-in list in js/genres.js stays.
     db.doc('settings/genres').onSnapshot(function (snap) {
