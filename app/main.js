@@ -354,16 +354,18 @@
   function trk(n, o) { try { if (window.mfTrack) window.mfTrack(n, o || {}); } catch (e) {} }
   // The sign-in is asked for after some use, not before it. An anonymous visitor can rate, plan, save and follow, and
   // everything is written under their anonymous account, so it counts; signing in later links that account and keeps
-  // it all. Asked at the 3rd action, again at the 10th, then every 25th, and never while they are signed in properly.
+  // it all. Asked at the 6th action, again at the 15th, then every 30th, and never while they are signed in properly.
+  // Six, not three: three can land inside the first minute, before there is anything worth losing. The gaps widen
+  // after that (6, 15, 30, 60…) so a second ask doesn't follow a declined first one straight away.
   var ACTN = 'mf_actions';
   function tallyAction() {
     if (!S.anon) return;
     var n = 0;
     try { n = (+localStorage.getItem(ACTN) || 0) + 1; localStorage.setItem(ACTN, String(n)); } catch (e) { return; }
-    if (n !== 3 && n !== 10 && !(n > 10 && n % 25 === 0)) return;
+    if (n !== 6 && n !== 15 && !(n > 15 && n % 30 === 0)) return;
     setTimeout(function () {
       if (!S.anon || !window.reelSignIn) return;
-      window.reelSignIn(n < 10 ? 'Sign in to keep your ratings and lists' : 'Sign in so you don’t lose your ratings and lists');
+      window.reelSignIn(n < 15 ? 'Sign in to keep your ratings and lists' : 'Sign in so you don’t lose your ratings and lists');
     }, 900);
   }
   // For the few things that need a name on them: an anonymous account is not enough.
