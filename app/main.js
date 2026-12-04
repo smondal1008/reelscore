@@ -315,6 +315,33 @@
     }, function () { writing.v = false; });
   }
 
+  // A review typed while signed out is kept on this device before the sign-in prompt goes up, because signing in
+  // reloads the page and the typed text would otherwise be gone. Put back once, into the box it came from. Dropped
+  // after a week, so a draft someone abandoned doesn't reappear months later.
+  var RVD = 'mf_review_draft', RVD_DAYS = 7, rvdCache = null, rvdShown = {};
+  function rvDrafts() {
+    if (rvdCache) return rvdCache;
+    try { rvdCache = JSON.parse(localStorage.getItem(RVD) || '{}') || {}; } catch (e) { rvdCache = {}; }
+    return rvdCache;
+  }
+  function putRvDraft(mid, d) {
+    var p = rvDrafts();
+    p[mid] = { text: String(d.text || '').slice(0, 2000), spoiler: !!d.spoiler, where: d.where || '', via: d.via || '', at: Date.now() };
+    try { localStorage.setItem(RVD, JSON.stringify(p)); } catch (e) {}
+  }
+  function rvDraft(mid) {
+    var d = rvDrafts()[mid];
+    if (!d || !d.text) return null;
+    if (!d.at || Date.now() - d.at > RVD_DAYS * 864e5) { clearRvDraft(mid); return null; }
+    return d;
+  }
+  function clearRvDraft(mid) {
+    var p = rvDrafts();
+    if (!(mid in p)) return;
+    delete p[mid];
+    try { if (Object.keys(p).length) localStorage.setItem(RVD, JSON.stringify(p)); else localStorage.removeItem(RVD); } catch (e) {}
+  }
+
   // ---------- writes ----------
   var writing = {};
   function guard(p, ok) {
@@ -340,8 +367,11 @@
     }, 900);
   }
   // For the few things that need a name on them: an anonymous account is not enough.
-  function namedUser() {
+  // `before` runs only when the sign-in is about to be asked for, so a caller can put anything it would lose in the
+  // reload somewhere safe first.
+  function namedUser(before) {
     if (S.uid && !S.anon) return true;
+    if (before) { try { before(); } catch (e) {} }
     if (window.reelSignIn) window.reelSignIn('Sign in to post a review'); else toast('Sign in to post a review.');
     return false;
   }
@@ -418,13 +448,17 @@
     if (sub) sub.textContent = rateNote();
   }
   function saveReview(mid, text, spoiler, where, via) {
-    // A written review carries a name, so this one still needs a real account, unlike rating and the lists.
-    if (!namedUser() || writing.r) return;
+    // A written review carries a name, so this one still needs a real account, unlike rating and the lists. Keep what
+    // they typed before the prompt goes up: signing in reloads the page.
+    if (!namedUser(text ? function () {
+      putRvDraft(mid, { text: text, spoiler: spoiler, where: where, via: via });
+      rvdShown[mid] = true;
+    } : null) || writing.r) return;
     if (!S.reviewsIn) { toast('Loading reviews. Try again in a moment.'); return; }
     var cur = clone(S.reviews[S.uid] || { items: {} }); cur.items = cur.items || {};
     if (text) { cur.items[mid] = { text: text.slice(0, 2000), spoiler: !!spoiler, at: new Date().toISOString() }; if (where) cur.items[mid].where = where; if (via) cur.items[mid].via = String(via).slice(0, 40); }
     else delete cur.items[mid];
-    S.reviews[S.uid] = cur; S.reviewDraft[mid] = undefined; render();
+    S.reviews[S.uid] = cur; S.reviewDraft[mid] = undefined; clearRvDraft(mid); render();
     writing.r = true;
     guard(S.db.doc('reviews/' + S.uid).set(cur), text ? 'Review posted' : 'Review removed').then(function () { writing.r = false; });
   }
@@ -4425,9 +4459,26 @@
     var myR = S.uid && S.reviews[S.uid] && (S.reviews[S.uid].items || {})[m.id];
     if (rel) {
       var ta = h('textarea', { class: 'in', id: 'rvText', rows: 3, placeholder: myVerdict(m.id) ? 'What worked, what didn’t? Tag spoilers below.' : 'Pick a verdict above first, then tell people why.' });
+      S.rvWhere = S.rvWhere || {}; S.rvSpoiler = S.rvSpoiler || {};
+      // Typed before a sign-in and kept on the device: put it back, with the spoiler flag and where they watched it,
+      // and say so once so the box doesn't just silently refill.
+      var kept = S.reviewDraft[m.id] === undefined ? rvDraft(m.id) : null;
+      if (kept) {
+        S.reviewDraft[m.id] = kept.text;
+        if (S.rvSpoiler[m.id] === undefined) S.rvSpoiler[m.id] = !!kept.spoiler;
+        if (!S.rvWhere[m.id] && (kept.where || kept.via)) S.rvWhere[m.id] = { where: kept.where, via: kept.via };
+      }
+      // The note waits for the account to land, not for the first render: the page draws before auth resolves.
+      if (!rvdShown[m.id] && S.uid && !S.anon && rvDraft(m.id)) {
+        rvdShown[m.id] = true;
+        // After the render, not during it: a toast raised mid-render is the one the next one overwrites.
+        setTimeout(function () { toast('Signed in — your review is still here.'); }, 400);
+      }
       ta.value = S.reviewDraft[m.id] !== undefined ? S.reviewDraft[m.id] : (myR ? myR.text : '');
       ta.addEventListener('input', function () { S.reviewDraft[m.id] = ta.value; });
-      var sp = h('input', { type: 'checkbox', id: 'rvSp', checked: !!(myR && myR.spoiler), style: 'width:18px;height:18px;accent-color:var(--accent)' });
+      var sp = h('input', { type: 'checkbox', id: 'rvSp', checked: S.rvSpoiler[m.id] !== undefined ? S.rvSpoiler[m.id] : !!(myR && myR.spoiler), style: 'width:18px;height:18px;accent-color:var(--accent)' });
+      // Held in state as well: the box is rebuilt on every render, and a tick that only lived on the element was lost.
+      sp.addEventListener('change', function () { S.rvSpoiler[m.id] = sp.checked; });
       // Where you watched it: Theatre or OTT (and which service). TV shows skip this.
       S.rvWhere = S.rvWhere || {};
       var tvT = isTv(m), plats = String(m.data.platform || '').split(/\s*[,/&]\s*|\s+and\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
