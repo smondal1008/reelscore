@@ -51,13 +51,21 @@ async function start() {
   const fs = F.initializeFirestore(app, { ignoreUndefinedProperties: true });
 
   // ---- wait for the first auth state ----
+  // A visitor with no account gets an anonymous one, so rating, My List and follows work without a sign-in and the
+  // writes still reach Firestore and count. Signing in later links that account, keeping the same uid and everything
+  // on it. If the Anonymous provider is off in the Firebase console, this fails and the site stays as it was.
   const user = await new Promise((res) => {
-    let first = true;
+    let settled = false, tryingAnon = false;
+    const done = (u) => { settled = true; authKnown = true; setFlag(!!u && !u.isAnonymous); res(u); };
     A.onAuthStateChanged(auth, (u) => {
-      if (first) { first = false; authKnown = true; setFlag(!!u); res(u); return; }
-      location.reload(); // signed in or out after load: simplest way to resubscribe everything
+      if (settled) { location.reload(); return; } // signed in or out after load: simplest way to resubscribe everything
+      if (u) { done(u); return; }
+      if (tryingAnon) { done(null); return; }
+      tryingAnon = true;
+      A.signInAnonymously(auth).catch((e) => { console.info('Anonymous sign-in unavailable:', (e && e.code) || e); done(null); });
     });
   });
+  const isAnon = !!(user && user.isAnonymous);
   // The signed-in user's ID token, for the site's own API routes (e.g. /api/rebuild). Never stored anywhere.
   window.reelIdToken = () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve(null));
 
@@ -140,7 +148,7 @@ async function start() {
   const userNs = !user ? null : Object.freeze({
     // Used only to fill in the email box of the feedback form (the person can change it before sending).
     email: user.email || '', displayName: user.displayName || '',
-    me: async () => ({ id: user.uid, name: user.displayName || 'You', avatarUrl: user.photoURL || '', canEdit: isAdmin }),
+    me: async () => ({ id: user.uid, name: user.displayName || 'You', avatarUrl: user.photoURL || '', canEdit: isAdmin, anon: isAnon }),
     canEdit: async () => isAdmin,
     can: async (what) => (what === 'data.write' ? true : isAdmin),
     profiles: async (ids) => {
@@ -197,6 +205,24 @@ async function start() {
   // provider: 'google' (default) or 'apple'. A popup; if the browser blocks it, a redirect.
   const signInWith = async (provider) => {
     setFlag(true);
+    // On an anonymous account, signing in LINKS it, so the uid and everything on it (ratings, My List, follows) carry
+    // over. If that Google account already exists here, linking is refused: sign in to the real account instead, which
+    // leaves whatever was done anonymously on the abandoned one.
+    const anonNow = () => { const c = auth.currentUser; return !!(c && c.isAnonymous); };
+    const joinAccount = async (credential) => {
+      if (anonNow()) {
+        try { await A.linkWithCredential(auth.currentUser, credential); return; }
+        catch (e) { if (!/credential-already-in-use|email-already-in-use|provider-already-linked/.test((e && e.code) || '')) throw e; }
+      }
+      await A.signInWithCredential(auth, credential);
+    };
+    const joinPopup = async (p) => {
+      if (anonNow()) {
+        try { await A.linkWithPopup(auth.currentUser, p); return; }
+        catch (e) { if (!/credential-already-in-use|email-already-in-use|provider-already-linked/.test((e && e.code) || '')) throw e; }
+      }
+      await A.signInWithPopup(auth, p);
+    };
     // Google: the account chooser appears on this page (Google Identity Services). If the browser or Google won't show it
     // (blocked script, an unsupported browser, one-tap paused after a few dismissals), the Google popup below is used.
     if (provider !== 'apple') {
@@ -204,13 +230,13 @@ async function start() {
       try { cred = await gisCredential(); }
       catch (e) { if (e && e.gisCancelled) { const c = new Error('closed'); c.code = 'auth/popup-closed-by-user'; throw c; } console.info('Google account chooser not shown, using the popup:', e && e.message); }
       if (cred) {
-        try { await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(cred)); if (window.mfTrack) window.mfTrack('login', { method: 'google_onetap' }); return; }
+        try { await joinAccount(A.GoogleAuthProvider.credential(cred)); if (window.mfTrack) window.mfTrack('login', { method: 'google_onetap' }); return; }
         catch (e) { console.warn(e); signInFailed(); throw e; }
       }
     }
     const p = provider === 'apple' ? new A.OAuthProvider('apple.com') : new A.GoogleAuthProvider();
     if (provider === 'apple') { p.addScope('email'); p.addScope('name'); }
-    try { await A.signInWithPopup(auth, p); if (window.mfTrack) window.mfTrack('login', { method: provider === 'apple' ? 'apple' : 'google' }); }
+    try { await joinPopup(p); if (window.mfTrack) window.mfTrack('login', { method: provider === 'apple' ? 'apple' : 'google' }); }
     catch (e) {
       if (/popup-blocked|operation-not-supported/.test(e.code || '')) await A.signInWithRedirect(auth, p);
       else { console.warn(e); if (!/popup-closed|cancelled-popup-request/.test(e.code || '')) signInFailed(); throw e; }
@@ -219,7 +245,8 @@ async function start() {
   providerSignIn = signInWith; signInReady(signInWith);
   window.reelSignOut = () => { if (window.mfTrack) window.mfTrack('logout'); setFlag(false); return A.signOut(auth); };
   // The Sign in button usually went up before Firebase loaded (below): signed in, it goes; signed out after all, it comes back.
-  if (user) { const b = document.getElementById('authBtn'); if (b) b.remove(); } else mountAuthUi();
+  // An anonymous visitor is not signed in as far as the header goes: the Sign in button stays.
+  if (user && !isAnon) { const b = document.getElementById('authBtn'); if (b) b.remove(); } else mountAuthUi();
 
   window.__reelProvide({ db, assets, user: userNs });
 }

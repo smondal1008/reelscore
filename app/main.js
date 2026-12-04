@@ -325,7 +325,21 @@
     });
   }
   function trk(n, o) { try { if (window.mfTrack) window.mfTrack(n, o || {}); } catch (e) {} }
-  function needUser() { if (!S.db || !S.uid) { if (window.reelSignIn) window.reelSignIn('Sign in to do that'); else toast('Sign in to do that.'); return false; } return true; }
+  // The sign-in is asked for after some use, not before it. An anonymous visitor can rate, plan, save and follow, and
+  // everything is written under their anonymous account, so it counts; signing in later links that account and keeps
+  // it all. Asked at the 3rd action, again at the 10th, then every 25th, and never while they are signed in properly.
+  var ACTN = 'mf_actions';
+  function tallyAction() {
+    if (!S.anon) return;
+    var n = 0;
+    try { n = (+localStorage.getItem(ACTN) || 0) + 1; localStorage.setItem(ACTN, String(n)); } catch (e) { return; }
+    if (n !== 3 && n !== 10 && !(n > 10 && n % 25 === 0)) return;
+    setTimeout(function () {
+      if (!S.anon || !window.reelSignIn) return;
+      window.reelSignIn(n < 10 ? 'Sign in to keep your ratings and lists' : 'Sign in so you don’t lose your ratings and lists');
+    }, 900);
+  }
+  function needUser() { if (S.uid) { tallyAction(); return true; } if (!S.db || !S.uid) { if (window.reelSignIn) window.reelSignIn('Sign in to do that'); else toast('Sign in to do that.');return false; } return true; }
   function setVerdict(mid, val) {
     // Signed out: take the verdict now and ask for the sign-in after, rather than turning the first tap into a wall.
     if (!S.db || !S.uid) {
@@ -339,6 +353,7 @@
       return;
     }
     if (writing.v || !verdictsReady()) return;
+    tallyAction();
     var cur = clone(S.verdicts[S.uid] || { v: {} }); cur.v = cur.v || {};
     if (cur.v[mid] === val) delete cur.v[mid]; else cur.v[mid] = val;
     trk('verdict_set', { title_id: mid, verdict: cur.v[mid] || 'cleared', source: S.ts ? 'taste_setup' : S.route });
@@ -7790,9 +7805,10 @@
     S.user = u;
     if (!u) return;
     return u.me().then(function (me) {
-      S.uid = me.id; S.canEdit = !!me.canEdit; document.body.classList.toggle('nocnt', !seeN());
+      S.uid = me.id; S.canEdit = !!me.canEdit; S.anon = !!me.anon; document.body.classList.toggle('nocnt', !seeN());
       if (S.canEdit) { $('adminLink').hidden = userView(); $('adminLink').setAttribute('href', '/admin'); }
-      setupMeMenu(me);
+      // An anonymous visitor keeps the Sign in button rather than an account menu.
+      if (!S.anon) setupMeMenu(me);
     });
   }).catch(function () {}).then(function () {
     // Signed out: nothing more to wait for before Tonight picks (signed in waits for the profile and verdicts below).
