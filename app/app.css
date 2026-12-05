@@ -2125,6 +2125,7 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .plangs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
 .plangs .chip{height:38px;padding:0 16px;border-radius:19px;font-size:14px;font-weight:700}
 .plangs .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0B0A0F}
+.plangs .chip-more{background:transparent;border-style:dashed;color:var(--muted,#B9B4C2)}
 .pgrid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important;gap:26px 20px!important}
 .ppc{display:flex;flex-direction:column;gap:2px;text-decoration:none;color:var(--text);min-width:0}
 .ppt{position:relative;display:block;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#1E1B27;border:2px solid transparent}
