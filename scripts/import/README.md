@@ -30,7 +30,9 @@ Imported titles with no synopsis, poster, videos or verdicts are built as `noind
 Adds the award winners and nominees that are not on MoodnFlix yet, after `wikipedia-awards.js` has run `collect()`.
 Needs `wikidata-films.js` pasted too (it reuses `ReelImport._details`). Facts only: Wikidata (CC0) first, then the
 film's Wikipedia infobox for gaps (director, starring, language, running time, release year). No prose, posters or
-synopsis are copied; the titles arrive without a synopsis, so `build.mjs` keeps them out of the index until someone adds one.
+synopsis are copied; the importer writes no synopsis, so `build.mjs` keeps new titles out of the index until one is added.
+The first 749 were given a short original synopsis written by hand from the facts above (setting, director, cast,
+awards), plus full release dates and running times from the same sources where the year matched.
 
 1. `await ReelAwards.collect()`
 2. `await ReelAwardFilms.plan()` (about 10 minutes; `ReelAwardFilms.left` lists what was skipped and why)
