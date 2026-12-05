@@ -5320,6 +5320,7 @@ window.ReelAdmin = function (env) {
         : h('div', {}, [h('button', { type: 'button', class: 'btn small danger', text: 'Delete title…', disabled: !canWrite || !movies.some(function (m) { return m.id === currentId; }),
             on: { click: function () { confirmDelete = true; renderEditor(); } } })])
     ]);
+    main.appendChild(mergeCard());
     main.appendChild(del);
     if (!canWrite) main.insertBefore(h('div', { class: 'banner-note', text: 'You don’t have admin access.' }), main.firstChild);
   }
@@ -5507,6 +5508,69 @@ window.ReelAdmin = function (env) {
       else setStatus('Couldn’t save' + (e && e.message ? ': ' + e.message : '') + '. Try again.');
       return false;
     });
+  }
+  // ---------- Merge this title into another (the same film listed twice) ----------
+  // The title you are on is the duplicate: it is folded into the one you pick, then deleted. The picked title keeps everything it
+  // has; what it lacks is filled in from the duplicate, lists (cast, videos, awards, news…) are joined without repeats, and the
+  // duplicate's address keeps redirecting to the picked title. Lists, the home banner and the Movies / TV banners are repointed.
+  var MG_SKIP = { slug: 1, slugHistory: 1, createdAt: 1, updatedAt: 1, order: 1, importedAt: 1, published: 1, nowPlaying: 1 };
+  var MG_JOIN = {
+    cast: function (x) { return personKey(x.name) + '|' + String(x.role || '').toLowerCase(); },
+    videos: function (x) { return String(x.url || x.title || '').toLowerCase(); }, extras: function (x) { return String(x.url || x.title || '').toLowerCase(); },
+    interviews: function (x) { return String(x.url || x.title || '').toLowerCase(); }, posters: function (x) { return String(x.url || '').toLowerCase(); },
+    awards: function (x) { return [x.award, x.year, x.category, x.person].map(function (v) { return String(v || '').toLowerCase().trim(); }).join('|'); },
+    trivia: function (x) { return String(x.text || '').toLowerCase().trim(); }, locations: function (x) { return String(x.name || '').toLowerCase().trim(); },
+    news: function (x) { return String(x.url || x.title || '').toLowerCase(); }, watch: function (x) { return String(x.platform || '').toLowerCase() + '|' + String(x.url || '').toLowerCase(); }
+  };
+  function mgBlank(v) { return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length); }
+  function mgPatch(from, to) {
+    var up = {}, a = from.data, b = to.data;
+    Object.keys(a).forEach(function (k) {
+      if (MG_SKIP[k]) return;
+      if (MG_JOIN[k] && Array.isArray(a[k])) {
+        var seen = {}, out = (Array.isArray(b[k]) ? b[k] : []).slice(); out.forEach(function (x) { seen[MG_JOIN[k](x || {})] = 1; });
+        var add = a[k].filter(function (x) { var kk = MG_JOIN[k](x || {}); if (!kk || seen[kk]) return false; seen[kk] = 1; return true; });
+        if (add.length) up[k] = out.concat(add);
+      } else if (mgBlank(b[k]) && !mgBlank(a[k])) up[k] = a[k];
+    });
+    var hist = (b.slugHistory || []).concat(a.slugHistory || [], [slugOf(from)]).filter(function (x, i, arr) { return x && x !== slugOf(to) && arr.indexOf(x) === i; });
+    up.slugHistory = hist.slice(-10); up.updatedAt = new Date().toISOString();
+    return up;
+  }
+  function mgSwap(ids, fromId, toId) { var out = []; ids.forEach(function (x) { var id = x === fromId ? toId : x; if (out.indexOf(id) === -1) out.push(id); }); return out; }
+  function mergeTitle(fromId, toId) {
+    var from = movies.find(function (m) { return m.id === fromId; }), to = movies.find(function (m) { return m.id === toId; });
+    if (!from || !to || from.id === to.id) { setStatus('Pick a different title to merge into.'); return; }
+    if (dirty) { setStatus('Save or discard your edits first, then merge.'); return; }
+    var up = mgPatch(from, to), jobs = [];
+    return db.doc('movies/' + to.id).update(up).then(function () {
+      lsDocs().forEach(function (x) { var it = x.data.items || []; if (it.some(function (y) { return y.id === from.id; })) { var seen = {}, next = []; it.forEach(function (y) { var id = y.id === from.id ? to.id : y.id; if (seen[id]) return; seen[id] = 1; next.push(Object.assign({}, y, { id: id })); }); jobs.push(db.doc('news/' + x.id).update({ items: next, updatedAt: new Date().toISOString() })); } });
+      if (featured.indexOf(from.id) !== -1) writeFeatured(mgSwap(featured, from.id, to.id), 'Home banner now points to ' + to.data.title);
+      Object.keys(PB).forEach(function (k) { var c = PB[k]; if (pbHas(k, from.id)) { var im = Object.assign({}, c.images || {}); if (im[from.id]) { if (!im[to.id]) im[to.id] = im[from.id]; delete im[from.id]; } pbWrite(k, mgSwap(c.items, from.id, to.id), c.name + ' now points to ' + to.data.title, im); } });
+      return Promise.all(jobs);
+    }).then(function () { return db.doc('movies/' + from.id).delete(); }).then(function () {
+      tombstone('movies', from.id);
+      setStatus('Merged ' + (from.data.title || 'title') + ' into ' + (to.data.title || 'title') + '.');
+      currentId = null; draft = null; setDirty(false); go('/admin/titles/' + slugOf(to));
+    }).catch(function (e) { setStatus('Couldn’t merge' + (e && e.message ? ': ' + e.message : '') + '. Nothing was deleted.'); });
+  }
+  function mergeCard() {
+    var dl = $('mergeTitles'); if (!dl) { dl = h('datalist', { id: 'mergeTitles' }); document.body.appendChild(dl); }
+    dl.innerHTML = ''; var labelToId = {};
+    movies.forEach(function (m) {
+      if (m.id === currentId || !m.data.title) return;
+      var lab = m.data.title + ' (' + [(m.data.releaseDate || '').slice(0, 4), peLang(m.data), peIsTv(m.data) ? 'TV' : ''].filter(Boolean).join(', ') + ')';
+      if (labelToId[lab]) lab += ' · ' + m.id; labelToId[lab] = m.id; dl.appendChild(h('option', { value: lab }));
+    });
+    var inp = h('input', { class: 'in', id: 'mg_into', list: 'mergeTitles', autocomplete: 'off', placeholder: 'Same film listed twice? Type the title to keep', disabled: !canWrite, style: 'flex:1 1 300px;width:auto' });
+    return h('section', { class: 'card pe-danger', 'aria-labelledby': 'mg_h' }, [h('h2', { id: 'mg_h', text: 'Merge' }),
+      h('div', { class: 'note', text: 'Folds this title into the one you pick, then deletes this one. The title you pick keeps what it has and gains anything it was missing, plus the cast, videos, awards and news from this one (no repeats). This title’s address keeps redirecting to it.' }),
+      h('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px' }, [h('label', { class: 'sr', for: 'mg_into', text: 'Merge into' }), inp,
+        h('button', { type: 'button', class: 'btn danger', text: 'Merge into…', disabled: !canWrite || !movies.some(function (m) { return m.id === currentId; }), on: { click: function () {
+          var toId = labelToId[inp.value]; if (!toId) { setStatus('Pick the title to keep from the list as you type.'); return; }
+          var to = movies.find(function (m) { return m.id === toId; });
+          askConfirm('Merge “' + (draft.title || 'this title') + '” into “' + to.data.title + '”?', '“' + (draft.title || 'This title') + '” will be deleted and its details joined to “' + to.data.title + '”. Lists and banners that use it switch to the other title. Visitor verdicts and reviews on this title are not carried over. This can’t be undone.', 'Merge', true).then(function (yes) { if (yes) mergeTitle(currentId, toId); });
+        } } })])]);
   }
   function doDelete() {
     var id = currentId;
