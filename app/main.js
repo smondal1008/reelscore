@@ -2158,6 +2158,7 @@
     // Only the home seed is in (the featured titles): the hero now, the rows once the catalogue arrives.
     if (S.seedOnly) { v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty', text: 'Loading titles…' })])); return; }
 
+    // Taste setup no longer pops up on its own. The home shows a small progress card once the user has rated a film or followed someone (see tasteCard); the full setup opens from its button or from the account menu (Tune my taste).
     var tcard = tasteCard(); if (tcard) v.appendChild(tcard);
     var friendPicks = S.movies.filter(function (x) { return S.mine.following.length && score(x.id, S.mine.following).tot > 0; });
     var mine = myListRow();
@@ -8122,10 +8123,20 @@
     try { if (localStorage.getItem('rs_tsskip:' + S.uid)) { S.tasteAuto = false; return; } } catch (e) {}
     S.tasteAuto = false; openTaste('first');
   }
+  // Progress card on the home page (design board "Taste setup: lighter alternatives", option B). Shows after the first
+  // rating or follow, until 5 films are rated, setup is finished, or the user closes it (kept per account in this browser).
   function tasteCard() {
-    if (!S.uid || !S.mineLoaded || S.tasteDone || myVerdCount() >= 5) return null;
-    var b = h('button', { type: 'button', class: 'btn tscardbtn', text: 'Rate 5 films' }); b.addEventListener('click', function () { openTaste('card'); });
-    return h('div', { class: 'wrapx' }, [h('div', { class: 'tscard' }, [h('div', {}, [h('b', { text: 'Get picks that fit you' }), h('p', { class: 'note', text: 'Rate 5 films you’ve seen, it takes about a minute.' })]), b])]);
+    if (!S.uid || !S.mineLoaded || S.tasteDone) return null;
+    var n = myVerdCount(); if (n >= 5) return null;
+    try { if (localStorage.getItem('rs_tsnudge:' + S.uid)) return null; } catch (e) {}
+    if (!n && !(S.mine.faces || []).length && !(S.mine.following || []).length) return null;
+    var dots = h('div', { class: 'tsdots', 'aria-hidden': 'true' }); for (var i = 0; i < 5; i++) dots.appendChild(h('span', { class: i < n ? 'on' : '' }));
+    var x = h('button', { type: 'button', class: 'tsx', 'aria-label': 'Hide this', text: '×' });
+    x.addEventListener('click', function () { try { localStorage.setItem('rs_tsnudge:' + S.uid, '1'); } catch (e) {} render(); });
+    var b = h('button', { type: 'button', class: 'btn tscardbtn', text: 'Rate films' }); b.addEventListener('click', function () { openTaste('card'); });
+    return h('div', { class: 'wrapx' }, [h('div', { class: 'tscard tsprog' }, [
+      h('div', { class: 'tshead' }, [h('b', { text: n + ' of 5 rated' }), x]), dots,
+      h('div', { class: 'tsfoot' }, [h('p', { class: 'note', text: (5 - n) + ' more and your picks get sharper.' }), b])])]);
   }
 
   // Notification centre: a bell in the header. Items are worked out in the browser from your list and who you follow
@@ -8360,7 +8371,8 @@
       if (typeof d.city === 'string' && d.city && !S.city) { S.city = d.city; try { localStorage.setItem('rs_city', S.city); } catch (e) {} S.lastDrawn = null; render(true); }
       else if (S.city && !d.city && snap.exists) { try { S.db.doc('data/users/' + S.uid + '/profile').edit([{ field: 'city', value: S.city }]).catch(function () {}); } catch (e) {} }
       if (d.taste && typeof d.taste === 'object') S.taste = d.taste; if (d.tasteDone) S.tasteDone = d.tasteDone;
-      if (!snap.exists && !d.tasteDone && !S.mineLoaded) S.tasteAuto = true;
+      // Auto-open for first-time users is off for now (taste setup opens only from the account menu). Restore to bring it back:
+      // if (!snap.exists && !d.tasteDone && !S.mineLoaded) S.tasteAuto = true;
       var key = function (o) { return JSON.stringify([o.watchlist || [], o.following || [], o.faces || [], o.reminders || [], o.wtw || [], o.nope || [], o.seen || []]); };
       // Our own save coming back unchanged: nothing to redraw (a full home redraw here caused a second flicker).
       if (S.mineLoaded && key(d) === key(S.mine) && (!Array.isArray(d.apps) || JSON.stringify(d.apps) === JSON.stringify(S.mine.apps || []))) return;
