@@ -1460,6 +1460,11 @@ body.r-about .pr > ul > li, body.r-privacy .pr > ul > li, body.r-terms .pr > ul 
 .nwdek { font-size: 18px; line-height: 1.5; color: #D9D5DF; margin: 0 0 10px; }
 .nwmeta { margin: 0 0 18px; }
 .nwcover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; margin: 0 0 22px; background: var(--panel2); }
+.nwmeta:has(+ .nwshare) { margin-bottom: 10px; }
+.nwshare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 20px; }
+.nwshare-mid { max-width: 760px; margin: 28px auto 0; }
+.nwshare-l { font-size: 13px; font-weight: 700; letter-spacing: .3px; color: var(--muted); margin-right: 2px; }
+.nwshare a.btn { color: var(--text); text-decoration: none; }
 .nwbody { font-size: 17px; line-height: 1.7; }
 .nwbody p { margin: 0 0 16px; }
 .nwbody h2 { font-size: 22px; margin: 28px 0 10px; }

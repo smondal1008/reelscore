@@ -3093,6 +3093,20 @@
       h('span', { class: 'nt', text: p.title }), h('span', { class: 'na', 'aria-hidden': 'true', text: '→' })
     ]);
   }
+  // Link and social share row for a story. Drawn twice on a story page: under the byline and above "In this story".
+  function newsShare(p, what, where) {
+    var full = location.origin + newsUrl(p), enc = encodeURIComponent;
+    function track(method) { trk('share', { content_type: 'news', item_id: p.slug, method: method, placement: where }); }
+    function link(label, href, method) { return h('a', { class: 'btn small', href: href, target: '_blank', rel: 'noopener', 'aria-label': label + ': share this ' + what, text: label, on: { click: function () { track(method); } } }); }
+    var kids = [h('span', { class: 'nwshare-l', text: 'Share' }),
+      h('button', { type: 'button', class: 'btn small', text: 'Copy link', on: { click: function () { track('copy_link'); copyText(full, 'Link copied'); } } }),
+      link('WhatsApp', 'https://wa.me/?text=' + enc(p.title + ' ' + full), 'whatsapp'),
+      link('X', 'https://twitter.com/intent/tweet?text=' + enc(p.title) + '&url=' + enc(full), 'x'),
+      link('Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(full), 'facebook'),
+      link('Telegram', 'https://t.me/share/url?url=' + enc(full) + '&text=' + enc(p.title), 'telegram')];
+    if (navigator.share) kids.push(h('button', { type: 'button', class: 'btn small', text: 'More', on: { click: function () { track('native'); try { navigator.share({ title: p.title, text: p.title, url: full }).catch(function () {}); } catch (e) {} } } }));
+    return h('div', { class: 'nwshare nwshare-' + where, role: 'group', 'aria-label': 'Share this ' + what }, kids);
+  }
   function drawNews() {
     var v = $('view-news');
     // The built page for this address (when the visit started here) stays as it is until the stories come in from the database.
@@ -3117,6 +3131,7 @@
         h('h1', { class: 'nwh', text: p.title }),
         p.summary ? h('p', { class: 'nwdek', text: p.summary }) : null,
         h('div', { class: 'note nwmeta', text: [S.newsKind === 'blog' ? 'By the MoodnFlix team' : 'By MoodnFlix', newsDate(p)].filter(Boolean).join(' · ') }),
+        newsShare(p, K.what, 'top'),
         cover ? h('img', { class: 'nwcover', src: cover, alt: p.coverAlt || '', width: 1280, height: 720 }) : null,
         h('div', { class: 'nwbody' }, newsBody(newsAutoLink(p.body, linked, newsPeopleItems(linked))))
       ]));
@@ -3137,6 +3152,7 @@
           }))
         ]));
       }
+      w.appendChild(newsShare(p, K.what, 'mid'));
       if (rs) w.appendChild(rs);
       if (more.length) w.appendChild(h('section', { class: 'nwmore', 'aria-labelledby': 'h-nwmore' }, [h('h2', { id: 'h-nwmore', text: K.more }), h('div', { class: 'card news' }, more.map(newsItem))]));
       w.appendChild(footer());

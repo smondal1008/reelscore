@@ -1450,11 +1450,14 @@ async function main() {
         const pItems = []; { const seen = new Set(); for (const m of ts) { const names = (m.data.cast || []).slice(0, 12).map(c => c && c.name).concat(String(m.data.director || '').split(/,| and /).map(n => n.trim())); for (const n of names) { const k = n && personSlug(n), st = k && people[k]; if (!k || seen.has(k) || n.split(/\s+/).length < 2 || !st || !(st.bio || safeUrl(st.photoUrl))) continue; seen.add(k); pItems.push({ name: n, url: '/person/' + k }); } } }
         const storyTxt = newsAutoLink(p.body, ts.map(m => ({ name: m.data.title, url: movieUrl(m) })).concat(pItems));
         const ppl = []; { const seen = new Set(); for (const m of storyTxt.matchAll(/\[([^\]]+)\]\(\/person\/([a-z0-9-]+)\)/g)) { if (ppl.length >= 16) break; if (!seen.has(m[2])) { seen.add(m[2]); ppl.push({ name: m[1], slug: m[2] }); } } }
+        // Share row (WhatsApp, X, Facebook, Telegram), shown under the byline and above "In this story". Same links as app/main.js newsShare.
+        const shareHtml = where => { const u = encodeURIComponent(SITE + url), t = encodeURIComponent(p.title), a = (label, href) => '<a class="btn small" href="' + esc(href) + '" target="_blank" rel="noopener" aria-label="' + label + ': share this ' + K.what + '">' + label + '</a>';
+          return '<div class="nwshare nwshare-' + where + '" role="group" aria-label="Share this ' + K.what + '"><span class="nwshare-l">Share</span>' + a('WhatsApp', 'https://wa.me/?text=' + t + '%20' + u) + a('X', 'https://twitter.com/intent/tweet?text=' + t + '&url=' + u) + a('Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + u) + a('Telegram', 'https://t.me/share/url?url=' + u + '&text=' + t) + '</div>'; };
         const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + K.base + '">' + K.label + '</a></nav>' +
           '<h1>' + esc(p.title) + '</h1>' + (p.summary ? '<p class="nwdek">' + esc(p.summary) + '</p>' : '') +
-          '<p class="note">' + K.by + (day(p.publishedAt) ? ' · <time datetime="' + day(p.publishedAt) + '">' + fmtDate(day(p.publishedAt)) + '</time>' : '') + '</p>' +
+          '<p class="note">' + K.by + (day(p.publishedAt) ? ' · <time datetime="' + day(p.publishedAt) + '">' + fmtDate(day(p.publishedAt)) + '</time>' : '') + '</p>' + shareHtml('top') +
           (cover ? '<img class="nwcover" src="' + esc(cover) + '" alt="' + esc(p.coverAlt || '') + '" width="1280" height="720" fetchpriority="high">' : '') +
-          '<div class="nwbody">' + newsHtml(storyTxt) + '</div>' +
+          '<div class="nwbody">' + newsHtml(storyTxt) + '</div>' + shareHtml('mid') +
           (ts.length || ppl.length ? '<h2>' + (ts.length === 1 || ppl.length ? 'In this ' : 'Titles in this ') + K.what + '</h2>' : '') +
           (ts.length ? '<ul>' + ts.map(m => '<li><a href="' + movieUrl(m) + '">' + esc(m.data.title) + '</a>' + (year(m.data) ? ' (' + year(m.data) + ')' : '') + '</li>').join('') + '</ul>' : '') +
           (ppl.length ? '<h3>People</h3><ul>' + ppl.map(x => '<li><a href="/person/' + esc(x.slug) + '">' + esc(x.name) + '</a></li>').join('') + '</ul>' : '') +
