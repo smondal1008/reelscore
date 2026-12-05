@@ -94,4 +94,22 @@
    ['Venice Film Festival', 'Golden Lion', 'Golden Lion', false], ['Berlin International Film Festival', 'Golden Bear', 'Golden Bear', false],
    ['Toronto International Film Festival', "People's Choice Award", "TIFF People's Choice Award", false], ['Asian Film Awards', 'Best Film', 'Asian Film Award for Best Film', false]]
     .forEach(function (a) { P.push(a); });
+
+  // More global categories (supporting acting, screenplays, craft, extra festival prizes).
+  [['Academy Awards', 'Best Supporting Actor', 'Academy Award for Best Supporting Actor', true], ['Academy Awards', 'Best Supporting Actress', 'Academy Award for Best Supporting Actress', true],
+   ['Academy Awards', 'Best Original Screenplay', 'Academy Award for Best Original Screenplay', true], ['Academy Awards', 'Best Adapted Screenplay', 'Academy Award for Best Adapted Screenplay', true],
+   ['Academy Awards', 'Best Animated Feature', 'Academy Award for Best Animated Feature', false], ['Academy Awards', 'Best Cinematography', 'Academy Award for Best Cinematography', true],
+   ['Academy Awards', 'Best Documentary Feature', 'Academy Award for Best Documentary Feature Film', false],
+   ['Golden Globe Awards', 'Best Actor \u2013 Drama', 'Golden Globe Award for Best Actor \u2013 Motion Picture Drama', true], ['Golden Globe Awards', 'Best Actress \u2013 Drama', 'Golden Globe Award for Best Actress \u2013 Motion Picture Drama', true],
+   ['Golden Globe Awards', 'Best Actor \u2013 Musical or Comedy', 'Golden Globe Award for Best Actor \u2013 Motion Picture Musical or Comedy', true], ['Golden Globe Awards', 'Best Actress \u2013 Musical or Comedy', 'Golden Globe Award for Best Actress \u2013 Motion Picture Musical or Comedy', true],
+   ['Golden Globe Awards', 'Best Supporting Actor', 'Golden Globe Award for Best Supporting Actor \u2013 Motion Picture', true], ['Golden Globe Awards', 'Best Supporting Actress', 'Golden Globe Award for Best Supporting Actress \u2013 Motion Picture', true],
+   ['Golden Globe Awards', 'Best Screenplay', 'Golden Globe Award for Best Screenplay', true],
+   ['BAFTA Awards', 'Best Actor in a Leading Role', 'BAFTA Award for Best Actor in a Leading Role', true], ['BAFTA Awards', 'Best Actress in a Leading Role', 'BAFTA Award for Best Actress in a Leading Role', true],
+   ['BAFTA Awards', 'Best Actor in a Supporting Role', 'BAFTA Award for Best Actor in a Supporting Role', true], ['BAFTA Awards', 'Best Actress in a Supporting Role', 'BAFTA Award for Best Actress in a Supporting Role', true],
+   ['BAFTA Awards', 'Best Original Screenplay', 'BAFTA Award for Best Original Screenplay', true], ['BAFTA Awards', 'Best Adapted Screenplay', 'BAFTA Award for Best Adapted Screenplay', true],
+   ['Cannes Film Festival', 'Jury Prize', 'Jury Prize (Cannes Film Festival)', false], ['Cannes Film Festival', 'Best Director', 'Cannes Film Festival Award for Best Director', true],
+   ['Cannes Film Festival', 'Best Actor', 'Cannes Film Festival Award for Best Actor', true], ['Cannes Film Festival', 'Best Actress', 'Cannes Film Festival Award for Best Actress', true],
+   ['Berlin International Film Festival', 'Silver Bear Grand Jury Prize', 'Silver Bear Grand Jury Prize', false],
+   ['Venice Film Festival', 'Grand Jury Prize', 'Grand Jury Prize (Venice Film Festival)', false], ['Venice Film Festival', 'Silver Lion', 'Silver Lion', true]]
+    .forEach(function (a) { P.push(a); });
 })();
