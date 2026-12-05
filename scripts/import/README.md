@@ -37,3 +37,20 @@ awards), plus full release dates and running times from the same sources where t
 1. `await ReelAwards.collect()`
 2. `await ReelAwardFilms.plan()` (about 10 minutes; `ReelAwardFilms.left` lists what was skipped and why)
 3. `await ReelAwardFilms.write()`
+
+### More awards (`wikipedia-awards-more.js`)
+
+Paste it after `wikipedia-awards.js`. It adds pages for Filmfare South, the Kerala, Karnataka and Tamil Nadu state awards,
+Nandi, Maharashtra, Filmfare Marathi, Screen, IFFI and IIFA director/actor/actress, and has the readers for pages that are
+lists or plain tables rather than wikitables. The global pages (Oscars, Golden Globes, BAFTA, Cannes, Venice, Berlin, TIFF,
+International Emmys, Asian Film Awards) use the ordinary table reader and are added the same way, with `[award, category, page, withPerson]`.
+`ReelAwards.collect(/regex on award name/)` reads only the matching awards.
+
+For films from any country run `ReelAwardFilms.plan({ global: true, wonOnly: true })`: languages are taken as Wikidata
+or the infobox give them, and only films that won something are created. Run `collect()` again afterwards so the other
+nominations of those films attach to them. `collect()` leaves out any year-and-category group with no winner (some pages do not mark winners, and a winner must
+not be saved as a nominee).
+`ReelAwardFilms.write(base)` takes the first `order` value to use for the new titles.
+
+A second pass over films the first pass left out: `plan({ loose: true, wonOnly: true })` falls back to the award's own language and the year in the article name, and still adds a film with no director or cast. A film with no release date is still left out.
+The global pages are in `wikipedia-awards-more.js`; read them with `collect(/Academy|Golden Globe|BAFTA|Cannes|Venice|Berlin|Toronto|Asian Film/)`.

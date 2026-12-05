@@ -25,6 +25,7 @@
   }
   var IL = ['Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Kannada', 'Bengali', 'Marathi', 'Punjabi', 'Gujarati', 'Odia', 'Assamese', 'Konkani', 'Bhojpuri', 'Tulu', 'Urdu', 'Hindustani', 'Rajasthani', 'Manipuri', 'Sanskrit', 'Kashmiri', 'Sindhi', 'Haryanvi', 'Chhattisgarhi', 'Khasi', 'Maithili', 'Garhwali', 'Mizo', 'Bodo', 'Kokborok', 'Santali'];
   var GENRES = /(drama|action|comedy|romance|romantic|thriller|crime|horror|musical|biographical|historical|period|war|family|fantasy|science fiction|mystery|adventure|sport|social|masala|political|coming-of-age|documentary|animated|children|psychological|satire|mythological|devotional|western|spy|heist|disaster|superhero|martial arts|teen|anthology|gangster|legal|survival|black comedy|parody)/i;
+  var REGION = { 'Kerala State Film Awards': 'Malayalam', 'Karnataka State Film Awards': 'Kannada', 'Tamil Nadu State Film Awards': 'Tamil', 'Nandi Awards': 'Telugu', 'Telangana Gaddar Film Awards': 'Telugu', 'Maharashtra State Film Awards': 'Marathi', 'Filmfare Awards Marathi': 'Marathi' };
   var norm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]/g, ''); };
   var slugify = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); };
   var bare = function (s) { return String(s || '').replace(/-(1[89]|20)\d\d$/, ''); };
@@ -47,13 +48,18 @@
     return o;
   }
   var F = window.ReelAwardFilms = { docs: [], left: [], films: {} };
-  F.plan = async function () {
+  // opts.global: films from any country (languages as Wikidata or the infobox give them, not just Indian ones).
+  // opts.loose: for a second pass over the films the first pass left out. Language falls back to the award's own language,
+  // the release year to the year in the article name, and a film with no director or cast is still added. A film with no date is still left out.
+  // opts.wonOnly: only films that won something in the rows given (nominees are attached later by ReelAwards.collect() and write()).
+  F.plan = async function (opts) {
+    opts = opts || {}; var GL = !!opts.global;
     var R = window.ReelAwards, I = window.ReelImport;
     if (!R || !R.misses.length) throw new Error('Run ReelAwards.collect() first');
     if (!I || !I._build) throw new Error('Paste wikidata-films.js first');
     F.docs = []; F.left = []; F.films = {}; F.dups = []; F.attach = [];
     // 1. one entry per Wikipedia film article, with every award row that names it
-    R.misses.filter(function (m) { return m.n === 0; }).forEach(function (m) {
+    R.misses.filter(function (m) { return m.n === 0 && (!opts.wonOnly || m.won); }).forEach(function (m) {
       if (!m.link || /index\.php|redlink|^#|:\/\//.test(m.link)) { F.left.push({ film: m.film, year: m.year, why: 'no Wikipedia article' }); return; }
       var f = F.films[m.link] = F.films[m.link] || { link: m.link, name: m.film, rows: [] };
       f.rows.push(m);
@@ -101,20 +107,23 @@
     films.forEach(function (x) {
       var f = x.f, o = x.o, ib = x.ib || {}, D = det[x.q] || { lang: [], genre: [], dir: [], music: [], cast: {}, dur: '' };
       var cy = Math.min.apply(null, f.rows.map(function (m) { return +m.year; }));
-      var d = o.d || (ib.year ? ib.year + '-01-01' : ''), left = function (why) { F.left.push({ film: f.name, year: String(cy), why: why }); };
+      var linkYear = (f.rows.map(function (m) { return (m.link.match(/\((\d{4})\b[^)]*film\)/) || [])[1]; }).filter(Boolean)[0]) || '';
+      var d = o.d || (ib.year ? ib.year + '-01-01' : '') || (opts.loose && linkYear ? linkYear + '-01-01' : ''), left = function (why) { F.left.push({ film: f.name, year: String(cy), why: why }); };
       if (!d) return left('no release date on Wikidata or Wikipedia');
       var ry = +d.slice(0, 4);
       if (ry > cy + 1 || ry < cy - 3) return left('release year ' + ry + ' does not fit the award year ' + cy + ' (probably a different film of the same name)');
-      var langs = D.lang.map(function (l) { return l.replace(/ language$/, ''); }).filter(function (l) { return IL.indexOf(l) >= 0; });
-      if (!langs.length) langs = (ib.langs || []).filter(function (l) { return IL.indexOf(l) >= 0; });
-      if (!langs.length) f.rows.some(function (m) { var g = (m.category.match(new RegExp('\\b(' + IL.join('|') + ')\\b')) || [])[1] || (/^(Filmfare|IIFA)/.test(m.award) ? 'Hindi' : ''); if (g) { langs = [g]; return true; } });
+      var okL = function (l) { return GL ? !!l : IL.indexOf(l) >= 0; };
+      var langs = D.lang.map(function (l) { return l.replace(/ language$/, ''); }).filter(okL);
+      if (!langs.length) langs = (ib.langs || []).filter(okL);
+      if (!langs.length && !GL) f.rows.some(function (m) { var g = (m.category.match(new RegExp('\\b(' + IL.join('|') + ')\\b')) || [])[1] || (/^(Filmfare|IIFA)/.test(m.award) ? 'Hindi' : ''); if (g) { langs = [g]; return true; } });
+      if (!langs.length && !GL) f.rows.some(function (m) { if (REGION[m.award]) { langs = [REGION[m.award]]; return true; } });
       langs = langs.map(function (l) { return l === 'Hindustani' ? 'Hindi' : l; });
       if (!langs.length) return left('language unknown');
       var dirs = D.dir.length ? D.dir : (ib.dir || []);
       if (!dirs.length) f.rows.some(function (m) { if (/Director/.test(m.category) && m.person) { dirs = [m.person]; return true; } });
       var cast = Object.keys(D.cast).sort(function (a, b) { return D.cast[b] - D.cast[a]; });
       if (cast.length < 2) cast = cast.concat((ib.cast || []).filter(function (n) { return cast.indexOf(n) < 0; }));
-      if (!dirs.length && !cast.length) return left('no director or cast on Wikidata or Wikipedia');
+      if (!dirs.length && !cast.length && !opts.loose) return left('no director or cast on Wikidata or Wikipedia');
       var title = f.page.replace(/_/g, ' ').replace(/\s*\([^)]*\)\s*$/, '').trim(), y = String(ry);
       if (have[norm(title) + '|' + y] || have[norm(o.t || title) + '|' + y]) { F.dups.push({ f: f, title: title, ry: ry }); return left('already on MoodnFlix'); }
       var slug = slugify(title) + '-' + y; if (!slug || ids[slug]) return left('already on MoodnFlix');
@@ -132,7 +141,7 @@
         genre: gen.length ? gen.join(', ').charAt(0).toUpperCase() + gen.join(', ').slice(1) : '',
         runtime: mins > 30 && mins < 400 ? Math.floor(mins / 60) + 'h ' + String(Math.round(mins % 60)).padStart(2, '0') + 'm' : '',
         director: dirs.slice(0, 2).join(', '), cast: c, videos: [], slugHistory: [], awards: aw, wikidata: x.q, imdb: o.imdb || '',
-        source: 'Wikidata and Wikipedia facts, added for award winners, ' + today, importedAt: nowIso };
+        source: 'Wikidata and Wikipedia facts, added for ' + (GL ? 'global award winners, ' : 'award winners, ') + today, importedAt: nowIso };
       F.docs.push({ id: slug, data: data });
     });
     // A film already on MoodnFlix (matched by title within a year) keeps its page; its award rows are added to it when exactly one title matches.
@@ -150,10 +159,10 @@
     return { toAdd: F.docs.length, awardEntries: F.docs.reduce(function (n, d) { return n + d.data.awards.length; }, 0), leftOut: F.left.length,
       sample: F.docs.slice(0, 5).map(function (d) { return d.data.title + ' (' + d.data.releaseDate.slice(0, 4) + ') ' + d.data.languages + ' · ' + d.data.awards.length + ' awards'; }) };
   };
-  F.write = async function () { // new titles (never overwritten), then the extra awards on titles already present
-    var db = await window.claude.use('db'), now = new Date().toISOString(), ok = 0, skip = 0, att = 0, fail = [];
-    async function one(m, n) { try { var s = await db.doc('movies/' + m.id).get(); if (s && s.exists) { skip++; return; } await db.doc('movies/' + m.id).set(Object.assign({}, m.data, { order: 100000 + n, updatedAt: now })); ok++; } catch (e) { fail.push(m.id + ': ' + (e && e.message)); } }
-    for (var i = 0; i < F.docs.length; i += 12) await Promise.all(F.docs.slice(i, i + 12).map(function (m, k) { return one(m, i + k); }));
+  F.write = async function (base) { // new titles (never overwritten), then the extra awards on titles already present; base = first `order` value
+    var db = await window.claude.use('db'), now = new Date().toISOString(), ok = 0, skip = 0, att = 0, fail = []; base = base || 100000;
+    async function one(m, n) { try { var s = await db.doc('movies/' + m.id).get(); if (s && s.exists) { skip++; return; } await db.doc('movies/' + m.id).set(Object.assign({}, m.data, { order: base + n, updatedAt: now })); ok++; } catch (e) { fail.push(m.id + ': ' + (e && e.message)); } }
+    for (var i = 0; i < F.docs.length; i += 12) { await Promise.all(F.docs.slice(i, i + 12).map(function (m, k) { return one(m, i + k); })); window.__fprog = (i + 12) + '/' + F.docs.length; }
     async function oneA(a) { try { var s = await db.doc('movies/' + a.id).get(); if (!s || !s.exists) throw new Error('missing'); var cur = Array.isArray(s.data().awards) ? s.data().awards : []; await db.doc('movies/' + a.id).update({ awards: cur.concat(a.aw), updatedAt: now }); att++; } catch (e) { fail.push(a.id + ': ' + (e && e.message)); } }
     for (var j = 0; j < F.attach.length; j += 12) await Promise.all(F.attach.slice(j, j + 12).map(oneA));
     return { created: ok, skippedExisting: skip, awardsAttachedToExisting: att, failed: fail };

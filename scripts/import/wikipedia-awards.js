@@ -34,7 +34,7 @@
      ['SIIMA', 'Best Actress (' + l + ')', 'SIIMA Award for Best Actress – ' + l, true]]; })));
 
   function norm(t) {
-    return String(t || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\(.*?\)/g, ' ').replace(/&/g, ' and ')
+    return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)/g, ' ').replace(/&/g, ' and ')
       .replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
   }
   // A wikitable as a grid, rowspans and colspans filled in: grid[r][c] = { td, row }.
@@ -107,21 +107,29 @@
     });
     return rows;
   }
-  async function wiki(page) {
-    var r = await fetch(API + 'action=parse&prop=text&page=' + encodeURIComponent(page)).then(function (x) { return x.json(); });
-    return r && r.parse ? r.parse.text['*'] : null;
+  async function wiki(page) { // Wikipedia answers 429 when pushed; wait and try again
+    for (var k = 0; k < 6; k++) {
+      var res = await fetch(API + 'action=parse&prop=text&page=' + encodeURIComponent(page));
+      if (res.status === 429) { await new Promise(function (r) { setTimeout(r, 1500 * (k + 1)); }); continue; }
+      var r = await res.json(); return r && r.parse ? r.parse.text['*'] : null;
+    }
+    return null;
   }
   var R = window.ReelAwards = { rows: [], misses: [], pages: {} };
-  R.collect = async function () {
+  // For scripts that add pages (wikipedia-awards-more.js): the page list, the table reader and the page fetcher.
+  R.PAGES = PAGES; R.parsePage = parsePage; R.wiki = wiki; R.norm = norm;
+  R.collect = async function (only) { // only: a regex on the award name, to read just those awards
     var cat = await fetch(window.RS_CAT || '/catalogue.json').then(function (x) { return x.json(); });
     var movies = cat.movies.filter(function (m) { return m.data && m.data.title; });
     var byName = {};
     movies.forEach(function (m) { [m.data.title].concat(m.data.aka || []).forEach(function (t) { var k = norm(t); if (k) (byName[k] = byName[k] || []).push(m); }); });
     R.rows = []; R.misses = []; R.pages = {};
     for (var i = 0; i < PAGES.length; i++) {
-      var p = PAGES[i], html = await wiki(p[2]);
+      var p = PAGES[i]; if (only && !only.test(p[0])) continue;
+      var html = await wiki(p[2]);
       if (!html) { R.pages[p[2]] = 'missing'; continue; }
-      var rows = parsePage(html, p[3], p[0] === 'National Film Awards'); R.pages[p[2]] = rows.length;
+      // A page entry may carry its own reader as a fifth item (for pages that are lists, not tables).
+      var rows = p[4] ? p[4](html) : parsePage(html, p[3], p[0] === 'National Film Awards'); R.pages[p[2]] = rows.length;
       rows.forEach(function (r) {
         var Y = +r.year, ly = (r.link.match(/\((\d{4})[^)]*film\)/) || [])[1];
         var cands = (byName[norm(r.film)] || byName[norm(r.link)] || []).filter(function (m) {
@@ -136,6 +144,12 @@
         R.rows.push({ id: cands[0].id, title: cands[0].data.title, e: e, src: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p[2].replace(/ /g, '_')) });
       });
     }
+    // Some pages do not mark winners. A year-and-category group with no winner at all cannot be told from nominees, and a
+    // winner must never be saved as a nominee, so leave those groups out.
+    var gk = function (a, c, y) { return a + '|' + c + '|' + y; }, has = {};
+    R.rows.forEach(function (r) { if (r.e.result === 'Won') has[gk(r.e.award, r.e.category, r.e.year)] = 1; });
+    R.misses.forEach(function (m) { if (m.won) has[gk(m.award, m.category, m.year)] = 1; });
+    R.rows = R.rows.filter(function (r) { return has[gk(r.e.award, r.e.category, r.e.year)]; });
     return R.summary();
   };
   R.summary = function () {
