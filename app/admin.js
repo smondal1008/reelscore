@@ -1400,6 +1400,7 @@ window.ReelAdmin = function (env) {
     ['coming', 'Coming soon', 'auto', 'coming', ''],
     ['recentott', 'Released recently on OTT', 'auto', '', ''],
     ['genres', 'Genres', 'auto', '', 'Genre tiles'],
+    ['awards', 'Awards', 'auto', '', 'Award tiles (awards that have titles)'],
     ['streaming', 'Streaming this year', 'auto', 'ott', ''],
     ['tv', 'TV shows', 'auto', '', ''],
     ['tvpromos', 'New TV promotionals', 'auto', 'tvpromos', ''],
@@ -2027,6 +2028,7 @@ window.ReelAdmin = function (env) {
   // js/genres.js holds the built-in phrases; settings/genres.phrases keeps only the genres whose phrases differ from
   // them. The site's search reads the doc live, so a saved phrase works straight away. Visitors' searches that matched
   // no title, person or genre are logged (text, where, when) for review here; entries over 90 days old are cleared.
+  var genArt = {};
   var genMode = false, genSaved = {}, genLoaded = false, genDraft = null, genWriting = false, genTry = '', genAdded = {};
   var missDocs = [], missLoaded = false, missErr = '', missCleaned = false;
   var MISS_DAYS = 90;
@@ -2063,7 +2065,7 @@ window.ReelAdmin = function (env) {
     var phrases = {};
     GEN.ALL.forEach(function (g) { var t = genTidy(genDraft[g]); if (t !== genTidy(GEN.BUILTIN[g] || '')) phrases[g] = t; });
     genWriting = true; renderGenres();
-    db.doc('settings/genres').set({ phrases: phrases, updatedAt: new Date().toISOString() }).then(function () {
+    db.doc('settings/genres').set({ phrases: phrases, updatedAt: new Date().toISOString() }, { merge: true }).then(function () {
       genWriting = false; genSaved = phrases; genDraft = null; genApply();
       var ids = []; Object.keys(genAdded).forEach(function (q) { ids = ids.concat(genAdded[q]); }); genAdded = {};
       ids.forEach(function (id) { db.doc('searchMisses/' + id).delete().catch(function () {}); });
@@ -2090,6 +2092,25 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'Search' }), h('h1', { text: 'Genres' })])]),
       h('div', { class: 'note', text: 'The phrases people can type in search to find a genre: “courtroom drama” finds Legal, “paisa vasool” finds Masala. Separate phrases with commas. Saved phrases reach the site’s search straight away, with no deploy. Visitors browse by the 12 top genres; finer genres are found through search and their “See all” links.' }),
       h('div', { style: 'margin-top:12px' }, [acts])]));
+    // Tile pictures: the backdrop behind each genre tile on the home page. Automatic picks the most popular title in the
+    // genre that has a banner (never the same title on two tiles); choosing one here saves straight away.
+    main.appendChild(h('section', { class: 'card' }, [h('h2', { text: 'Tile pictures' }),
+      h('div', { class: 'note', text: 'The backdrop behind each genre tile on the home page, shown black-and-white and tinted with the genre colour. Automatic uses the most popular title in the genre that has a banner. Picking a title here saves straight away.' }),
+      h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:12px' }, GEN.TOP.map(function (g) {
+        var opts = movies.filter(function (m) { return m.data && m.data.bannerUrl && GEN.tops(m.data.genre).indexOf(g) !== -1; })
+          .sort(function (a, b) { return String(b.data.releaseDate || '').localeCompare(String(a.data.releaseDate || '')); }).slice(0, 60);
+        var cur = genArt[g] || '';
+        if (cur && !opts.some(function (m) { return m.id === cur; })) { var cm = movies.find(function (m) { return m.id === cur; }); if (cm) opts.unshift(cm); }
+        var sel = h('select', { class: 'in', id: 'gart-' + g.replace(/\W/g, ''), disabled: !canWrite }, [h('option', { value: '', text: 'Automatic' })].concat(opts.map(function (m) {
+          return h('option', { value: m.id, selected: m.id === cur, text: m.data.title + (m.data.releaseDate ? ' (' + String(m.data.releaseDate).slice(0, 4) + ')' : '') });
+        })));
+        sel.addEventListener('change', function () {
+          var art = Object.assign({}, genArt); if (sel.value) art[g] = sel.value; else delete art[g];
+          db.doc('settings/genres').set({ art: art, updatedAt: new Date().toISOString() }, { merge: true }).then(function () { genArt = art; setStatus(g + ': ' + (sel.value ? 'picture chosen' : 'back to automatic') + '. The home page uses it now.'); })
+            .catch(function (e) { setStatus('Couldn’t save' + (e && e.message ? ': ' + e.message : '') + '.'); });
+        });
+        return h('div', {}, [h('label', { class: 'l', for: sel.id, text: g }), sel]);
+      }))]));
     // Try a search
     var tryIn = h('input', { class: 'in', id: 'genTry', type: 'search', placeholder: 'e.g. rom-com in tamil', autocomplete: 'off' }); tryIn.value = genTry;
     var tryOut = h('div', { class: 'note', style: 'margin-top:6px', role: 'status' });
@@ -5479,7 +5500,7 @@ window.ReelAdmin = function (env) {
   }, function () { newsLoaded = true; newsErr = 'Stories can’t be read yet. Publish the latest firestore.rules in the Firebase console (Firestore › Rules).'; newsCountEl(); if (newsMode) renderNews(); });
   db.doc('settings/genres').onSnapshot(function (snap) {
     if (genWriting) return;
-    var d = snap.exists ? snap.data() : {}; genSaved = d && typeof d.phrases === 'object' ? d.phrases : {}; genLoaded = true;
+    var d = snap.exists ? snap.data() : {}; genSaved = d && typeof d.phrases === 'object' ? d.phrases : {}; genArt = d && d.art && typeof d.art === 'object' ? d.art : {}; genLoaded = true;
     if (!genDraft) { genApply(); if (genMode) renderGenres(); }
   }, function () { genLoaded = true; });
   db.collection('searchMisses').orderBy('at', 'desc').limit(2000).onSnapshot(function (snap) {

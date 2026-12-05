@@ -318,7 +318,7 @@ function pinFirst(list, ids) {
 
 // The home page's row order, hidden rows and the admin's own categories (settings/layout, Admin › Home page › Categories).
 // Same rules as app/main.js cleanLayout: built-in rows keep their keys, a category is 'c:<id>' and gets a page at /category/<slug>.
-const HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+const HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
 const catSlug = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 function cleanLayout(d) {
   d = d || {};
@@ -462,7 +462,7 @@ const HERO_JS = "(function(){try{var e=document.getElementById('rs-seed');if(!e)
   "var bg=function(sel,u){var el=document.querySelector(sel);if(el&&/^https:\\/\\//.test(u||''))el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
   "if(b){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320));p(bu,true);bg(k==='home'?'.fh.rs-static':'.tp.rs-static',bu);}" +
   "if(q&&k==='title'){var qu=c(q,480);p(qu,!b);bg('.tp.rs-static .poster',qu);}}catch(x){}})();";
-const MINIFY = ['app/main.js', 'app/admin.js', 'app/about.js', 'js/claude-shim.js', 'js/ga.js', 'js/clarity.js', 'js/genres.js', 'js/firebase-adapter.js', 'firebase-config.js', 'app/app.css', 'app/admin.css'];
+const MINIFY = ['app/main.js', 'app/admin.js', 'app/about.js', 'js/claude-shim.js', 'js/ga.js', 'js/clarity.js', 'js/genres.js', 'js/awards.js', 'js/firebase-adapter.js', 'firebase-config.js', 'app/app.css', 'app/admin.css'];
 async function minifyAssets() {
   let esbuild; try { esbuild = await import('esbuild'); } catch (e) { console.warn('[seo] esbuild not installed: scripts and styles left unminified'); return; }
   let before = 0, after = 0;
@@ -1292,6 +1292,37 @@ async function main() {
     sitemap.push({ loc: '/genre/' + slug, pri: '0.7' });
   }
 
+  // Award pages: /awards and /awards/<slug> (same grouping as app/main.js awardIndex, award names read by js/awards.js).
+  // Only awards with at least one title get a page here; the app still opens the others (with "No titles yet").
+  {
+    const AWD = (() => { const ctx = { module: { exports: {} } }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/awards.js'), 'utf8'), ctx); return ctx.module.exports; })();
+    const byAw = {};
+    movies.forEach(m => AWD.entries(m.data).forEach(e => { (byAw[e.a.slug] = byAw[e.a.slug] || []).push({ m, e }); }));
+    const withT = AWD.LIST.filter(a => byAw[a.slug]);
+    let hubBody = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Awards</nav><h1>Film awards</h1><p>Indian and global film awards, with the winners and nominees on MoodnFlix.</p>';
+    AWD.GROUPS.forEach(([g, label]) => { const l = withT.filter(a => a.group === g); if (l.length) hubBody += '<h2>' + esc(label) + '</h2><ul>' + l.map(a => '<li><a href="/awards/' + a.slug + '">' + esc(a.name) + '</a> <span class="note">' + esc(a.tag) + '</span></li>').join('') + '</ul>'; });
+    if (withT.length) {
+      writeHub('awards.html', { title: 'Film Awards: Indian & Global Winners | MoodnFlix', description: 'National Film Awards, Filmfare, IIFA, SIIMA, state awards and the Oscars: winners and nominees among Indian movies and series on MoodnFlix.', canonical: '/awards', ogPath: '/awards', route: 'awards', body: hubBody,
+        jsonld: [crumbLd(['Home', '/'], ['Awards', '/awards'])] });
+      sitemap.push({ loc: '/awards', pri: '0.6' });
+    }
+    for (const a of withT) {
+      const rows = byAw[a.slug], years = {}; rows.forEach(r => { (years[r.e.year || 'Year not known'] = years[r.e.year || 'Year not known'] || []).push(r); });
+      const ys = Object.keys(years).sort((x, y) => y.localeCompare(x)), url = '/awards/' + a.slug;
+      const wins = rows.filter(r => r.e.won).length;
+      const desc = a.name + ' winners and nominees on MoodnFlix: ' + wins + ' win' + (wins === 1 ? '' : 's') + ' across ' + ys.length + ' year' + (ys.length === 1 ? '' : 's') + ', each linked to the film. ' + a.about;
+      let body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/awards">Awards</a> › ' + esc(a.short) + '</nav><h1>' + esc(a.name) + '</h1><p>' + esc(a.about) + '</p>';
+      ys.forEach(y => {
+        const l = years[y].slice().sort((p, q) => (q.e.won ? 1 : 0) - (p.e.won ? 1 : 0));
+        body += '<h2>' + esc(y) + '</h2><ul>' + l.map(r => '<li>' + esc(r.e.category || 'Award') + ': ' + tLink(r.m) + (r.e.person ? ' <span class="note">' + esc(r.e.person) + '</span>' : '') + ' <span class="note">' + (r.e.won ? 'Won' : 'Nominated') + '</span></li>').join('') + '</ul>';
+      });
+      writeHub('awards/' + a.slug + '.html', { title: clip(a.name + ' Winners & Nominees | MoodnFlix', 70), description: clip(desc, 158), canonical: url, ogPath: url, route: 'awards', body,
+        jsonld: [crumbLd(['Home', '/'], ['Awards', '/awards'], [a.short, url])] });
+      sitemap.push({ loc: url, lastmod: pageDate(url, desc + '\n' + body), pri: '0.6' });
+    }
+    console.log('[seo] award pages: ' + withT.length + ' (' + Object.values(byAw).reduce((t, l) => t + l.length, 0) + ' entries)');
+  }
+
   // Year landing pages: /year/<yyyy>, movies only, most popular first (same rule as app/main.js popularityOf).
   const byYear = {};
   movies.forEach(m => { if (isTv(m.data)) return; const y = String(m.data.releaseDate || '').slice(0, 4); if (/^\d{4}$/.test(y)) (byYear[y] = byYear[y] || []).push(m); });
@@ -1774,7 +1805,7 @@ async function main() {
   const crypto = await import('node:crypto');
   await minifyAssets();
   const hashed = {};
-  for (const rel of ['app/app.css', 'app/about.js', 'app/main.js', 'js/claude-shim.js', 'js/ga.js', 'js/clarity.js', 'js/genres.js', 'js/firebase-adapter.js', 'firebase-config.js', 'catalogue.json', 'catalogue-core.json', 'catalogue-older.json']) {
+  for (const rel of ['app/app.css', 'app/about.js', 'app/main.js', 'js/claude-shim.js', 'js/ga.js', 'js/clarity.js', 'js/genres.js', 'js/awards.js', 'js/firebase-adapter.js', 'firebase-config.js', 'catalogue.json', 'catalogue-core.json', 'catalogue-older.json']) {
     const buf = fs.readFileSync(path.join(OUT, rel)), h8 = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
     const base = path.basename(rel).replace(/\.(\w+)$/, '.' + h8 + '.$1');
     write('assets/' + base, buf); hashed['/' + rel] = '/assets/' + base;

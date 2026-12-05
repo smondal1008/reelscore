@@ -936,6 +936,8 @@
       S.gen.genre = S.param; S.gen.lang = gq.get('lang') || ''; S.gen.page = qPage();
     }
     else if ((mm = path.match(/^\/category\/([a-z0-9-]+)$/))) { S.route = 'category'; S.param = mm[1]; }
+    else if (path === '/awards') { S.route = 'awards'; S.param = null; }
+    else if ((mm = path.match(/^\/awards\/([a-z0-9-]+)$/)) && (window.RS_AWARDS || { BY: {} }).BY[mm[1]]) { if (S.param !== mm[1]) S.awYear = ''; S.route = 'awards'; S.param = mm[1]; }
     else if ((mm = path.match(/^\/year\/(\d{4})$/)) && +mm[1] >= 1900 && +mm[1] <= new Date().getFullYear() + 2) {
       S.route = 'year'; S.param = mm[1];
       S.yr.year = mm[1]; S.yr.lang = new URLSearchParams(location.search).get('lang') || ''; S.yr.page = qPage();
@@ -970,6 +972,7 @@
     else if (S.route === 'people') document.title = PEOPLE_TITLE;
     else if (S.route === 'genre') document.title = genreTitle(genreBySlug(S.param));
     else if (S.route === 'year') document.title = yearTitle(S.param);
+    else if (S.route === 'awards') document.title = awardsTitle(S.param ? AW.BY[S.param] : null);
     else if (S.route === 'category') document.title = catPageTitle(homeLayout().bySlug[S.param]);
     else if (S.route === 'vids') document.title = VID_PAGES[S.param].t;
     else if (S.route === 'notfound') document.title = 'Page not found | MoodnFlix';
@@ -1134,6 +1137,7 @@
     else if (S.route === 'people') drawPeople();
     else if (S.route === 'genre') drawGenre();
     else if (S.route === 'year') drawYear();
+    else if (S.route === 'awards') drawAwards();
     else if (S.route === 'category') drawCategory();
     else if (S.route === 'vids') drawVids();
     else if (S.route === 'video') drawVideo();
@@ -2180,6 +2184,7 @@
       'coming': function () { return lazySection(function () { return rowSection('Coming soon', pinFirst(withDate(homeSection('Coming soon'), 'Coming soon').sort(function (a, b) { return (a.data.releaseDate || '9999').localeCompare(b.data.releaseDate || '9999'); }), rowPins('Coming soon')), { dateBadge: true, upIcons: true, max: 24 }, seeAll('/browse/movies-coming-soon')); }, 6); },
       'recentott': function () { return lazySection(function () { return recentOttSection(); }, 15); },
       'genres': function () { return lazySection(function () { return genreSection(); }, 8); },
+      'awards': function () { return lazySection(function () { return awardsSection(); }, 'awards'); },
       'streaming': function () { return lazySection(function () { return rowSection('Streaming this year', streamingYearList(), { max: HOME_MAX, ottNew: true, ottMeta: streamingYearMeta, stream: true, seen3: true }, allStreamingLink()); }, 9); },
       'tv': function () { return lazySection(function () { return rowSection('TV shows', homeSection('TV shows'), maxOpts(HOME_MAX), seeAll('/browse/tv-shows')); }, 10); },
       'tvpromos': function () { return lazySection(function () { return tvPromoSection(); }, 11); },
@@ -2200,7 +2205,7 @@
   // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
   // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
   // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
-  var HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  var HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
   function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
   // New this week: films that opened in cinemas, and films that landed on a streaming service, in the last 7 days
   // (10 if a week is thin), newest first. A film counts on whichever of the two dates falls in the window.
@@ -3828,22 +3833,148 @@
     ]);
   }
   // Genre tiles on the home page; each opens Browse filtered to that genre (and the nav language, if set).
+  // Each tile shows a backdrop from our catalogue, black-and-white and tinted with the genre's colour: by default the most
+  // popular title in that genre with a banner, never the same title on two tiles; Admin › Home page › Genres can pick one.
   var GENRE_COL = { Action: ['#1F5F86', '#2E86AB'], Comedy: ['#5B2A86', '#7B3FB0'], Drama: ['#6A4A2E', '#8C6A48'], Thriller: ['#2B2F3D', '#4A5068'], Horror: ['#5A1A1F', '#8A2A30'], Romance: ['#8A2650', '#B3406E'], Family: ['#2F6B3A', '#4C8F45'], Animated: ['#1F6E6A', '#2E918B'], Biopic: ['#7A4A12', '#A8661E'], Mythological: ['#6B3A10', '#9A5A18'], War: ['#3D4A2A', '#5B6B3C'], 'Sci-fi': ['#22306E', '#3A4BA0'] };
+  function genreArt(tiles) {
+    var key = S.movies.length + ':' + JSON.stringify(S.genreArt || {});
+    if (S.genreArtCk && S.genreArtCk.key === key) return S.genreArtCk.pick;
+    var pop = popularityOf(S.movies.filter(function (m) { return safeUrl(m.data.bannerUrl) && m.data.published !== false; }));
+    var used = {}, pick = {}, chosen = S.genreArt || {};
+    tiles.forEach(function (x) { var id = chosen[x[0]]; if (id && S.byId[id] && safeUrl(S.byId[id].data.bannerUrl)) { pick[x[0]] = S.byId[id]; used[id] = 1; } });
+    tiles.forEach(function (x) {
+      if (pick[x[0]]) return;
+      var best = null;
+      S.movies.forEach(function (m) {
+        if (pop[m.id] === undefined || used[m.id] || genreTags(m.data).indexOf(x[0]) === -1) return;
+        if (!best || pop[m.id] > pop[best.id]) best = m;
+      });
+      if (best) { pick[x[0]] = best; used[best.id] = 1; }
+    });
+    S.genreArtCk = { key: key, pick: pick };
+    return pick;
+  }
   function genreSection() {
     var tiles = GENRES.map(function (g) {
       var n = S.movies.filter(function (m) { return genreTags(m.data).indexOf(g) !== -1; }).length;
       return [g, n];
     }).filter(function (x) { return x[1] >= 3; });
     if (tiles.length < 3) return null;
+    var pics = genreArt(tiles), more = tiles.length > 8;
     return h('section', { class: 'sect', 'aria-label': 'Genres' }, [
       h('div', { class: 'sect-h' }, [h('h2', { text: 'Genres' }), h('span', { class: 'sub' }, [h('a', { href: '/browse', text: 'Browse all' })])]),
-      h('div', { class: 'rowx gtiles' }, tiles.map(function (x) {
-        var c = GENRE_COL[x[0]] || ['#2B2F3D', '#4A5068'];
-        return h('a', { class: 'gtile', href: genreUrl(x[0]), style: '--g1:' + c[0] + ';--g2:' + c[1], 'aria-label': x[0] + (seeN() ? ', ' + x[1] + ' titles' : '') }, [
+      h('div', { class: 'gtgrid' + (more ? ' clip' : '') }, tiles.map(function (x) {
+        var c = GENRE_COL[x[0]] || ['#2B2F3D', '#4A5068'], m = pics[x[0]], bg = m ? artUrl(m, 'banner', 640) : '';
+        return h('a', { class: 'gt', href: genreUrl(x[0]), style: '--g1:' + c[0] + ';--g2:' + c[1], 'aria-label': x[0] + (seeN() ? ', ' + x[1] + ' titles' : '') }, [
+          bg ? h('span', { class: 'gt-img', 'data-bg': bg, 'aria-hidden': 'true' }) : null,
+          h('span', { class: 'gt-tint', 'aria-hidden': 'true' }),
           h('span', { class: 'gn', text: x[0] }), seeN() ? h('span', { class: 'gc', 'aria-hidden': 'true', text: x[1] + ' titles' }) : null
         ]);
-      }))
+      })),
+      more ? h('div', { class: 'gtmore' }, [h('button', { type: 'button', class: 'btn small ghost', text: 'All ' + tiles.length + ' genres', on: { click: function (e) {
+        var g = e.currentTarget.parentNode.previousSibling; g.classList.remove('clip'); e.currentTarget.parentNode.remove();
+      } } })]) : null
     ]);
+  }
+  // Awards on the home page: one tile per award that has titles on MoodnFlix, filtered by chips (Hindi, South, other
+  // regional languages, global). A tile opens /awards/<slug>. Our own lettering and colours (js/awards.js), no logos.
+  var AW = window.RS_AWARDS || { LIST: [], BY: {}, entries: function () { return []; }, match: function () { return null; } };
+  function awardIndex() {
+    if (S.awIdx && S.awIdx.n === S.movies.length && S.awIdx.v === S.awVer) return S.awIdx;
+    var by = {};
+    S.movies.forEach(function (m) {
+      if (m.data.published === false) return;
+      AW.entries(m.data).forEach(function (e) { var b = by[e.a.slug] || (by[e.a.slug] = { titles: {}, rows: [] }); b.titles[m.id] = 1; b.rows.push({ m: m, e: e }); });
+    });
+    Object.keys(by).forEach(function (k) { by[k].n = Object.keys(by[k].titles).length; });
+    S.awIdx = { n: S.movies.length, v: S.awVer, by: by };
+    return S.awIdx;
+  }
+  var AW_CHIPS = [['', 'All'], ['hindi', 'Hindi'], ['south', 'South'], ['regional', 'Other regional'], ['global', 'Global']];
+  function awKind(a) { return a.group === 'global' ? 'global' : a.group === 'india' ? 'hindi' : /south|telugu|tamil|kannada|malayalam/i.test(a.tag) ? 'south' : 'regional'; }
+  function awardTile(a, n, big) {
+    var name = a.short, long = name.length > 14 || name.split(' ').some(function (w) { return w.length > 9; });
+    return h('a', { class: 'awt' + (big ? ' awbig' : ''), href: '/awards/' + a.slug, style: '--a1:' + a.c[0] + ';--a2:' + a.c[1] + ';--ink:' + a.c[2], 'aria-label': a.name + (seeN() && n ? ', ' + n + ' titles' : '') }, [
+      h('span', { class: 'awcard' }, [
+        h('span', { class: 'awtag', text: a.tag }),
+        h('span', {}, [h('span', { class: 'awn' + (long ? ' long' : ''), text: name }), h('span', { class: 'aws', text: a.sub })])
+      ]),
+      big ? null : h('span', { class: 'awl', text: a.short })
+    ]);
+  }
+  function awardsSection() {
+    var idx = awardIndex(), list = AW.LIST.filter(function (a) { return idx.by[a.slug]; });
+    if (!list.length) return null;
+    var f = S.awChip || '', show = list.filter(function (a) { return !f || awKind(a) === f; });
+    var kinds = {}; list.forEach(function (a) { kinds[awKind(a)] = 1; });
+    var chips = AW_CHIPS.filter(function (c) { return !c[0] || kinds[c[0]]; });
+    var sec = h('section', { class: 'sect awsect', 'aria-label': 'Awards' }, [
+      h('div', { class: 'sect-h' }, [h('h2', { text: 'Awards' }), h('span', { class: 'sub' }, [h('a', { href: '/awards', text: 'See all awards' })])]),
+      chips.length > 2 ? h('div', { class: 'chips awchips', role: 'group', 'aria-label': 'Show awards' }, chips.map(function (c) {
+        return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(f === c[0]), text: c[1], on: { click: function () {
+          S.awChip = c[0]; var ns = awardsSection(); if (ns) sec.replaceWith(ns);
+        } } });
+      })) : null,
+      h('div', { class: 'rowx awrow' }, show.map(function (a) { return awardTile(a, idx.by[a.slug].n); }))
+    ]);
+    return sec;
+  }
+  // ---------- Awards pages: /awards (every award, grouped) and /awards/<slug> (winners and nominees by year) ----------
+  // Built from the titles' Awards fields (js/awards.js reads the award names). Pre-rendered by scripts/build.mjs for search.
+  function awardsTitle(a) { return a ? a.name + ' Winners & Nominees | MoodnFlix' : 'Film Awards: Indian & Global Winners | MoodnFlix'; }
+  function drawAwards() {
+    var v = $('view-awards');
+    if (!S.loaded && v.querySelector('[data-prerendered]')) return;
+    v.innerHTML = '';
+    var w = h('div', { class: 'wrapx awpage' }); v.appendChild(w);
+    var idx = S.loaded ? awardIndex() : { by: {} }, a = S.param ? AW.BY[S.param] : null;
+    if (!a) {
+      w.appendChild(h('nav', { class: 'gcrumbs', 'aria-label': 'Breadcrumb' }, [h('a', { href: '/', text: 'Home' }), ' › Awards']));
+      w.appendChild(h('h1', { class: 'awh1', text: 'Awards' }));
+      w.appendChild(h('p', { class: 'sub', text: 'Indian and global film awards, with the winners and nominees on MoodnFlix. Pick an award to see them year by year.' }));
+      AW.GROUPS.forEach(function (g) {
+        var list = AW.LIST.filter(function (x) { return x.group === g[0]; });
+        w.appendChild(h('h2', { class: 'awgh', text: g[1] }));
+        w.appendChild(h('div', { class: 'awgrid' }, list.map(function (x) {
+          var b = idx.by[x.slug], t = awardTile(x, b ? b.n : 0);
+          if (!b && S.loaded) { t.classList.add('none'); t.appendChild(h('span', { class: 'note', text: 'No titles yet' })); }
+          return t;
+        })));
+      });
+      v.appendChild(footer());
+      return;
+    }
+    w.appendChild(h('nav', { class: 'gcrumbs', 'aria-label': 'Breadcrumb' }, [h('a', { href: '/', text: 'Home' }), ' › ', h('a', { href: '/awards', text: 'Awards' }), ' › ', a.short]));
+    var top = h('div', { class: 'awtop' }, [awardTile(a, 0, true), h('div', {}, [h('h1', { class: 'awh1', text: a.name }), h('p', { class: 'sub', text: a.about })])]);
+    w.appendChild(top);
+    if (!S.loaded) { w.appendChild(h('div', { class: 'note', text: 'Loading…' })); return; }
+    var b = idx.by[a.slug];
+    if (!b) { w.appendChild(h('div', { class: 'empty', text: 'No titles on MoodnFlix have this award yet.' })); v.appendChild(footer()); return; }
+    var years = {}; b.rows.forEach(function (r) { var y = r.e.year || 'Year not known'; (years[y] = years[y] || []).push(r); });
+    var ys = Object.keys(years).sort(function (x, y) { return y.localeCompare(x); });
+    var cur = S.awYear && years[S.awYear] ? S.awYear : ys[0];
+    if (ys.length > 1) w.appendChild(h('div', { class: 'chips awchips awyears', role: 'group', 'aria-label': 'Year' }, ys.map(function (y) {
+      return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(y === cur), text: y, on: { click: function () { S.awYear = y; drawAwards(); } } });
+    })));
+    // Winners first, then nominees; within each, the order categories usually come in.
+    var CAT_ORDER = [/best (feature )?film|best picture|golden lotus|palme|golden (lion|bear)/i, /direct/i, /actor|leading role.*male|male/i, /actress|female/i];
+    var rank = function (c) { for (var i = 0; i < CAT_ORDER.length; i++) if (CAT_ORDER[i].test(c)) return i; return 9; };
+    var rows = years[cur].slice().sort(function (x, y) { return (y.e.won ? 1 : 0) - (x.e.won ? 1 : 0) || rank(x.e.category) - rank(y.e.category) || x.e.category.localeCompare(y.e.category); });
+    w.appendChild(h('div', { class: 'awlist' }, rows.map(function (r) {
+      var m = r.m, pa = artLazy(m, 'poster', 200);
+      return h('a', { class: 'awrow2', href: movieUrl(m) }, [
+        h('span', { class: 'awpo art', style: pa.style, 'data-bg': pa.bg, 'aria-hidden': 'true' }),
+        h('span', { class: 'awinfo' }, [
+          r.e.category ? h('span', { class: 'awcat', text: r.e.category }) : null,
+          h('span', { class: 'awtt', text: m.data.title }),
+          r.e.person ? h('span', { class: 'awpp', text: r.e.person }) : null,
+          h('span', { class: r.e.won ? 'awwon' : 'awnom', text: r.e.won ? 'WON' : 'NOMINATED' })
+        ])
+      ]);
+    })));
+    var others = AW.LIST.filter(function (x) { return x.slug !== a.slug && idx.by[x.slug]; });
+    if (others.length) { w.appendChild(h('h2', { class: 'awgh', text: 'Other awards' })); w.appendChild(h('div', { class: 'rowx awrow', style: 'padding-left:0;padding-right:0' }, others.map(function (x) { return awardTile(x, idx.by[x.slug].n); }))); }
+    v.appendChild(footer());
   }
   var LANG_AB = { hindi: 'Hin', english: 'Eng', telugu: 'Tel', tamil: 'Tam', kannada: 'Kan', malayalam: 'Mal', bengali: 'Ben', marathi: 'Mar', punjabi: 'Pun' };
   function langShort(d) {
@@ -5815,7 +5946,7 @@
       h('ul', { class: 'awards' }, items.map(function (a) {
         var w = /^won/i.test(a.result || '');
         return h('li', {}, [h('span', { class: 'adot' + (w ? ' w' : ''), 'aria-hidden': 'true' }), h('span', {}, [
-          h('b', { text: String(a.award).trim() + (a.year ? ' ' + String(a.year).trim() : '') }), a.category ? ' · ' + String(a.category).trim() : '',
+          (function () { var t = String(a.award).trim() + (a.year ? ' ' + String(a.year).trim() : ''), k = AW.match(a.award); return k ? h('a', { href: '/awards/' + k.slug, class: 'awlink' }, [h('b', { text: t })]) : h('b', { text: t }); })(), a.category ? ' · ' + String(a.category).trim() : '',
           h('span', { class: 'note', style: 'display:block', text: [w ? 'Won' : 'Nominated', String(a.person || '').trim()].filter(Boolean).join(' · ') })])]);
       }))
     ]);
@@ -8145,6 +8276,8 @@
     db.doc('settings/genres').onSnapshot(function (snap) {
       var d = snap.exists ? snap.data() : {};
       if (GEN.setPhrases) GEN.setPhrases(d && typeof d.phrases === 'object' ? d.phrases : {});
+      var art = d && d.art && typeof d.art === 'object' ? d.art : {};
+      if (JSON.stringify(art) !== JSON.stringify(S.genreArt || {})) { S.genreArt = art; if (S.route === 'home' && S.loaded) render(); }
     }, function () {});
     db.doc('settings/home').onSnapshot(function (snap) {
       var d = snap.exists ? snap.data() : {};
