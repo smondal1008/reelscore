@@ -710,12 +710,16 @@ async function main() {
   const movieById = new Map(movies.map(x => [x.id, x]));
   const tLink = m => thinT(Object.assign({ __id: m.id }, m.data)) ? esc(m.data.title) : '<a href="' + movieUrl(m) + '">' + esc(m.data.title) + '</a>';
   const richCount = slug => new Set((credits[slug] || []).filter(c => richTitle(c.m.data)).map(c => c.m.id)).size;
+  // Credit-parsing leftovers that are headings, not people: never indexed, whatever their title count.
+  const NOT_PEOPLE = new Set(['infobox', 'additional-cinematography']);
   const indexedPerson = slug => {
+    if (NOT_PEOPLE.has(slug)) return false;
     const st = people[slug] || {};
     const r = richCount(slug);
     return !!st.bio || (!!safeUrl(st.photoUrl) && r >= PERSON_PHOTO) || r >= PERSON_TITLES;
   };
   const personWhy = slug => { const st = people[slug] || {}, r = richCount(slug), ph = !!safeUrl(st.photoUrl);
+    if (NOT_PEOPLE.has(slug)) return 'Not a person (credit-parsing leftover)';
     if (st.bio) return 'Has a bio'; if (ph && r >= PERSON_PHOTO) return 'Photo and ' + r + ' titles with content'; if (r >= PERSON_TITLES) return r + ' titles with content';
     return r + ' title' + (r === 1 ? '' : 's') + ' with content, ' + (ph ? 'has a photo' : 'no photo') + ', no bio; needs a bio, or a photo + ' + PERSON_PHOTO + ' titles, or ' + PERSON_TITLES + ' titles'; };
   const personName = slug => {
