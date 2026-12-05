@@ -3282,7 +3282,7 @@ window.ReelAdmin = function (env) {
     return movies.find(function (m) { return m.id === k || slugOf(m) === k; }) ||
       movies.find(function (m) { return (m.data.slugHistory || []).indexOf(k) !== -1; }) || null;
   }
-  var PAGE_GROUP = { titles: 'titles', ottdates: 'titles', people: 'people', popular: 'people', banner: 'home', moviesbanner: 'home', tvbanner: 'home', rows: 'home', buttons: 'home', genres: 'home',
+  var PAGE_GROUP = { titles: 'titles', ottdates: 'titles', awards: 'titles', people: 'people', popular: 'people', banner: 'home', moviesbanner: 'home', tvbanner: 'home', rows: 'home', buttons: 'home', genres: 'home',
     news: 'writing', blog: 'writing', lists: 'writing', messages: 'messages', questions: 'messages', notices: 'notices' }, LAST_IN_GROUP = {};
   // Writing tab: drafts waiting across News, Blog and Lists.
   function writeCountEl() {
@@ -3305,7 +3305,7 @@ window.ReelAdmin = function (env) {
     document.querySelectorAll('#asub .asubg').forEach(function (d) { d.hidden = d.getAttribute('data-g') !== grp; });
     var asub = $('asub'); if (asub) asub.hidden = !document.querySelector('#asub .asubg:not([hidden])');
     document.querySelectorAll('#asub a[data-p]').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('data-p') === sub ? 'page' : 'false'); });
-    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', questions: 'Questions', notices: 'Notifications', news: 'News', blog: 'Blog', ottdates: 'OTT dates' };
+    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', questions: 'Questions', notices: 'Notifications', news: 'News', blog: 'Blog', ottdates: 'OTT dates', awards: 'Awards' };
     document.title = names[page] + ' · Admin · MoodnFlix';
   }
   function resolveTitle() {
@@ -3319,7 +3319,7 @@ window.ReelAdmin = function (env) {
   }
   function route(sub) {
     var parts = String(sub || '').split('/').filter(Boolean);
-    featuredMode = false; pbMode = null; odMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; msgMode = false; qaMode = false; ntMode = false; newsMode = false; wantSlug = null;
+    featuredMode = false; pbMode = null; odMode = false; awMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; msgMode = false; qaMode = false; ntMode = false; newsMode = false; wantSlug = null;
     if (parts[0] === 'people' && parts[1]) { page = 'person'; personEdMode = true; var pk = personKey(decodeURIComponent(parts[1])); if (pk !== peWant) pe = null; peWant = pk; }
     else if (parts[0] === 'people') { page = 'people'; peopleMode = true; }
     else if (parts[0] === 'lists') { page = 'lists'; listsMode = true; var lw = (parts[1] || '').replace(/[^A-Za-z0-9-]/g, ''); if (lw !== lsWant) { lsEd = null; lsDirty = false; } lsWant = lw; }
@@ -3331,6 +3331,7 @@ window.ReelAdmin = function (env) {
     else if (parts[0] === 'buttons') { page = 'buttons'; btnMode = true; }
     else if (parts[0] === 'genres') { page = 'genres'; genMode = true; }
     else if (parts[0] === 'ott-dates') { page = 'ottdates'; odMode = true; }
+    else if (parts[0] === 'awards') { page = 'awards'; awMode = true; }
     else if (parts[0] === 'messages') { page = 'messages'; msgMode = true; }
     else if (parts[0] === 'questions') { page = 'questions'; qaMode = true; }
     else if (parts[0] === 'notifications') { page = 'notices'; ntMode = true; }
@@ -3602,7 +3603,7 @@ window.ReelAdmin = function (env) {
   // ---------- OTT dates: /admin/ott-dates (design board "Admin · OTT dates to fill · option B (fill in place)") ----------
   // Every film that needs an OTT date, with the service and the date (or expected month) filled right in the row.
   // A row saves only the Coming to OTT fields of that title (the same ones as the title page's Coming to OTT card).
-  var odTab = 'waiting', odLast = {}, odEd = {}, odDone = {}, odWiki = {}, odWikiQ = [], odWikiBusy = false, odMode = false;
+  var awMode = false, awOpen = '', awQ = '', awRes = '', odTab = 'waiting', odLast = {}, odEd = {}, odDone = {}, odWiki = {}, odWikiQ = [], odWikiBusy = false, odMode = false;
   var OD_TILE = { 'Netflix': ['#E50914', 'N'], 'Prime Video': ['#00A8E1', 'P'], 'JioHotstar': ['#1F80E0', 'JH'], 'ZEE5': ['#8230C6', 'Z5'], 'SonyLIV': ['#E8B10B', 'S'],
     'Sun NXT': ['#F2A900', 'SN'], 'aha': ['#FF6A00', 'aha'], 'Hoichoi': ['#C0392B', 'h'], 'ALTT': ['#D81B60', 'A'], 'Amazon MX Player': ['#1E5BD7', 'MX'], 'Apple TV': ['#555', 'tv'],
     'YouTube': ['#C4302B', 'YT'], 'Lionsgate Play': ['#E87722', 'LP'], 'ShemarooMe': ['#E04A2F', 'Me'], 'ManoramaMAX': ['#1A0F4A', 'M'], 'Chaupal': ['#E8214B', 'C'],
@@ -3753,6 +3754,87 @@ window.ReelAdmin = function (env) {
     row.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON' && odChanged(d, e)) { ev.preventDefault(); odSave(m, e, btn); } });
     return row;
   }
+
+  // ---- Awards: every award on the site with its titles, wins and nominations, read from each title's `awards` field.
+  function ensureAwardList() {
+    if (document.getElementById('awardList') || !window.RS_AWARDS) return;
+    document.body.appendChild(h('datalist', { id: 'awardList' }, window.RS_AWARDS.LIST.map(function (a) { return h('option', { value: a.name }); })));
+  }
+  function awardRows() { // [{m, a(award def|null), raw, year, category, result, person, won}]
+    var AW = window.RS_AWARDS, out = [];
+    movies.forEach(function (m) {
+      (Array.isArray(m.data.awards) ? m.data.awards : []).forEach(function (e) {
+        if (!e || !e.award) return;
+        var def = AW ? AW.match(e.award) : null;
+        out.push({ m: m, a: def, raw: String(e.award), year: String(e.year || ''), category: String(e.category || ''), result: String(e.result || ''), person: String(e.person || ''), won: AW ? AW.won(e) : /^won/i.test(e.result || '') });
+      });
+    });
+    return out;
+  }
+  function renderAwardsAdmin() {
+    if (!awMode) return;
+    var main = $('main'), AW = window.RS_AWARDS; main.innerHTML = '';
+    var n = function (x) { return Number(x || 0).toLocaleString('en-IN'); };
+    main.appendChild(h('section', { class: 'card' }, [
+      h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'Titles' }), h('h1', { text: 'Awards' })])]),
+      h('div', { class: 'note', text: 'Every award on the site and the titles that carry it. Add or fix an award on a title’s own page (Awards card); this page reads them back, so a misspelt award name shows up under “Not recognised” below.' })
+    ]));
+    if (!AW) { main.appendChild(h('div', { class: 'empty', text: 'The award list is still loading. Reload the page.' })); return; }
+    if (!moviesLoaded) { main.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
+    var rows = awardRows(), titles = {}, wins = 0;
+    rows.forEach(function (r) { titles[r.m.id] = 1; if (r.won) wins++; });
+    main.appendChild(h('div', { class: 'odtiles', style: 'grid-template-columns:repeat(4,minmax(0,1fr))' }, [
+      ['Award entries', rows.length], ['Titles with awards', Object.keys(titles).length], ['Wins', wins], ['Nominations', rows.length - wins]
+    ].map(function (t) { return h('div', { class: 'odtile' }, [h('b', { text: n(t[1]) }), h('span', { text: t[0] })]); })));
+    // search + result filter
+    var q = h('input', { class: 'in', type: 'search', placeholder: 'Search film, person or category', 'aria-label': 'Search awards', value: awQ });
+    q.addEventListener('input', function () { awQ = q.value; var pos = q.selectionStart; renderAwardsAdmin(); var q2 = document.querySelector('#main input[type=search]'); if (q2) { q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) {} } });
+    var res = h('select', { class: 'in', 'aria-label': 'Result' }, [['', 'Wins and nominations'], ['won', 'Wins only'], ['nom', 'Nominations only']].map(function (o) { return h('option', { value: o[0], text: o[1], selected: awRes === o[0] }); }));
+    res.addEventListener('change', function () { awRes = res.value; renderAwardsAdmin(); });
+    main.appendChild(h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px' }, [q, res]));
+    var ql = awQ.trim().toLowerCase();
+    var keep = function (r) {
+      if (awRes === 'won' && !r.won) return false; if (awRes === 'nom' && r.won) return false;
+      return !ql || (r.m.data.title + ' ' + r.person + ' ' + r.category).toLowerCase().indexOf(ql) !== -1;
+    };
+    var by = {}, loose = [];
+    rows.forEach(function (r) { if (r.a) (by[r.a.slug] = by[r.a.slug] || []).push(r); else loose.push(r); });
+    var card = function (slug, name, sub, list, open) {
+      var all = list || [], shown = all.filter(keep), w = all.filter(function (r) { return r.won; }).length, t = {}; all.forEach(function (r) { t[r.m.id] = 1; });
+      var head = h('button', { type: 'button', class: 'odtile' + (open ? ' on' : '') + (all.length ? '' : ' zero'), style: 'width:100%;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap', 'aria-expanded': String(!!open),
+        on: { click: function () { awOpen = open ? '' : slug; renderAwardsAdmin(); } } },
+        [h('b', { style: 'font-size:16px', text: name }), h('span', { style: 'margin:0', text: sub }),
+         h('small', { style: 'margin:0 0 0 auto', text: all.length ? n(Object.keys(t).length) + ' titles · ' + n(w) + ' won · ' + n(all.length - w) + ' nominated' : 'No titles yet' })]);
+      var kids = [head];
+      if (open) {
+        shown.sort(function (a, b) { return (b.year || '').localeCompare(a.year || '') || (b.won - a.won) || a.m.data.title.localeCompare(b.m.data.title); });
+        kids.push(shown.length ? h('div', { style: 'margin:8px 0 4px;overflow-x:auto' }, [h('table', { class: 'tbl', style: 'width:100%;border-collapse:collapse;font-size:13px' }, [
+          h('thead', {}, [h('tr', {}, ['Year', 'Film', 'Category', 'Result', 'Who'].map(function (c) { return h('th', { style: 'text-align:left;padding:6px 8px;color:var(--muted)', text: c }); }))]),
+          h('tbody', {}, shown.slice(0, 400).map(function (r) {
+            return h('tr', { style: 'border-top:1px solid var(--line)' }, [
+              h('td', { style: 'padding:6px 8px', text: r.year }),
+              h('td', { style: 'padding:6px 8px' }, [h('a', { href: titleHref(r.m), text: r.m.data.title })]),
+              h('td', { style: 'padding:6px 8px', text: r.category }),
+              h('td', { style: 'padding:6px 8px;font-weight:700', text: r.won ? 'Won' : 'Nominated' }),
+              h('td', { style: 'padding:6px 8px', text: r.person })]);
+          }))])].concat(shown.length > 400 ? [h('div', { class: 'note', text: 'Showing the first 400 of ' + n(shown.length) + '. Narrow the search to see the rest.' })] : []))
+          : h('div', { class: 'note', style: 'padding:10px 4px', text: all.length ? 'Nothing matches the search.' : 'No title carries this award yet. Add it from a title’s Awards card.' }));
+      }
+      return h('div', { style: 'margin-bottom:8px' }, kids);
+    };
+    var groups = {}; AW.LIST.forEach(function (a) { (groups[a.group] = groups[a.group] || []).push(a); });
+    AW.GROUPS.forEach(function (g) {
+      main.appendChild(h('h2', { style: 'margin:18px 0 8px;font-size:15px', text: g[1] }));
+      (groups[g[0]] || []).forEach(function (a) { main.appendChild(card(a.slug, a.name, a.sub, by[a.slug], awOpen === a.slug)); });
+    });
+    if (loose.length) {
+      var names = {}; loose.forEach(function (r) { names[r.raw] = (names[r.raw] || 0) + 1; });
+      main.appendChild(h('h2', { style: 'margin:18px 0 8px;font-size:15px', text: 'Not recognised' }));
+      main.appendChild(h('div', { class: 'note', text: 'These award names don’t match any award above, so they don’t appear on the home page or the award pages. Fix the spelling on the title (pick from the suggestions in the Award box). ' + Object.keys(names).map(function (k) { return k + ' (' + names[k] + ')'; }).join(', ') }));
+      main.appendChild(card('__loose', 'Unrecognised entries', 'Fix the award name on the title', loose, awOpen === '__loose'));
+    }
+  }
+
   function renderOttDates() {
     if (!odMode) return;
     var main = $('main'), a = document.activeElement, aid = a && a.id, y = window.scrollY;
@@ -4716,7 +4798,7 @@ window.ReelAdmin = function (env) {
           } else {
             el = h('input', { id: key + i + c.k, class: 'in', placeholder: c.ph || c.label, disabled: !canWrite, autocomplete: 'off', list: c.list || null }); el.value = item[c.k] || '';
             // Credit blank = Actor. A crew credit (Director, Producer…) has no character, so that box is switched off.
-            if (c.list === 'creditList') ensureCreditList();
+            if (c.list === 'creditList') ensureCreditList(); if (c.list === 'awardList') ensureAwardList();
             if (c.charOf) { el.disabled = !canWrite || CREDIT_CREW.test(item.role || ''); el.title = el.disabled && canWrite ? 'Crew credits have no character' : ''; }
             if (c.list === 'creditList') el.addEventListener('input', function () { var ch = rows.querySelector('#' + key + i + 'character'); if (ch) { var crew = CREDIT_CREW.test(el.value); ch.disabled = !canWrite || crew; ch.title = crew ? 'Crew credits have no character' : ''; } });
           }
@@ -4960,6 +5042,7 @@ window.ReelAdmin = function (env) {
     if (btnMode) { renderButtons(); return; }
     if (genMode) { renderGenres(); return; }
     if (odMode) { renderOttDates(); return; }
+    if (awMode) { renderAwardsAdmin(); return; }
     if (msgMode) { renderMessages(); return; }
     if (qaMode) { renderQA(); return; }
     if (ntMode) { renderNotices(); return; }
@@ -5219,7 +5302,7 @@ window.ReelAdmin = function (env) {
 
     main.appendChild(listEditor('Did you know? (trivia)', 'trivia', [{ k: 'text', label: 'Fact, in our own words, no spoilers' }, { k: 'source', label: 'Source link' }], 'No facts yet. Write each one in our own words and add the link it came from.'));
     main.appendChild(listEditor('Filmed in', 'locations', [{ k: 'name', label: 'Place, e.g. Leh, Ladakh' }], 'No filming locations yet.'));
-    main.appendChild(listEditor('Awards', 'awards', [{ k: 'award', label: 'Award, e.g. Filmfare' }, { k: 'category', label: 'Category' }, { k: 'result', label: 'Result', options: ['Won', 'Nominated'] }, { k: 'person', label: 'Who' }, { k: 'year', label: 'Year' }], 'No awards yet. The card only shows on the title page when there are some.'));
+    main.appendChild(listEditor('Awards', 'awards', [{ k: 'award', label: 'Award, e.g. Filmfare Awards', list: 'awardList' }, { k: 'category', label: 'Category' }, { k: 'result', label: 'Result', options: ['Won', 'Nominated'] }, { k: 'person', label: 'Who' }, { k: 'year', label: 'Year' }], 'No awards yet. The card only shows on the title page when there are some.'));
     main.appendChild(listEditor('News', 'news', [{ k: 'topic', label: 'Topic', options: ['Box office', 'Release & OTT', 'Cast', 'Other'] }, { k: 'title', label: 'Headline, as published' }, { k: 'url', label: 'Link to the article' }, { k: 'source', label: 'Publisher' }, { k: 'date', label: 'Date (2026-11-24)' }, { k: 'img', label: 'Image link (optional)' }], 'No news yet. Add a headline and its link; the title page links out to the publisher.'));
 
     // home banner clip: optional, so it comes last

@@ -24,3 +24,14 @@ Both scripts:
 
 Imported titles with no synopsis, poster, videos or verdicts are built as `noindex` and left out of the sitemap
 (`scripts/build.mjs`, `thinTitle`). They join the index automatically once a synopsis or other content is added.
+
+## Award films (`wikipedia-award-films.js`)
+
+Adds the award winners and nominees that are not on MoodnFlix yet, after `wikipedia-awards.js` has run `collect()`.
+Needs `wikidata-films.js` pasted too (it reuses `ReelImport._details`). Facts only: Wikidata (CC0) first, then the
+film's Wikipedia infobox for gaps (director, starring, language, running time, release year). No prose, posters or
+synopsis are copied; the titles arrive without a synopsis, so `build.mjs` keeps them out of the index until someone adds one.
+
+1. `await ReelAwards.collect()`
+2. `await ReelAwardFilms.plan()` (about 10 minutes; `ReelAwardFilms.left` lists what was skipped and why)
+3. `await ReelAwardFilms.write()`

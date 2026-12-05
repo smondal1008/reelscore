@@ -130,7 +130,7 @@
         });
         // Several close matches: keep the one released the year before the ceremony, if there is exactly one.
         if (cands.length > 1) { var c1 = cands.filter(function (m) { return +String(m.data.releaseDate).slice(0, 4) === Y - 1; }); if (c1.length === 1) cands = c1; }
-        if (cands.length !== 1) { R.misses.push({ award: p[0], category: p[1], year: r.year, film: r.film, n: cands.length }); return; }
+        if (cands.length !== 1) { R.misses.push({ award: p[0], category: p[1], year: r.year, film: r.film, n: cands.length, link: r.link, won: r.won, person: r.person, src: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p[2].replace(/ /g, '_')) }); return; }
         var e = { award: p[0], year: r.year, category: p[1], result: r.won ? 'Won' : 'Nominated' };
         if (r.person) e.person = r.person;
         R.rows.push({ id: cands[0].id, title: cands[0].data.title, e: e, src: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p[2].replace(/ /g, '_')) });
