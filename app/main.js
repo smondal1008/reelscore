@@ -3493,11 +3493,41 @@
     slot.appendChild(form);
     if (me) { /* signed-in visitors: nothing extra is shown; the account ID is attached to the message */ }
   }
+  function nfReel() {
+    return '<svg class="nf4-art" viewBox="0 0 560 170" aria-hidden="true" focusable="false"><rect x="0" y="22" width="560" height="126" rx="10" fill="#16141D" stroke="#2A2733"/><text x="112" y="124" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="92" fill="#F4F1EA">4</text><g transform="translate(280 85)"><circle r="46" fill="#FFC840"/><circle r="9" fill="#0B0A0F"/><circle cx="0" cy="-26" r="9" fill="#0B0A0F"/><circle cx="22" cy="13" r="9" fill="#0B0A0F"/><circle cx="-22" cy="13" r="9" fill="#0B0A0F"/></g><text x="448" y="124" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="92" fill="#F4F1EA">4</text></svg>';
+  }
   function drawNotFound() {
     var v = $('view-home');
-    if (v.querySelector('[data-prerendered]') && !S.nfDrawn) { S.nfDrawn = true; return; }
+    if (v.querySelector('[data-prerendered]') && !S.loaded) return;
     v.innerHTML = '';
-    v.appendChild(h('div', { class: 'wrapx' }, [h('div', { class: 'empty' }, ['This page doesn’t exist, or the title has moved. ', h('a', { href: '/', text: 'Go to the home page' }), ' · ', h('a', { href: '/browse', text: 'Browse all titles' })])]));
+    var art = h('div'); art.innerHTML = nfReel();
+    var form = h('form', { class: 'nf4-search', action: '/browse', method: 'get', role: 'search' }, [
+      h('input', { type: 'search', name: 'q', placeholder: 'Search a movie, series or person', 'aria-label': 'Search MoodnFlix', autocomplete: 'off' }),
+      h('button', { type: 'submit', text: 'Search' })
+    ]);
+    var wrap = h('div', { class: 'wrapx nf4' }, [
+      h('div', { class: 'nf4-top' }, [
+        art.firstChild,
+        h('h1', { text: 'This reel is missing' }),
+        h('p', { text: 'We couldn’t find that page. The link may be old, or the title may have moved. Try a search, or pick up from one of these.' }),
+        form,
+        h('div', { class: 'nf4-btns' }, [
+          h('a', { class: 'nf4-b pri', href: '/', text: 'Go to the home page' }),
+          h('a', { class: 'nf4-b', href: '/browse', text: 'Browse all titles' }),
+          h('a', { class: 'nf4-b', href: '/lists', text: 'See our lists' })
+        ])
+      ])
+    ]);
+    if (S.loaded) {
+      var pool = S.movies.filter(function (m) { return !isTv(m) && released(m) && safeUrl(m.data.posterUrl); }), pop = popularityOf(pool);
+      pool.sort(function (x, y) { return pop[y.id] - pop[x.id]; });
+      var top = pool.slice(0, 6);
+      if (top.length) wrap.appendChild(h('section', { class: 'nf4-pop', 'aria-label': 'Popular right now' }, [
+        h('div', { class: 'sect-h' }, [h('h2', { text: 'Popular right now' }), h('span', { class: 'sub' }, [h('a', { href: '/browse', text: 'Browse all →' })])]),
+        h('div', { class: 'nf4-grid' }, top.map(function (m) { return posterCard(m); }))
+      ]));
+    }
+    v.appendChild(wrap);
   }
   // ---------- OTT release dates: /ott-release-dates ----------
   // One entry per title with a known streaming start: a theatre film's OTT date (ottReleaseDate), a straight-to-OTT

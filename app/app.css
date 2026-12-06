@@ -2546,3 +2546,28 @@ body.pz-open { overflow: hidden; }
   .lse-shb.lse-shc { width: auto; padding: 0 14px 0 12px; border-radius: 18px; gap: 8px; font-size: 13px; }
   .lse-shb.lse-shc svg { width: 16px; height: 16px; }
 }
+
+/* 404 page */
+.nf4 { padding-top: 20px; padding-bottom: 40px; }
+.nf4-top { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 40px 0 8px; }
+.nf4-art { width: min(560px, 90%); height: auto; }
+.nf4 h1 { margin: 26px 0 10px; font: 400 52px/1.05 Anton, Impact, sans-serif; letter-spacing: .5px; }
+.nf4-top p { margin: 0 0 24px; max-width: 520px; font-size: 16px; line-height: 1.55; color: var(--muted); }
+.nf4-search { display: flex; align-items: center; width: 560px; max-width: 100%; height: 52px; border-radius: 26px; background: #16141D; border: 1px solid #3A3647; padding: 0 8px 0 22px; box-sizing: border-box; margin-bottom: 18px; }
+.nf4-search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #F4F1EA; font: 400 15px Inter, system-ui, sans-serif; }
+.nf4-search button { height: 38px; padding: 0 22px; border: 0; border-radius: 19px; background: #FFC840; color: #0B0A0F; font: 700 14px Inter, system-ui, sans-serif; cursor: pointer; }
+.nf4-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.nf4-b { height: 44px; padding: 0 24px; border-radius: 22px; border: 1px solid #3A3647; color: #F4F1EA; font: 600 14px Inter, system-ui, sans-serif; display: inline-flex; align-items: center; text-decoration: none; }
+.nf4-b.pri { background: #FFC840; border-color: #FFC840; color: #0B0A0F; font-weight: 700; }
+.nf4-pop { margin-top: 44px; }
+.nf4-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.nf4-grid > * { width: auto; min-width: 0; }
+@media (max-width: 700px) {
+  .nf4 h1 { font-size: 38px; }
+  .nf4-top { padding-top: 24px; }
+  .nf4-search { height: 48px; padding-left: 18px; }
+  .nf4-btns { width: 100%; }
+  .nf4-b { flex: 1; justify-content: center; padding: 0 12px; }
+  .nf4-b.pri { flex-basis: 100%; }
+  .nf4-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+}
