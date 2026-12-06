@@ -883,7 +883,7 @@ async function main() {
       const src = bo.source ? ' Source: ' + (bo.url ? '<a href="' + esc(bo.url) + '" rel="nofollow noopener" target="_blank">' + esc(bo.source) + '</a>' : esc(bo.source)) + '.' : '';
       body += '<h2>Box office</h2><p>' + esc(fig.join(' · ')) + (bo.updated ? ' (as of ' + esc(fmtDate(bo.updated)) + ')' : '') + '.' + src + '</p>';
     }
-    body += '<h2>About ' + esc(d.title) + '</h2><p>' + esc(ABOUT.title({ title: d.title, tv, date: d.releaseDate || '', year: y,
+    if (!String(d.synopsis || '').trim()) body += '<h2>About ' + esc(d.title) + '</h2><p>' + esc(ABOUT.title({ title: d.title, tv, date: d.releaseDate || '', year: y,
       upcoming: d.releaseDate ? d.releaseDate > TODAY : d.section === 'Coming soon', released: !!d.releaseDate && d.releaseDate <= TODAY,
       languages: d.languages, genre: d.genre, runtime: d.runtime, certificate: d.certificate, seasons: d.seasons, episodes: d.episodes, endYear: d.endYear,
       platform: d.platform, director: d.director, cast, verdicts: { pct: sc.pct, tot: sc.tot } })) + '</p>';

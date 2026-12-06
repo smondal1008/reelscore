@@ -7751,10 +7751,21 @@
     }
     var base = {}, baseP = {}, dm = {}, dp = {}, goneM = {}, goneP = {}, tomb = { movies: {}, people: {} }, builtAt = null, live = false, seeded = false;
     function dead(kind, id, d) { var t = tomb[kind][id]; return !!t && (!d || !d.updatedAt || t > d.updatedAt); }
+    // A record edited since the build replaces the built one. The build fills a few empty fields from content/*.json
+    // (story, runtime, certificate); keep those when the edited record has them empty, so the Story section does not
+    // fall back to the generated About text. A cut-down built story keeps _part so the title page fetches the full one.
+    function withBuilt(d, b) {
+      if (!d || !b) return d;
+      var fill = null;
+      ['synopsis', 'runtime', 'certificate'].forEach(function (f) { if (!String(d[f] || '').trim() && String(b[f] || '').trim()) { fill = fill || {}; fill[f] = b[f]; } });
+      if (!fill) return d;
+      if (fill.synopsis && b._part) fill._part = 1;
+      return Object.assign({}, d, fill);
+    }
     function apply() {
       var out = [];
       Object.keys(base).forEach(function (id) { if (!(id in dm) && !goneM[id] && !dead('movies', id, base[id])) out.push({ id: id, data: base[id] }); });
-      Object.keys(dm).forEach(function (id) { if (!dead('movies', id, dm[id])) out.push({ id: id, data: dm[id] }); });
+      Object.keys(dm).forEach(function (id) { if (!dead('movies', id, dm[id])) out.push({ id: id, data: withBuilt(dm[id], base[id]) }); });
       var ppl = {};
       Object.keys(baseP).forEach(function (id) { if (!goneP[id] && !dead('people', id, baseP[id])) ppl[id] = baseP[id]; });
       Object.keys(dp).forEach(function (id) { if (!dead('people', id, dp[id])) ppl[id] = dp[id]; });
@@ -7792,7 +7803,7 @@
         var mm = html.match(/<script type="application\/json" id="rs-seed"[^>]*>([\s\S]*?)<\/script>/), seed = mm && JSON.parse(mm[1]);
         var full = seed && (seed.movies || []).filter(function (x) { return x && x.id === m.id; })[0];
         if (!full || !full.data) throw new Error('no seed');
-        if (!(m.id in dm)) base[m.id] = full.data;
+        base[m.id] = full.data;
         Object.keys(seed.people || {}).forEach(function (k) { if (!(k in baseP)) baseP[k] = seed.people[k]; });
         apply();
       }).catch(function () {
