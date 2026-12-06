@@ -868,7 +868,8 @@
     news: { base: '/news', label: 'News', title: NEWS_TITLE, h1: 'News', lead: 'Release dates, streaming premieres and what’s new in Indian cinema and series, written by the MoodnFlix team.',
       what: 'story', all: 'See all news', more: 'More news', none: 'No stories yet. Check back soon.', back: 'Back to News', tag: 'MoodnFlix' },
     blog: { base: '/blog', label: 'Blog', title: 'MoodnFlix Blog: Product News & Updates', h1: 'Blog', lead: 'What’s new on MoodnFlix, how it works and what we’re building next, from the MoodnFlix team.',
-      what: 'post', all: 'See all posts', more: 'More from the blog', none: 'No posts yet. Check back soon.', back: 'Back to the Blog', tag: 'Blog' }
+      what: 'post', all: 'See all posts', more: 'More from the blog', none: 'No posts yet. Check back soon.', back: 'Back to the Blog', tag: 'Blog' },
+    list: { base: '/lists', label: 'Lists', title: 'Lists', h1: 'Lists', lead: '', what: 'list', all: 'See all lists', more: 'More lists', none: 'No lists yet.', back: 'Back to Lists', tag: 'Lists' }
   };
   function postKind(p) { return p && p.kind === 'blog' ? 'blog' : p && p.kind === 'list' ? 'list' : 'news'; }
   // Movies (/movies, /movies/<section>) and TV Shows (/tv-shows): Browse split by kind. Titles match scripts/build.mjs.
