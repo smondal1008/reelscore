@@ -3281,29 +3281,16 @@
       var items = listItems(p), up = String(p.updatedAt || p.publishedAt || '').slice(0, 10);
       setNoindex(items.filter(function (x) { return titleHasSubstance(x.m); }).length < 5); setCanonical('/lists/' + p.slug);
       document.title = (p.title + ' | MoodnFlix').length <= 60 ? p.title + ' | MoodnFlix' : p.title.length <= 65 ? p.title : p.title.slice(0, 64).replace(/\s+\S*$/, '') + '…'; // same as scripts/build.mjs
-      var box = h('div', { class: 'lsw' }); w.appendChild(box);
+      var box = h('div', { class: 'lsw lse' }); w.appendChild(box);
       box.appendChild(h('h1', { class: 'nwh', style: 'font-family:Anton, "Anton Fallback", Impact, sans-serif;font-weight:400;font-size:clamp(34px,4.4vw,52px);letter-spacing:.5px;line-height:1.08;margin:0 0 10px', text: p.title }));
       if (p.summary) box.appendChild(h('p', { class: 'nwdek', text: p.summary }));
       box.appendChild(h('div', { class: 'note', style: 'margin-bottom:8px', text: ['By MoodnFlix', /^\d{4}-\d{2}-\d{2}$/.test(up) ? 'Updated ' + fmtDate(up, true) : '', seeN() ? items.length + (items.length === 1 ? ' title' : ' titles') : ''].filter(Boolean).join(' · ') }));
       if (p.body) box.appendChild(h('div', { class: 'nwbody' }, newsBody(p.body)));
-      var ol = h('ol', { style: 'list-style:none;padding:0;margin:8px 0 0' });
-      items.forEach(function (x, i) {
-        var m = x.m, d = m.data, pa = artLazy(m, 'poster'), sc = score(m.id), wh = listWhere(m);
-        ol.appendChild(h('li', { class: 'lsi' }, [
-          h('a', { class: 'lsp art', href: movieUrl(m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title, tabindex: '-1' }, [safeUrl(d.posterUrl) ? null : h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title })]),
-          h('div', { class: 'lsb' }, [
-            h('span', { class: 'lsn', 'aria-hidden': 'true', text: String(i + 1) }),
-            h('h2', { style: 'margin:0;font-size:inherit' }, [h('a', { class: 'lst', href: movieUrl(m), text: d.title })]),
-            h('span', { class: 'lsm', text: [isTv(m) ? 'TV' : '', (d.releaseDate || '').slice(0, 4), langOf(d), d.genre, d.runtime].filter(Boolean).join(' · ') }),
-            wh ? h('span', { class: 'lsv' }, [/^On /.test(wh) ? platLogo(d.platform) : null, h('span', { text: wh })]) : null,
-            x.note ? h('p', { class: 'lsnote' }, newsInline(x.note)) : null,
-            shownPct(sc) != null ? h('span', { class: 'note', text: shownPct(sc) + '% of ' + sc.tot + ' MoodnFlix verdicts say watch it' }) : null
-          ])
-        ]));
-      });
-      box.appendChild(ol);
-      var more = lists.filter(function (x) { return x !== p; }).slice(0, 4);
-      if (more.length) w.appendChild(h('section', { class: 'nwmore', 'aria-labelledby': 'h-lsmore' }, [h('h2', { id: 'h-lsmore', text: 'More lists' }), h('div', { class: 'lshub' }, more.map(listCard))]));
+      box.appendChild(newsShare(p, 'list', 'top'));
+      // Version E (design board "List page, version E"): a banner story first, then the rest as a news feed with a side column.
+      var grid = h('div', { class: 'lse-g' }), feed = h('div', { class: 'lse-f' });
+      items.forEach(function (x, i) { feed.appendChild(listStory(x, i, i === 0)); });
+      grid.appendChild(feed); grid.appendChild(listSide(p, lists, items)); box.appendChild(grid);
       w.appendChild(footer());
       return;
     }
@@ -3312,6 +3299,81 @@
     w.appendChild(h('p', { class: 'note', style: 'margin:0 0 18px', text: 'Hand-picked lists of Indian films and series: what to stream by language, genre and platform, written by the MoodnFlix team.' }));
     w.appendChild(lists.length ? h('div', { class: 'lshub' }, lists.map(listCard)) : h('div', { class: 'empty', text: 'No lists yet. Check back soon.' }));
     w.appendChild(footer());
+  }
+  // One story in the list feed: banner (with rank and watchlist badge), eyebrow, headline, synopsis, the editor's note, actions.
+  function listStory(x, i, lead) {
+    var m = x.m, d = m.data, pa = artLazy(m, 'banner', lead ? 960 : 640), sc = score(m.id), wh = listWhere(m), n = i + 1;
+    var wl = h('button', { type: 'button', class: 'lse-wl', on: { click: function () { toggleList(m.id); paint(); } } });
+    function paint() {
+      var on = inList(m.id); wl.classList.toggle('on', on); wl.setAttribute('aria-pressed', String(on));
+      wl.setAttribute('aria-label', on ? 'Remove ' + d.title + ' from my watchlist' : 'Add ' + d.title + ' to my watchlist');
+      wl.textContent = ''; wl.appendChild(icon(on ? 'check' : 'plus', 16));
+    }
+    paint();
+    var ban = h('div', { class: 'lse-bw' }, [
+      h('a', { class: 'lse-b art', href: movieUrl(m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title, tabindex: '-1' }, [
+        safeUrl(d.bannerUrl) || safeUrl(d.posterUrl) ? null : h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title }),
+        h('span', { class: 'lse-rank', 'aria-hidden': 'true' }, [h('i'), '#' + n])]),
+      wl]);
+    var meta = ['#' + n, d.genre, (d.releaseDate || '').slice(0, 4), isTv(m) ? 'TV' : ''].filter(Boolean).join(' · ');
+    var syn = String(d.synopsis || '').trim();
+    return h('article', { class: 'lse-i' + (lead ? ' lead' : '') }, [ban, h('div', { class: 'lse-t' }, [
+      h('div', { class: 'lse-e', text: meta }),
+      h(lead ? 'h2' : 'h3', { class: 'lse-h' }, [h('a', { href: movieUrl(m), text: d.title })]),
+      wh ? h('span', { class: 'lsv' }, [/^On /.test(wh) ? platLogo(d.platform) : null, h('span', { text: wh })]) : null,
+      syn ? h('p', { class: 'lse-syn', text: syn }) : null,
+      x.note ? h('p', { class: 'lsnote' }, newsInline(x.note)) : null,
+      h('a', { class: 'lse-rm', href: movieUrl(m), text: 'Read more →' }),
+      listActs(m),
+      shownPct(sc) != null ? h('span', { class: 'note', text: shownPct(sc) + '% of ' + sc.tot + ' MoodnFlix verdicts say watch it' }) : null
+    ])]);
+  }
+  // The four icons under a story: Read more, Trailer, then Seen and Not for me; once seen, the verdict icons take their place
+  // (the trailer stays). Same behaviour as the home cards; on a phone each icon carries its word, in a 2 x 2 grid.
+  function listActs(m) {
+    var box = h('div', { class: 'qv icons up lsq', role: 'group' }), t = m.data.title;
+    var tip = function (s) { return h('span', { class: 'qtip', 'aria-hidden': 'true', text: s }); };
+    function show() {
+      box.textContent = '';
+      var trv = vidItems(m).filter(function (x) { return x.cat === 'trailers' && (x.yt || x.clip); })[0] || null, trB;
+      trB = h('button', { type: 'button', class: 'qb tr' + (trv ? '' : ' off'), 'aria-disabled': trv ? null : 'true',
+        'aria-label': trv ? 'Play the trailer of ' + t + (tovMiniOk() ? ' in the mini player' : '') : 'No trailer for ' + t + ' yet',
+        on: { click: function () {
+          if (!trv) { toast('No trailer for ' + t + ' yet'); return; }
+          if (tovMiniOk()) toMini(m, trv); else openTrailerOverlay(m, trv, trB, titleQueue(m, trv));
+        } } }, [icon('play', 18), tip(trv ? 'Trailer' : 'No trailer yet')]);
+      box.appendChild(h('a', { class: 'qb mv', href: movieUrl(m), 'aria-label': 'Read more about ' + t }, [icon('film', 18), tip('Read more')]));
+      box.appendChild(trB);
+      if (isSeen(m.id) || myVerdict(m.id)) { box.appendChild(qvButtons(m, show)); return; }
+      var nf = isNope(m.id);
+      box.appendChild(h('button', { type: 'button', class: 'qb se', 'aria-label': 'I’ve seen ' + t, on: { click: function () { markSeen(m.id, true); show(); } } }, [icon('eye', 18), tip('Seen')]));
+      box.appendChild(h('button', { type: 'button', class: 'qb sk' + (nf ? ' on' : ''), 'aria-pressed': String(nf), 'aria-label': nf ? t + ' is marked Not for me. Tap to clear' : 'Not for me: ' + t,
+        on: { click: function () { notForMe(m); show(); } } }, [icon('skip', 18), tip('Not for me')]));
+    }
+    show();
+    return box;
+  }
+  // Side column of a list page: facts, your progress, more lists.
+  function listSide(p, lists, items) {
+    var side = h('aside', { class: 'lse-s' }), rows = [];
+    function same(f) { var v = items.map(function (x) { return f(x.m.data); }).filter(Boolean); return v.length && v.every(function (y) { return y === v[0]; }) ? v[0] : ''; }
+    var yrs = items.map(function (x) { return +(x.m.data.releaseDate || '').slice(0, 4); }).filter(Boolean).sort();
+    if (seeN()) rows.push(['Titles', String(items.length)]);
+    rows.push(['Platform', same(function (d) { return d.platform; })], ['Language', same(function (d) { return langOf(d); })],
+      ['Years', yrs.length ? (yrs[0] === yrs[yrs.length - 1] ? String(yrs[0]) : yrs[0] + ' to ' + yrs[yrs.length - 1]) : '']);
+    rows = rows.filter(function (r) { return r[1]; });
+    if (rows.length) side.appendChild(h('div', { class: 'lse-card lse-facts' }, rows.map(function (r) { return h('div', {}, [h('span', { class: 'note', text: r[0] }), h('b', { text: r[1] })]); })));
+    var done = items.filter(function (x) { return isSeen(x.m.id) || myVerdict(x.m.id); }).length;
+    if (done || seeN()) {
+      side.appendChild(h('div', { class: 'lse-card' }, [h('h2', { class: 'lse-sh', text: 'Your progress' }),
+        h('b', { text: seeN() ? done + ' of ' + items.length + ' seen' : 'You have seen ' + done + ' of these' }),
+        seeN() && items.length ? h('div', { class: 'lse-bar', 'aria-hidden': 'true' }, [h('i', { style: 'width:' + Math.round(100 * done / items.length) + '%' })]) : null]));
+    }
+    var more = lists.filter(function (x) { return x !== p; }).slice(0, 5);
+    if (more.length) side.appendChild(h('section', { 'aria-labelledby': 'h-lse-more' }, [h('h2', { class: 'lse-sh', id: 'h-lse-more', text: 'More lists' })]
+      .concat(more.map(function (q) { return h('a', { class: 'lse-ml', href: '/lists/' + q.slug }, [h('span', { text: q.title }), seeN() ? h('span', { class: 'note', text: listItems(q).length + ' titles' }) : null]); }))
+      .concat([h('a', { class: 'lse-all', href: '/lists', text: 'All lists →' })])));
+    return side;
   }
   function listCard(p) {
     var items = listItems(p);
@@ -3418,7 +3480,7 @@
   // month and early / mid / late instead of a day. Same rules as scripts/build.mjs (ottEntry).
   var OTTD_TITLE = 'OTT Release Dates This Week: New Movies & Series | MoodnFlix';
   var OTT_SVC_RE = /netflix|prime video|amazon|hotstar|jiocinema|zee5|sony ?liv|\baha\b|sun ?nxt|mx player|hoichoi|\baltt\b|apple tv|manorama|lionsgate|chaupal|etv win|tentkotta|addatimes|klikk|tvf ?play|eros now|shemaroo|planet marathi|ultra jhakaas|koode|simply south|youtube/i;
-  var OTT_COL = { netflix: '#E50914', 'prime-video': '#00A8E1', jiohotstar: '#1F80E0', zee5: '#8230C6', sonyliv: '#E8B10B', aha: '#FF6A00', 'sun-nxt': '#F2A900', 'mx-player': '#2A9DF4', hoichoi: '#E2231A', altt: '#C2185B', 'eros-now': '#D23B3B', youtube: '#FF0033', tvfplay: '#E53935' };
+  var OTT_COL = { netflix: '#E50914', 'prime-video': '#00A8E1', jiohotstar: '#1F80E0', zee5: '#8230C6', sonyliv: '#E8B10B', aha: '#FF6A00', 'sun-nxt': '#F2A900', 'mx-player': '#2A9DF4', hoichoi: '#E2231A', altt: '#C2185B', 'eros-now': '#D23B3B', youtube: '#FF0033', tvfplay: '#E53935', 'manorama-max': '#D32F2F', 'etv-win': '#1565C0', shemaroome: '#E91E63', 'apple-tv': '#555555' };
   var EXP_DAY = { early: '05', mid: '15', late: '25' };
   function isoDay(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || ''); }
   function addDays(iso, n) { var t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
@@ -6191,7 +6253,8 @@
     ['jiohotstar', 'JioHotstar', /hotstar|jiocinema|voot|star ?plus|star bharat|star vijay|colors|\bmtv\b|disney|asianet|nickelodeon/i],
     ['zee5', 'ZEE5', /zee|&\s*tv/i], ['sonyliv', 'SonyLIV', /sony|\bsab\b/i], ['mx-player', 'MX Player', /mx player|mini ?tv/i],
     ['altt', 'ALTT', /\baltt\b|alt ?balaji/i], ['hoichoi', 'Hoichoi', /hoichoi/i], ['aha', 'aha', /\baha\b/i], ['sun-nxt', 'Sun NXT', /sun ?nxt/i],
-    ['eros-now', 'Eros Now', /eros/i], ['youtube', 'YouTube', /youtube/i], ['tvfplay', 'TVFPlay', /\btvf/i], ['doordarshan', 'Doordarshan', /\bdd\b|doordarshan/i]];
+    ['eros-now', 'Eros Now', /eros/i], ['youtube', 'YouTube', /youtube/i], ['tvfplay', 'TVFPlay', /\btvf/i], ['doordarshan', 'Doordarshan', /\bdd\b|doordarshan/i],
+    ['manorama-max', 'ManoramaMAX', /manorama ?max/i], ['etv-win', 'ETV Win', /etv ?win/i], ['shemaroome', 'ShemarooMe', /shemaroo/i], ['apple-tv', 'Apple TV', /apple ?tv/i]];
   function ottOf(d) { var p = String(d.platform || ''); if (!p) return ''; for (var i = 0; i < OTTS.length; i++) if (OTTS[i][2].test(p)) return OTTS[i][0]; return ''; }
   function ottName(slug) { for (var i = 0; i < OTTS.length; i++) if (OTTS[i][0] === slug) return OTTS[i][1]; return ''; }
   // On a service: its Streaming platform, or a Where to watch entry you can watch on a subscription (rentals and
