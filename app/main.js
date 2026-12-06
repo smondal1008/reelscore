@@ -3096,10 +3096,34 @@
     ]);
   }
   // Link and social share row for a story. Drawn twice on a story page: under the byline and above "In this story".
+  // List pages (version E): round icon buttons plus a "Copy link" pill, as on the design board.
+  function newsShareIcons(p, what, where, full, enc, track) {
+    var SV = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    var P = {
+      wa: '<path d="M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 .8c-1-.4-1.9-1.3-2.3-2.3l.8-1-1-2z"/>',
+      x: '<path d="M4 4l16 16M20 4L4 20"/>',
+      fb: '<path d="M14.5 21v-8h2.7l.5-3.2h-3.2V7.8c0-.9.4-1.6 1.7-1.6h1.6V3.4c-.3 0-1.3-.2-2.4-.2-2.5 0-4.1 1.5-4.1 4.2v2.4H8.5V13h2.8v8z"/>',
+      ln: '', link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>' };
+    function ic(label, href, method, inner, text) {
+      var a = h('a', { class: 'lse-shb', href: href, target: '_blank', rel: 'noopener', 'aria-label': label + ': share this ' + what, on: { click: function () { track(method); } } });
+      if (text) a.textContent = text; else a.innerHTML = SV + inner + '</svg>';
+      return a;
+    }
+    var copy = h('button', { type: 'button', class: 'lse-shb lse-shc', 'aria-label': 'Copy link', on: { click: function () { track('copy_link'); copyText(full, 'Link copied'); } } });
+    copy.innerHTML = SV + P.link + '</svg>Copy link';
+    return h('div', { class: 'nwshare nwshare-' + where + ' lse-sh2', role: 'group', 'aria-label': 'Share this ' + what }, [
+      h('span', { class: 'nwshare-l', text: 'Share' }),
+      ic('WhatsApp', 'https://wa.me/?text=' + enc(p.title + ' ' + full), 'whatsapp', P.wa),
+      ic('X', 'https://twitter.com/intent/tweet?text=' + enc(p.title) + '&url=' + enc(full), 'x', P.x),
+      ic('Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(full), 'facebook', P.fb),
+      ic('LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + enc(full), 'linkedin', '', 'in'),
+      copy]);
+  }
   function newsShare(p, what, where) {
     var full = location.origin + newsUrl(p), enc = encodeURIComponent;
     function track(method) { trk('share', { content_type: 'news', item_id: p.slug, method: method, placement: where }); }
     function link(label, href, method) { return h('a', { class: 'btn small', href: href, target: '_blank', rel: 'noopener', 'aria-label': label + ': share this ' + what, text: label, on: { click: function () { track(method); } } }); }
+    if (p.kind === 'list') return newsShareIcons(p, what, where, full, enc, track);
     var kids = [h('span', { class: 'nwshare-l', text: 'Share' }),
       h('button', { type: 'button', class: 'btn small', text: 'Copy link', on: { click: function () { track('copy_link'); copyText(full, 'Link copied'); } } }),
       link('WhatsApp', 'https://wa.me/?text=' + enc(p.title + ' ' + full), 'whatsapp'),
