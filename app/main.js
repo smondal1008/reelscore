@@ -938,7 +938,7 @@
     }
     else if ((mm = path.match(/^\/category\/([a-z0-9-]+)$/))) { S.route = 'category'; S.param = mm[1]; }
     else if (AWARDS_PAGES && path === '/awards') { S.route = 'awards'; S.param = null; }
-    else if (AWARDS_PAGES && (mm = path.match(/^\/awards\/([a-z0-9-]+)$/)) && (window.RS_AWARDS || { BY: {} }).BY[mm[1]]) { if (S.param !== mm[1]) S.awYear = ''; S.route = 'awards'; S.param = mm[1]; }
+    else if (AWARDS_PAGES && (mm = path.match(/^\/awards\/([a-z0-9-]+)$/)) && (window.RS_AWARDS || { BY: {} }).BY[mm[1]] && !(window.RS_404 || document.querySelector('meta[name="rs-404"]'))) { if (S.param !== mm[1]) S.awYear = ''; S.route = 'awards'; S.param = mm[1]; }
     else if ((mm = path.match(/^\/year\/(\d{4})$/)) && +mm[1] >= 1900 && +mm[1] <= new Date().getFullYear() + 2) {
       S.route = 'year'; S.param = mm[1];
       S.yr.year = mm[1]; S.yr.lang = new URLSearchParams(location.search).get('lang') || ''; S.yr.page = qPage();
@@ -4036,10 +4036,9 @@
       big ? null : h('span', { class: 'awl', text: a.short })
     ]);
   }
-  // Awards pages are switched off for now (no titles yet). Award data on titles is untouched; set true (and AWARDS_PAGES=1 in scripts/build.mjs) to bring /awards back.
-  var AWARDS_PAGES = false;
+  // Awards with no titles yet are hidden everywhere (hub, home, title-page links, own page); they appear by themselves once a title carries them.
+  var AWARDS_PAGES = true;
   function awardsSection() {
-    if (!AWARDS_PAGES) return null;
     var idx = awardIndex(), list = AW.LIST.filter(function (a) { return idx.by[a.slug]; });
     if (!list.length) return null;
     var f = S.awChip || '', show = list.filter(function (a) { return !f || awKind(a) === f; });
@@ -4070,13 +4069,13 @@
       w.appendChild(h('h1', { class: 'awh1', text: 'Awards' }));
       w.appendChild(h('p', { class: 'sub', text: 'Indian and global film awards, with the winners and nominees on MoodnFlix. Pick an award to see them year by year.' }));
       AW.GROUPS.forEach(function (g) {
-        var list = AW.LIST.filter(function (x) { return x.group === g[0]; });
+        var list = AW.LIST.filter(function (x) { return x.group === g[0] && (!S.loaded || idx.by[x.slug]); });
+        if (!list.length) return;
         w.appendChild(h('h2', { class: 'awgh', text: g[1] }));
         w.appendChild(h('div', { class: 'awgrid' }, list.map(function (x) {
-          var b = idx.by[x.slug], t = awardTile(x, b ? b.n : 0);
-          if (!b && S.loaded) { t.classList.add('none'); t.appendChild(h('span', { class: 'note', text: 'No titles yet' })); }
-          return t;
-        })));
+          var b = idx.by[x.slug];
+          return b ? awardTile(x, b.n) : null;
+        }).filter(Boolean)));
       });
       v.appendChild(footer());
       return;
@@ -6083,7 +6082,7 @@
       h('ul', { class: 'awards' }, items.map(function (a) {
         var w = /^won/i.test(a.result || '');
         return h('li', {}, [h('span', { class: 'adot' + (w ? ' w' : ''), 'aria-hidden': 'true' }), h('span', {}, [
-          (function () { var t = String(a.award).trim() + (a.year ? ' ' + String(a.year).trim() : ''), k = AWARDS_PAGES ? AW.match(a.award) : null; return k ? h('a', { href: '/awards/' + k.slug, class: 'awlink' }, [h('b', { text: t })]) : h('b', { text: t }); })(), a.category ? ' · ' + String(a.category).trim() : '',
+          (function () { var t = String(a.award).trim() + (a.year ? ' ' + String(a.year).trim() : ''), k = AW.match(a.award); if (k && !awardIndex().by[k.slug]) k = null; return k ? h('a', { href: '/awards/' + k.slug, class: 'awlink' }, [h('b', { text: t })]) : h('b', { text: t }); })(), a.category ? ' · ' + String(a.category).trim() : '',
           h('span', { class: 'note', style: 'display:block', text: [w ? 'Won' : 'Nominated', String(a.person || '').trim()].filter(Boolean).join(' · ') })])]);
       }))
     ]);
