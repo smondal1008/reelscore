@@ -1302,7 +1302,8 @@ async function main() {
     const AWD = (() => { const ctx = { module: { exports: {} } }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/awards.js'), 'utf8'), ctx); return ctx.module.exports; })();
     const byAw = {};
     movies.forEach(m => AWD.entries(m.data).forEach(e => { (byAw[e.a.slug] = byAw[e.a.slug] || []).push({ m, e }); }));
-    const withT = AWD.LIST.filter(a => byAw[a.slug]);
+    // Awards pages are switched off (no titles yet). Data stays on titles; build with AWARDS_PAGES=1 (and set AWARDS_PAGES true in app/main.js) to bring them back.
+    const withT = process.env.AWARDS_PAGES === '1' ? AWD.LIST.filter(a => byAw[a.slug]) : [];
     let hubBody = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › Awards</nav><h1>Film awards</h1><p>Indian and global film awards, with the winners and nominees on MoodnFlix.</p>';
     AWD.GROUPS.forEach(([g, label]) => { const l = withT.filter(a => a.group === g); if (l.length) hubBody += '<h2>' + esc(label) + '</h2><ul>' + l.map(a => '<li><a href="/awards/' + a.slug + '">' + esc(a.name) + '</a> <span class="note">' + esc(a.tag) + '</span></li>').join('') + '</ul>'; });
     if (withT.length) {
