@@ -2934,7 +2934,7 @@
     // No "TRAILER" badge (every card here is one): "New" for a video uploaded to YouTube in the last 7 days (same rule as the
     // banner's New trailer tag), otherwise the kind only when it isn't a plain trailer (Teaser, Promo).
     var fresh = p.x.pub && p.x.pub <= today() && daysSince(p.x.pub) < NEWS_DAYS, kind = String(p.x.kind || '');
-    var tag = fresh ? h('span', { class: 'badge tnew' }, [h('i'), 'New']) : kind && !/^trailer$/i.test(kind) ? h('span', { class: 'kb', text: kind.toUpperCase() }) : null;
+    var odd = kind && !/^trailer$/i.test(kind), tag = fresh ? h('span', { class: 'badge tnew' }, [h('i'), 'New' + (odd ? ' · ' + kind.toUpperCase() : '')]) : odd ? h('span', { class: 'kb', text: kind.toUpperCase() }) : null;
     // The thumbnail plays the trailer in the overlay; the button below goes to the title's page.
     return h('div', { class: 'tcard' }, [
       h('a', { class: 'tplay', href: videoUrl(m, p.x.yt) || movieUrl(m), 'aria-label': 'Play the ' + (fresh ? 'new ' : '') + d.title + ' ' + kind.toLowerCase(), on: { click: function (e) {
