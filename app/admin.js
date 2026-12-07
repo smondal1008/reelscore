@@ -3857,6 +3857,18 @@ window.ReelAdmin = function (env) {
     out.sort(function (a, b) { var wa = a.date || a.m.data.releaseDate || '', wb = b.date || b.m.data.releaseDate || ''; return wb.localeCompare(wa) || (a.m.data.title || '').localeCompare(b.m.data.title || ''); });
     return out;
   }
+  // The MoodnFlix page of a cast interview: /movie/<film>/interview/<name>. Same rule as app/main.js videoPaths.
+  function vlIntvLink(m, i) {
+    var seen = {}, mine = '';
+    (m.data.interviews || []).forEach(function (x, k) {
+      if (!ytIdOf(safeUrl(x && x.url))) return;
+      var sl = String((x && x.title) || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).slice(0, 60).replace(/-+$/, '');
+      var base = '/interview/' + (sl || 'interview'), p = base, n = 2;
+      while (seen[p]) p = base + '-' + (n++);
+      seen[p] = 1; if (k === i) mine = p;
+    });
+    return mine ? location.origin + pathBase(m.data) + slugOf(m) + mine : '';
+  }
   function vlWrite(m, key, mutate, okMsg) {
     var arr = clone(m.data[key] || []); mutate(arr);
     return db.doc('movies/' + m.id).update((function () { var o = { updatedAt: new Date().toISOString() }; o[key] = arr; return o; })()).then(function () { if (okMsg) setStatus(okMsg); });
@@ -3922,7 +3934,7 @@ window.ReelAdmin = function (env) {
         td([r.date ? document.createTextNode(fmtDate(r.date)) : h('span', { style: 'color:#F5C46B', text: r.yt ? 'No date' : '' }), r.dup ? h('div', { style: 'font-size:12px;color:#F5C46B', text: 'Duplicate link' }) : null]),
         td([h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [
           r.url ? link('Open', r.url, true) : null,
-          r.url ? h('button', { type: 'button', class: 'btn small', text: 'Copy link', on: { click: function () { try { navigator.clipboard.writeText(r.url).then(function () { setStatus('Link copied.'); }, function () { setStatus('Couldn’t copy. Copy it from Open.'); }); } catch (e) { setStatus('Couldn’t copy. Copy it from Open.'); } } } }) : null,
+          r.url ? h('button', { type: 'button', class: 'btn small', text: 'Copy link', on: { click: function () { var cu = r.key === 'interviews' ? (vlIntvLink(r.m, r.i) || r.url) : r.url; try { navigator.clipboard.writeText(cu).then(function () { setStatus('Link copied.'); }, function () { setStatus('Couldn’t copy. Copy it from Open.'); }); } catch (e) { setStatus('Couldn’t copy. Copy it from Open.'); } } } }) : null,
           r.yt && !r.date ? h('button', { type: 'button', class: 'btn small', text: 'Get date', disabled: !canWrite || vlBusy, on: { click: function () { vlGetDates([r]); } } }) : null,
           link('Edit title', titleHref(r.m))])])]);
     });

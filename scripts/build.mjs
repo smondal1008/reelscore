@@ -124,6 +124,15 @@ function videoPaths(d) {
     used[seg] = 1; used[p] = 1;
     out.push({ i, yt: id, seg, path: p, title: x.title || x.kind || 'Video', kind: x.kind || 'Video', lang: String(x.lang || '').trim().slice(0, 30), publishedAt: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '' });
   });
+  // Cast interviews: /interview/<name>, always named, deduped among themselves. Same rule as app/main.js videoPaths.
+  const iu = {};
+  (d.interviews || []).forEach((x, i) => {
+    const id = ytId(safeUrl(x && x.url)); if (!id) return;
+    const base = '/interview/' + (slugify(x.title || '').slice(0, 60).replace(/-+$/, '') || 'interview'); let p = base, n = 2;
+    while (iu[p]) p = base + '-' + (n++);
+    iu[p] = 1;
+    out.push({ i, yt: id, seg: 'interview', path: p, title: x.title || 'Interview', kind: 'Interview', lang: String(x.lang || '').trim().slice(0, 30), publishedAt: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '' });
+  });
   return out;
 }
 // The language to name on a video's page: its own (blank: the film's main one), only when the film has more than one language to tell apart
@@ -963,7 +972,7 @@ async function main() {
     pageWhy.set(url, thinTitle ? ({ kept: 'No story, poster, video or verdict yet', thin: 'Story under 80 characters, and not both a poster and a video', border: 'No story, and not both a poster and a video' })[tier] + '; add a story of 80+ characters, or both a poster and a YouTube video'
       : 'Good substance: ' + (String(d.synopsis || '').trim().length >= 80 ? 'story' : safeUrl(d.posterUrl) && ytVideos(d).length ? 'poster and YouTube video' : '3+ verdicts'));
     write(url.slice(1) + '.html', page(shell, { title, description, canonical: url, ogType: tv ? 'video.tv_show' : 'video.movie', image: banner || poster || vthumb, wide: !!banner, jsonld: [node, crumbs], route: 'title', body, seed: seedFor(m, byCrew.concat(more)), hero: { banner: safeUrl(d.bannerUrl), poster: safeUrl(d.posterUrl) },
-      heroHtml: titleHeroMarkup(m, url, tv ? tvYears(d) : String(d.releaseDate || '').slice(0, 4), (vpaths.find(x => /trailer|teaser|promo|glimpse/i.test(x.kind || '')) || vpaths[0] || {}).path || ''), robots: thinTitle ? 'noindex,follow' : undefined }));
+      heroHtml: titleHeroMarkup(m, url, tv ? tvYears(d) : String(d.releaseDate || '').slice(0, 4), (vpaths.find(x => x.seg !== 'interview' && /trailer|teaser|promo|glimpse/i.test(x.kind || '')) || vpaths.find(x => x.seg !== 'interview') || {}).path || ''), robots: thinTitle ? 'noindex,follow' : undefined }));
     // The bare id (or an old slug) still opens the title, as a pointer to the canonical page that isn't indexed.
     for (const alias of new Set([m.id, slugify(m.data.title) || ''])) {
       const au = (tv ? '/tv/' : '/movie/') + alias;
@@ -982,7 +991,7 @@ async function main() {
     const byDate = vpaths.slice().sort((a, b) => (a.publishedAt || '9') < (b.publishedAt || '9') ? -1 : 1);
     const castTop = actors.slice(0, 3).map(c => c.name);
     for (const v of vpaths) {
-      const vurl = url + v.path, song = v.seg === 'song', kindName = song ? 'Song' : v.kind, raw = (d.videos || [])[v.i] || {};
+      const vurl = url + v.path, song = v.seg === 'song', intv = v.seg === 'interview', kindName = song ? 'Song' : intv ? 'Cast interview' : v.kind, raw = (intv ? (d.interviews || []) : (d.videos || []))[v.i] || {}, intvWho = intv ? nameList(raw.artists) : [];
       const about = String(raw.about || '').trim();
       const tr = song ? trackFor(st, v.title) : null;
       const singers = tr && nameList(tr.singers).length ? nameList(tr.singers) : song ? nameList(raw.artists) : [];
@@ -993,7 +1002,7 @@ async function main() {
         : thinTitle ? 'Its title page is kept out of Google' : song ? 'Needs singers and composer with the album listing, or an "About this video" note of ' + ABOUT_MIN + '+ characters' : 'Needs an "About this video" note of ' + ABOUT_MIN + '+ characters');
       const vlN = videoLangName(d, v), vlang = String(v.lang || '').trim() || lang, vname = (song ? v.title : d.title + ' – ' + v.title) + (vlN ? ' (' + vlN + ')' : ''), vtitle = videoTitleTag(d, v, tv);
       const credLine = song ? [singers.length ? 'sung by ' + andList(singers) : '', music.length ? 'music by ' + andList(music) : ''].filter(Boolean).join(', ') : '';
-      const vdesc = clip((song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (credLine ? ', ' + credLine : vlN ? ', in ' + vlN : lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '.' + (about ? ' ' + about : ' Watch it on MoodnFlix' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : '')), 158);
+      const vdesc = clip((intv ? v.title + (intvWho.length ? ' with ' + andList(intvWho) : '') + ', a cast interview for ' : song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (credLine ? ', ' + credLine : vlN ? ', in ' + vlN : lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '.' + (about ? ' ' + about : ' Watch it on MoodnFlix' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : '')), 158);
       const others = vpaths.filter(o => o !== v);
       let vb = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › <a href="' + url + '">' + esc(d.title) + '</a> › ' + esc(kindName) + '</nav>';
       vb += '<iframe class="pr-embed" src="https://www.youtube-nocookie.com/embed/' + v.yt + '?rel=0" title="' + esc(vname) + '" width="640" height="360" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
@@ -1021,6 +1030,7 @@ async function main() {
         if (moreBy.length) rx += '<section><h2>More music by ' + esc(music[0]) + '</h2><ul>' + moreBy.map(o => '<li>' + tLink(o) + ' <span class="note">' + esc(year(o.data)) + '</span></li>').join('') + '</ul></section>';
       } else {
         if (about) rx += '<section><h2>About this ' + esc(kindName.toLowerCase()) + '</h2><p>' + esc(about) + '</p></section>';
+        if (intvWho.length) rx += '<section><h2>Who’s in it</h2><p>' + intvWho.map(personLink).join(', ') + '</p></section>';
         const dated = byDate.filter(o => o.seg !== 'song');
         if (dated.length > 1) rx += '<section><h2>Every video, in order</h2><ol class="vorder">' + dated.map(o => '<li' + (o === v ? ' class="on" aria-current="true"' : '') + '>' + (o === v ? esc(o.title) : '<a href="' + url + o.path + '">' + esc(o.title) + '</a>') + ' <span class="note">' + esc([o.kind, o.publishedAt ? fmtDate(o.publishedAt) : ''].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ol></section>';
       }
@@ -1030,7 +1040,7 @@ async function main() {
         (castTop.length ? '<p>Starring ' + castTop.map(personLink).join(', ') + '</p>' : '') + (rel ? '<p>' + esc(rel) + '</p>' : '') + '</section>';
       vb += '<div class="vrich">' + rx + '</div>';
 
-      if (others.length) vb += '<h2>More from ' + esc(d.title) + '</h2><ul class="pr-vids">' + others.map(o => '<li><a href="' + url + o.path + '"><img src="' + ytThumb(o.yt) + '" alt="' + esc(d.title + ' · ' + o.title) + '" width="160" height="90" loading="lazy"> ' + esc(o.title) + '</a> <span class="note">' + esc(o.seg === 'song' ? 'Song' : o.kind) + '</span></li>').join('') + '</ul>';
+      if (others.length) vb += '<h2>More from ' + esc(d.title) + '</h2><ul class="pr-vids">' + others.map(o => '<li><a href="' + url + o.path + '"><img src="' + ytThumb(o.yt) + '" alt="' + esc(d.title + ' · ' + o.title) + '" width="160" height="90" loading="lazy"> ' + esc(o.title) + '</a> <span class="note">' + esc(o.seg === 'song' ? 'Song' : o.seg === 'interview' ? 'Cast interview' : o.kind) + '</span></li>').join('') + '</ul>';
       const vld = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' },
         { '@type': 'ListItem', position: 2, name: section[0], item: SITE + section[1] },

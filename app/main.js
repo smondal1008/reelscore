@@ -954,7 +954,7 @@
       history.replaceState(null, '', path + location.search);
     }
     if ((mm = path.match(/^\/(?:movie|tv)\/([a-z0-9-]+)$/i))) { S.route = 'title'; S.param = mm[1].toLowerCase(); }
-    else if ((mm = path.match(/^\/(?:movie|tv)\/([a-z0-9-]+)(\/(?:trailer|song|episode|video)(?:\/[a-z0-9-]+)?)$/i))) { S.route = 'video'; S.param = mm[1].toLowerCase(); S.vpath = mm[2].toLowerCase(); }
+    else if ((mm = path.match(/^\/(?:movie|tv)\/([a-z0-9-]+)(\/(?:trailer|song|episode|video|interview)(?:\/[a-z0-9-]+)?)$/i))) { S.route = 'video'; S.param = mm[1].toLowerCase(); S.vpath = mm[2].toLowerCase(); }
     else if ((mm = path.match(/^\/person\/([a-z0-9-]+)$/i))) { S.route = 'person'; S.param = mm[1].toLowerCase(); }
     else if (path === '/my-list') { S.route = 'list'; S.param = null; }
     else if (path === '/tonight') { S.route = 'tonight'; S.param = null; }
@@ -3045,7 +3045,8 @@
     var th = p.x.yt ? h('img', { src: p.x.thumb && p.x.thumbHd ? p.x.thumb : 'https://i.ytimg.com/vi/' + p.x.yt + '/hqdefault.jpg', alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { class: 'ph', style: artLazy(m, 'banner', 640).style, 'data-bg': artLazy(m, 'banner', 640).bg });
     var fresh = p.x.pub && p.x.pub <= today() && daysSince(p.x.pub) < NEWS_DAYS;
     var tag = fresh ? h('span', { class: 'badge tnew' }, [h('i'), 'New']) : h('span', { class: 'kb', text: 'INTERVIEW' });
-    var a = h('a', { class: 'tplay', href: movieUrl(m), 'aria-label': 'Play ' + p.x.title + ' from ' + d.title, on: { click: function (e) {
+    var ip = videoPaths(d).filter(function (q) { return q.yt === p.x.yt; })[0];
+    var a = h('a', { class: 'tplay', href: movieUrl(m) + (ip ? ip.path : ''), 'aria-label': 'Play ' + p.x.title + ' from ' + d.title, on: { click: function (e) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault(); e.stopPropagation();
       openTrailerOverlay(m, p.x, e.currentTarget, arr ? { list: arr, i: i } : null);
@@ -3931,7 +3932,7 @@
       res.innerHTML = ''; countEl.textContent = countText();
       var shown = Math.ceil(S.vids.n / 48) * gridPer(res, 'vgrid', 48); // whole rows: 48 a time, rounded to the grid's columns
       res.appendChild(h('div', { class: 'vgrid vall' }, list.slice(0, shown).map(function (p, i) { return P.card(p, i, list); }))); // the player's previous/next runs through the whole list
-      if (list.length > shown) res.appendChild(h('div', { style: 'text-align:center;margin:24px 0' }, [h('button', { type: 'button', class: 'btn', text: 'Show more', on: { click: function () { S.vids.n += 48; drawRes(); } } })]));
+      if (list.length > shown) res.appendChild(h('div', { style: 'text-align:center;margin:24px 0' }, [h('button', { type: 'button', class: 'btn', text: 'Show more', on: { click: function () { var y = window.pageYOffset; res.style.minHeight = res.offsetHeight + 'px'; S.vids.n += 48; drawRes(); res.style.minHeight = ''; window.scrollTo(0, y); } } })]));
       fillViews(res);
       if (S.param === 'songs') loadViews(allYt, list.slice(0, shown).map(function (p) { return p.x.yt; }), function () { if (res.isConnected) fillViews(res); });
       if (!list.length) res.appendChild(h('p', { class: 'note', text: S.vids.q.trim() ? 'No ' + P.what + ' match “' + S.vids.q.trim() + '”. Try a film, a singer or fewer words.' : 'Nothing here yet.' }));
@@ -5260,6 +5261,14 @@
       if (used[p]) { var n = 2; while (used[p + '-' + n]) n++; p += '-' + n; }
       used[seg] = 1; used[p] = 1; out.push({ i: i, yt: id, seg: seg, path: p, x: x });
     });
+    // Cast interviews (Admin > Cast interviews) have a page each too: /interview/<name>, always named, deduped among themselves.
+    var iu = {};
+    (d.interviews || []).forEach(function (x, i) {
+      var id = ytId(safeUrl(x && x.url)); if (!id) return;
+      var base = '/interview/' + (slugify(x.title || '').slice(0, 60).replace(/-+$/, '') || 'interview'), p = base, n = 2;
+      while (iu[p]) p = base + '-' + (n++);
+      iu[p] = 1; out.push({ i: i, yt: id, seg: 'interview', path: p, x: { title: x.title || 'Interview', kind: 'Interview', lang: String(x.lang || '').trim().slice(0, 30), artists: String(x.artists || '').trim().slice(0, 120), about: String(x.about || '').trim() } });
+    });
     return out;
   }
   function videoUrl(m, yt) { if (!yt) return ''; var v = videoPaths(m.data).filter(function (p) { return p.yt === yt; })[0]; return v ? movieUrl(m) + v.path : ''; }
@@ -5306,7 +5315,7 @@
     var d = m.data, here = movieUrl(m) + cur.path, x = cur.x, tv = isTv(m);
     if (location.pathname !== here) history.replaceState(null, '', here);
     document.title = videoTitleTag(m, cur); setCanonical(here); setNoindex(false);
-    var kindName = cur.seg === 'song' ? (/soundtrack/i.test(x.kind || '') ? 'Soundtrack' : 'Song') : (x.kind || 'Video');
+    var iv = cur.seg === 'interview', kindName = iv ? 'Cast interview' : cur.seg === 'song' ? (/soundtrack/i.test(x.kind || '') ? 'Soundtrack' : 'Song') : (x.kind || 'Video');
     w.appendChild(h('nav', { class: 'gcrumbs', 'aria-label': 'Breadcrumb', style: 'margin-bottom:12px' }, [h('a', { href: '/', text: 'Home' }), ' › ',
       h('a', { href: tv ? '/browse/tv-shows' : '/browse', text: tv ? 'TV shows' : 'Movies' }), ' › ', h('a', { href: movieUrl(m), text: d.title }), ' › ', kindName]));
     var stage = h('div', { class: 'vstage', style: 'background-image:url("https://i.ytimg.com/vi/' + cur.yt + '/hqdefault.jpg")' });
@@ -5319,7 +5328,7 @@
       var mb = miniBtn('btn small vp-mini', function () { var t = fr._t; stage.innerHTML = ''; stage.classList.remove('on'); toMini(m, x, t); w.querySelector('.vp-mini') && w.querySelector('.vp-mini').remove(); });
       var acts = w.querySelector('.vacts'); if (mb && acts && !acts.querySelector('.vp-mini')) acts.insertBefore(mb, acts.firstChild);
     };
-    stage.appendChild(h('span', { class: 'kb', text: kindName.toUpperCase() }));
+    stage.appendChild(h('span', { class: 'kb', text: iv ? 'INTERVIEW' : kindName.toUpperCase() }));
     stage.appendChild(h('button', { type: 'button', class: 'vplay', 'aria-label': 'Play ' + videoName(m, cur), on: { click: play } }, [h('span', { 'aria-hidden': 'true', text: '▶' })]));
     w.appendChild(stage);
     var y = String(d.releaseDate || '').slice(0, 4);
@@ -5334,6 +5343,11 @@
         h('a', { class: 'btn ghost', href: movieUrl(m), text: tv ? 'About the show' : 'About the film' })
       ])
     ]));
+    // Who is in the interview, each linked to their page (cast and crew named in Admin > Cast interviews).
+    if (iv && x.artists) {
+      var who = String(x.artists).split(/\s*(?:,|&|\band\b)\s*/).map(function (n) { return n.trim(); }).filter(Boolean);
+      if (who.length) w.appendChild(h('p', { class: 'note', style: 'margin:14px 0 0' }, ['Who’s in it: '].concat(who.reduce(function (a, n, k) { if (k) a.push(', '); a.push(h('a', { href: personUrl(n), text: n })); return a; }, []))));
+    }
     // Credits, album and the film: from this page's pre-rendered HTML (fetched once when arriving from another page).
     var rich = h('div', { class: 'vrich' }); w.appendChild(rich);
     if (S.vrich[here] != null) rich.innerHTML = S.vrich[here];
@@ -5353,7 +5367,21 @@
         ]);
       })));
     }
-    w.appendChild(h('p', { class: 'note', style: 'margin-top:28px' }, ['More videos: ', h('a', { href: tv ? '/tv-promos' : '/trailers', text: tv ? 'TV promotionals' : 'Latest trailers' }), tv ? null : ' · ', tv ? null : h('a', { href: '/songs', text: 'Video songs' })]));
+    if (iv) {
+      var oi = interviewPicks(true).filter(function (q) { return q.m !== m; }).slice(0, 4);
+      if (oi.length) {
+        w.appendChild(h('h2', { style: 'margin:32px 0 14px', text: 'More cast interviews' }));
+        w.appendChild(h('div', { class: 'vgrid' }, oi.map(function (q) {
+          var qp = videoPaths(q.m.data).filter(function (z) { return z.yt === q.x.yt; })[0];
+          return h('a', { class: 'tcard', href: movieUrl(q.m) + (qp ? qp.path : '') }, [
+            h('span', { class: 'th' }, [h('img', { src: 'https://i.ytimg.com/vi/' + q.x.yt + '/hqdefault.jpg', alt: '', width: 480, height: 360, loading: 'lazy' }), h('span', { class: 'kb', text: 'INTERVIEW' }), h('span', { class: 'pb', 'aria-hidden': 'true', text: '▶' })]),
+            h('span', { class: 'tt', text: q.m.data.title + ' – ' + q.x.title }),
+            h('span', { class: 'note', text: intvWho(q.x.artists) || q.m.data.title })
+          ]);
+        })));
+      }
+    }
+    w.appendChild(h('p', { class: 'note', style: 'margin-top:28px' }, ['More videos: ', h('a', { href: tv ? '/tv-promos' : '/trailers', text: tv ? 'TV promotionals' : 'Latest trailers' }), tv ? null : ' · ', tv ? null : h('a', { href: '/songs', text: 'Video songs' }), tv ? null : ' · ', tv ? null : h('a', { href: '/interviews', text: 'Cast interviews' })]));
   }
   // On the title page, swap only the video sections that change (no full redraw, so the rest of the page doesn't flash or reload).
   function refreshVideos(mid, idxs) {
