@@ -1273,10 +1273,12 @@
   function posterCard(m, opts) {
     opts = opts || {};
     var bpl = btnPlace();
-    if ((opts.book && !btnOn(bpl, 'book')) || (opts.stream && !btnOn(bpl, 'watch'))) {
+    // Cards never link out to a streaming service (no Watch now button, no service icon in the icon row, no service logo on the poster):
+    // the link to the service lives on the title's own page, so visitors open the page first.
+    if ((opts.book && !btnOn(bpl, 'book')) || opts.stream) {
       var o2 = {}; Object.keys(opts).forEach(function (k) { o2[k] = opts[k]; });
       if (!btnOn(bpl, 'book')) o2.book = false;
-      if (!btnOn(bpl, 'watch')) o2.stream = false;
+      o2.stream = false;
       opts = o2;
     }
     var d = m.data, sc = score(m.id), img = !!safeUrl(d.posterUrl);
@@ -1300,7 +1302,6 @@
       h('div', { class: 'pw' }, [
         h('a', { class: 'pa art', href: movieUrl(m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }, [
           h('span', { class: 'pfade' }), h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title }), top,
-          d.platform && (isOtt(m) || isTv(m) || onOttNow(m)) ? platBadge(d.platform, isTv(m)) : directSoon(m) ? platBadge(d.platform, false, true) : null,
           // Now playing pill (left out for "Now on OTT" when the platform logo already says it)
           up ? (due ? h('span', { class: 'nppill duepill', text: due }) : null)
             : npLabel(m) && !(nowPlayingOf(d) === 'ott' && d.platform) && !(opts.inTheatresList && nowPlayingOf(d) === 'theatres') ? h('span', { class: 'nppill', text: npLabel(m) }) : null,
