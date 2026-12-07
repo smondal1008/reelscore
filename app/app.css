@@ -362,11 +362,13 @@
   .qv.icons.up.vidq .qb.lv { color: var(--accent); }
   .qv.icons.up.vidq .qb.mv { color: var(--text); }
   .qv.icons.up.vidq .qb.wl { color: var(--accent); }
+  .qv.icons.up.vidq .qb.sh { color: var(--text); }
+  .qv.vidq { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .qv.icons.up.vidq .qb.lv[aria-pressed="true"] { background: rgba(245,165,36,.12); border-color: rgba(245,165,36,.55); color: var(--accent); }
   .qv.icons.up.vidq .qb.lv[aria-pressed="true"] svg path { fill: currentColor; }
   .qv.icons.up.vidq .qb.wl[aria-pressed="true"] { background: rgba(245,165,36,.12); border-color: rgba(245,165,36,.55); color: var(--accent); }
   .qv.icons.up.vidq .qb.lv .qtip { --tx: 0; left: 0; }
-  .qv.icons.up.vidq .qb.wl .qtip { --tx: 0; left: auto; right: 0; }
+  .qv.icons.up.vidq .qb.sh .qtip { --tx: 0; left: auto; right: 0; }
   .qv.icons.up.vidq .qb.lv svg { transform-origin: 50% 90%; }
   .qv.icons.up.vidq .qb.lv.flash[aria-pressed="true"] svg { animation: vfire .7s ease; }
   .qv.icons.up.vidq .qb.lv.flash[aria-pressed="true"]::after { content: ''; position: absolute; inset: -6px; border-radius: 14px; border: 2px solid var(--accent); opacity: 0; animation: vring .6s ease-out; pointer-events: none; }
@@ -410,6 +412,8 @@
   .vacts .btn { text-decoration: none; }
   .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px 20px; }
   .vgrid .tcard { width: auto; min-width: 0; }
+  /* All trailers / All video songs pages: the same 320px card as the home rows */
+  .vgrid.vall { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
   .gtile { position: relative; flex: 0 0 auto; width: 260px; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: #fff; background: radial-gradient(120% 90% at 0% 0%, rgba(0,0,0,.22), transparent 55%), radial-gradient(90% 120% at 100% 100%, rgba(255,255,255,.14), transparent 60%), linear-gradient(135deg, var(--g1), var(--g2)); box-shadow: 0 10px 30px rgba(0,0,0,.35); transition: transform .15s, filter .15s; }
   .gtile::before, .gtile::after { content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
   .gtile::before { width: 160%; height: 120%; left: -30%; top: 45%; background: rgba(255,255,255,.07); }

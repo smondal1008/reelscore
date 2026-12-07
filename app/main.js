@@ -2879,7 +2879,12 @@
     var lv = h('button', { type: 'button', class: 'qb lv', 'data-k': k, on: { click: function () { var b = lv; toggleLoved(m, x); if (isLoved(k)) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); setTimeout(function () { b.classList.remove('flash'); }, 1700); } } } }, [icon('flame', 18), tip('Fire!')]);
     var mv = h('a', { class: 'qb mv', href: movieUrl(m), 'aria-label': 'Go to ' + t }, [icon('film', 18), tip(isTv(m) ? 'Show' : 'Movie')]);
     var wl = h('button', { type: 'button', class: 'qb wl', 'data-id': m.id, on: { click: function () { toggleList(m.id); } } }, [icon('plus', 18), tip('Watchlist')]);
-    var row = h('div', { class: 'qv icons up vidq', role: 'group', 'aria-label': (song ? x.title : t + ' ' + String(x.kind || 'trailer').toLowerCase()) + ': your take' }, [lv, mv, wl]);
+    // Share: a link to this exact video's page (the phone's share sheet, or copied on desktop).
+    var sh = h('button', { type: 'button', class: 'qb sh', 'aria-label': 'Share ' + (song ? x.title : t + ' ' + String(x.kind || 'trailer').toLowerCase()), on: { click: function () {
+      var vp = x.yt ? videoPaths(m.data).filter(function (q) { return q.yt === x.yt; })[0] : null;
+      if (vp) shareVideo(m, vp, movieUrl(m) + vp.path); else shareVideo(m, { x: x, seg: song ? 'song' : 'trailer' }, movieUrl(m));
+    } } }, [icon('share', 18), tip('Share')]);
+    var row = h('div', { class: 'qv icons up vidq', role: 'group', 'aria-label': (song ? x.title : t + ' ' + String(x.kind || 'trailer').toLowerCase()) + ': your take' }, [lv, mv, wl, sh]);
     paintVidRow(row);
     return row;
   }
@@ -2929,7 +2934,7 @@
         h('span', { class: 'tt', text: d.title }),
         h('span', { class: 'note', text: [vidLang(d, p.x), rel ? (isOtt(m) ? 'On ' + (d.platform || 'OTT') : 'Out now') : 'Releases ' + fmtDate(d.releaseDate)].filter(Boolean).join(' · ') })
       ]),
-      home ? vidRow(m, p.x) : h('a', { class: 'btn small tdet', href: movieUrl(m), 'aria-label': 'View details for ' + d.title, text: 'View details' })
+      vidRow(m, p.x)
     ]);
   }
   function showAll(href) { return h('span', { class: 'sub' }, [h('a', { href: href, text: 'Show all' })]); }
@@ -2960,7 +2965,7 @@
   function songCard(p, i, arr, home) {
     var m = p.m, d = m.data;
     var th = p.x.yt ? h('img', { src: 'https://i.ytimg.com/vi/' + p.x.yt + '/hqdefault.jpg', alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { class: 'ph', style: artLazy(m, 'banner', 640).style, 'data-bg': artLazy(m, 'banner', 640).bg });
-    var a = h('a', { class: home ? 'tplay' : 'tcard', href: videoUrl(m, p.x.yt) || movieUrl(m), 'aria-label': 'Play ' + p.x.title + ' from ' + d.title, on: { click: function (e) {
+    var a = h('a', { class: 'tplay', href: videoUrl(m, p.x.yt) || movieUrl(m), 'aria-label': 'Play ' + p.x.title + ' from ' + d.title, on: { click: function (e) {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault(); e.stopPropagation();
       openTrailerOverlay(m, p.x, e.currentTarget, arr ? { list: arr, i: i } : null);
@@ -2970,7 +2975,7 @@
       h('span', { class: 'note', text: [d.title, vidLang(d, p.x)].filter(Boolean).join(' · ') }),
       p.x.yt ? h('span', { class: 'note vviews', 'data-yt': p.x.yt }) : null
     ]);
-    return home ? h('div', { class: 'tcard' }, [a, vidRow(m, p.x)]) : a;
+    return h('div', { class: 'tcard' }, [a, vidRow(m, p.x)]);
   }
   // YouTube view counts under each song on /songs, from /api/views (cached by the CDN for 6 hours).
   function fmtViews(n) {
@@ -3830,7 +3835,7 @@
     var drawRes = function () {
       res.innerHTML = ''; countEl.textContent = countText();
       var shown = Math.ceil(S.vids.n / 48) * gridPer(res, 'vgrid', 48); // whole rows: 48 a time, rounded to the grid's columns
-      res.appendChild(h('div', { class: 'vgrid' }, list.slice(0, shown).map(function (p, i) { return P.card(p, i, list); }))); // the player's previous/next runs through the whole list
+      res.appendChild(h('div', { class: 'vgrid vall' }, list.slice(0, shown).map(function (p, i) { return P.card(p, i, list); }))); // the player's previous/next runs through the whole list
       if (list.length > shown) res.appendChild(h('div', { style: 'text-align:center;margin:24px 0' }, [h('button', { type: 'button', class: 'btn', text: 'Show more', on: { click: function () { S.vids.n += 48; drawRes(); } } })]));
       fillViews(res);
       if (S.param === 'songs') loadViews(allYt, list.slice(0, shown).map(function (p) { return p.x.yt; }), function () { if (res.isConnected) fillViews(res); });
@@ -5305,6 +5310,7 @@
     flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
     flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
     film: '<rect x="3" y="9" width="18" height="11" rx="2"/><path class="clap" d="M3.5 8.5 19 4.4l.9 3.3L4.4 11.8z"/><path d="M8.5 5.9l2.2 3M13.6 4.6l2.2 3"/>',
     moon: '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>',
