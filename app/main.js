@@ -130,6 +130,7 @@
   // langOf = the main (first original) one, langTag = the card caption ("Tamil +1").
   function langsOf(d) { return window.MNF_LANGS.all(d); }
   function origLangs(d) { return window.MNF_LANGS.orig(d); }
+  function dubLangs(d) { return window.MNF_LANGS.parse(d).dubbed; }
   function langTag(d) { return window.MNF_LANGS.label(d); }
   var $ = function (id) { return document.getElementById(id); };
   function h(tag, attrs, kids) {
@@ -4723,7 +4724,7 @@
           h('h1', { class: 'display ttl', style: 'font-size:clamp(44px,6vw,84px)', text: d.title }),
           d.subtitle ? h('div', { class: 'display sbt', style: 'font-size:clamp(24px,3vw,36px);color:#D9D5DF', text: d.subtitle }) : null,
           (function () {
-            var y = String(d.releaseDate || '').slice(0, 4), bits = [isTv(m) ? tvYears(d) : y, origLangs(d).join(', '), d.genre, d.runtime].filter(Boolean);
+            var y = String(d.releaseDate || '').slice(0, 4), bits = [isTv(m) ? tvYears(d) : y, origLangs(d).join(', '), dubLangs(d).length ? 'Also dubbed in ' + dubLangs(d).join(', ') : '', d.genre, d.runtime].filter(Boolean);
             return bits.length || d.certificate ? h('p', { class: 'tmeta' }, [bits.join(' · '), d.certificate ? h('span', { class: 'cert', text: d.certificate }) : null]) : null;
           })(),
           heroLine(d) ? h('p', { class: 'lede hook' }, [heroLine(d), heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? ' ' : null, heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? h('a', { class: 'hook-more', href: '#about', text: 'Read full story', on: { click: function (e) { var t = document.getElementById('about'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } }) : null]) : null,
@@ -6313,7 +6314,7 @@
     // The release date is a theatre date unless the film went straight to streaming (Now playing "Direct to OTT", or no
     // separate OTT date): only then is it "Streaming from". A theatre film now on OTT shows both dates.
     var directOtt = isOtt(m) && (m.data.nowPlaying === 'direct' || !m.data.ottReleaseDate || m.data.ottReleaseDate <= (m.data.releaseDate || ''));
-    var d = m.data, rows = isTv(m) ? [['First aired', d.releaseDate ? fmtDate(d.releaseDate, true) : ''], ['Years', tvYears(d)], ['Channel or platform', d.platform], ['OTT release', d.ottReleaseDate ? fmtDate(d.ottReleaseDate, true) : ''], ['Seasons', d.seasons], ['Episodes', d.episodes], ['Languages', d.languages], ['Genre', d.genre], ['Episode length', d.runtime], ['Certificate', d.certificate], ['Created by', d.director]] : [[directOtt ? 'Streaming from' : d.ottReleaseDate ? 'Theatre release' : 'Release date', fmtDate(d.releaseDate, true) + (d.releaseNote ? ' (' + d.releaseNote.toLowerCase() + ')' : '')], ['OTT release', d.ottReleaseDate && !directOtt ? fmtDate(d.ottReleaseDate, true) : ''], ['Platform', isOtt(m) ? d.platform : ''], ['Languages', d.languages], ['Genre', d.genre], ['Runtime', d.runtime], ['Certificate', d.certificate], ['Director', d.director]].concat(crewRows(m));
+    var d = m.data, rows = isTv(m) ? [['First aired', d.releaseDate ? fmtDate(d.releaseDate, true) : ''], ['Years', tvYears(d)], ['Channel or platform', d.platform], ['OTT release', d.ottReleaseDate ? fmtDate(d.ottReleaseDate, true) : ''], ['Seasons', d.seasons], ['Episodes', d.episodes], ['Languages', origLangs(d).join(', ')], ['Dubbed in', dubLangs(d).join(', ')], ['Genre', d.genre], ['Episode length', d.runtime], ['Certificate', d.certificate], ['Created by', d.director]] : [[directOtt ? 'Streaming from' : d.ottReleaseDate ? 'Theatre release' : 'Release date', fmtDate(d.releaseDate, true) + (d.releaseNote ? ' (' + d.releaseNote.toLowerCase() + ')' : '')], ['OTT release', d.ottReleaseDate && !directOtt ? fmtDate(d.ottReleaseDate, true) : ''], ['Platform', isOtt(m) ? d.platform : ''], ['Languages', origLangs(d).join(', ')], ['Dubbed in', dubLangs(d).join(', ')], ['Genre', d.genre], ['Runtime', d.runtime], ['Certificate', d.certificate], ['Director', d.director]].concat(crewRows(m));
     // A person is linked only when they have a page: someone on this title's cast list, or already known to the site.
     var known = {}; (d.cast || []).forEach(function (c) { if (c && c.name) known[personSlug(c.name)] = 1; });
     function personIfKnown(n) { var k = personSlug(n); return k && (known[k] || (S.people && S.people[k])) ? personUrl(n) : ''; }
@@ -6323,6 +6324,7 @@
       'Written by': function (v) { return names(v, personIfKnown); }, 'Produced by': function (v) { return names(v, personIfKnown); }, 'Starring': function (v) { return names(v, personIfKnown); },
       'Cinematography': function (v) { return names(v, personIfKnown); }, 'Edited by': function (v) { return names(v, personIfKnown); }, 'Music by': function (v) { return names(v, personIfKnown); },
       'Languages': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
+      'Dubbed in': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
       'Language': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
       'Genre': function (v) { return genreNodes(v); }
     };

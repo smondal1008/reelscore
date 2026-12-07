@@ -860,8 +860,8 @@ async function main() {
     const verdict = sc.tot >= 3 ? 'Verdict: ' + sc.pct + '% positive from ' + sc.tot + ' viewers. ' : '';
     const description = String(d.seoDescription || '').trim() || clip(verdict + where + (d.synopsis ? d.synopsis + ' ' + (d.synopsis.length < 80 ? auto : '') : auto), 158);
 
-    const metaLine = [tv ? tvYears(d) : (d.releaseDate ? fmtDate(d.releaseDate) : ''), d.languages ? '\u0000' : '', d.genre ? '\u0001' : '', d.runtime, d.certificate, d.platform ? 'on ' + d.platform : ''].filter(Boolean)
-      .map(x => x === '\u0000' ? langLinks(LG.orig(d).join(', ')) : x === '\u0001' ? genreTextLinks(d.genre) : esc(x)).join(' · ');
+    const metaLine = [tv ? tvYears(d) : (d.releaseDate ? fmtDate(d.releaseDate) : ''), d.languages ? '\u0000' : '', LG.parse(d).dubbed.length ? '\u0002' : '', d.genre ? '\u0001' : '', d.runtime, d.certificate, d.platform ? 'on ' + d.platform : ''].filter(Boolean)
+      .map(x => x === '\u0000' ? langLinks(LG.orig(d).join(', ')) : x === '\u0002' ? 'Also dubbed in ' + LG.parse(d).dubbed.map(l => '<a href="/browse?lang=' + encodeURIComponent(l) + '">' + esc(l) + '</a>').join(', ') : x === '\u0001' ? genreTextLinks(d.genre) : esc(x)).join(' · ');
     const section = tv ? ['TV shows', '/browse/tv-shows'] : ['Movies', '/browse'];
     let body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › ' + esc(d.title) + '</nav>';
     body += '<div class="pr-top">' + (poster ? '<img class="pr-poster" src="' + esc(poster) + '" alt="' + esc(d.title) + ' poster" width="200" height="300" fetchpriority="high">'
