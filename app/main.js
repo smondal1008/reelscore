@@ -7646,7 +7646,7 @@
     if (qg.lang && (qg.dub ? dubLangs(d) : langsOf(d)).indexOf(qg.lang) === -1) return false;
     return !qg.ott || ottsOf(d).indexOf(qg.ott) !== -1;
   }
-  function parseGenreQuery(text) {
+  function parseGenreQuery(text, langOnlyOk) {
     if (!GEN.match) return null;
     var t = ' ' + String(text || '').toLowerCase() + ' ', lang = '', ott = '';
     if (!S._langWords || S._langWords.n !== S.movies.length) {
@@ -7661,13 +7661,16 @@
     Object.keys(langs).forEach(function (w) { if (lang) return; var re = new RegExp('[^a-z]' + w.replace(/[^a-z]/g, '.') + '(-language)?[^a-z]'); if (re.test(t)) { lang = langs[w]; t = t.replace(re, ' '); } });
     OTTS.some(function (o) { var re = new RegExp('(^|[^a-z])(?:' + o[2].source + ')(?=[^a-z]|$)', 'i'); if (re.test(t)) { ott = o[0]; t = t.replace(re, ' '); return true; } return false; });
     var gs = GEN.match(t, 2);
+    // A bare language ("hindi movies", "telugu films"): its language page. Search box only, so Browse keeps matching titles by name.
+    if (!gs.length && langOnlyOk && lang && !dub && !t.replace(/(^|[^a-z])(movies?|films?|cinema|in|language|latest|new|best|top|list|series|shows?|web)(?=[^a-z])/g, ' ').replace(/[^a-z]/g, '')) return { genres: [], lang: lang, ott: ott, dub: false, only: true };
     if (!gs.length && !(dub && lang)) return null;
     return { genres: gs, lang: lang, ott: ott, dub: !!(dub && lang) };
   }
   function genreQuery(text) {
-    var p = parseGenreQuery(text);
+    var p = parseGenreQuery(text, true);
     if (!p) return null;
     var gs = p.genres, lang = p.lang, ott = p.ott;
+    if (p.only) { var ol = S.movies.filter(function (m) { return !isTv(m) && langsOf(m.data).indexOf(lang) !== -1 && (!ott || ottsOf(m.data).indexOf(ott) !== -1); }); return ol.length ? [{ g: '', lang: lang, ott: ott, dub: false, only: true, list: ol }] : []; }
     // A bare "hindi dubbed": the dubbed films of that language.
     if (!gs.length) { var dl = S.movies.filter(function (m) { return qgMatch(p, m.data, false); }); return dl.length ? [{ g: '', lang: lang, ott: ott, dub: true, list: dl }] : []; }
     return gs.map(function (g) {
@@ -7685,12 +7688,12 @@
     var idx = allPeopleIndex(), ppl = Object.keys(idx).map(function (k) { return idx[k]; }).filter(function (p) { var st = S.people[p.slug]; return (p.name + ' ' + ((st && st.aka) || []).join(' ')).toLowerCase().indexOf(q) !== -1; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 4);
     res.classList.add('presults');
     if (gq.length) {
-      res.appendChild(h('div', { class: 'lbl', text: gq.length > 1 ? 'Genres' : gq[0].g ? 'Genre' : 'Dubbed' }));
+      res.appendChild(h('div', { class: 'lbl', text: gq.length > 1 ? 'Genres' : gq[0].g ? 'Genre' : gq[0].only ? 'Language' : 'Dubbed' }));
       gq.forEach(function (x) {
         var n = x.list.length, where = (x.lang ? ' in ' + x.lang : '') + (x.ott ? ' on ' + ottName(x.ott) : '');
-        res.appendChild(h('a', { href: x.dub ? browseHref({ status: 'All', q: sq.value }, 1) : browseHref({ status: 'All', genre: x.g, lang: x.lang, ott: x.ott }, 1), class: 'gres', on: { click: function () { sq.value = ''; res.hidden = true; } } }, [
+        res.appendChild(h('a', { href: x.only ? (!x.ott && x.list.filter(function (m) { return origLangs(m.data).indexOf(x.lang) !== -1; }).length >= 5 ? '/' + x.lang.toLowerCase().replace(/[^a-z]+/g, '') + '-movies' : browseHref({ status: 'All', lang: x.lang, ott: x.ott }, 1)) : x.dub ? browseHref({ status: 'All', q: sq.value }, 1) : browseHref({ status: 'All', genre: x.g, lang: x.lang, ott: x.ott }, 1), class: 'gres', on: { click: function () { sq.value = ''; res.hidden = true; } } }, [
           h('span', { class: 'thumb gthumb', 'aria-hidden': 'true', text: (x.g || x.lang).charAt(0) }),
-          h('span', {}, [h('div', { style: 'font-weight:600;font-size:14px', text: x.g ? x.g + (x.dub ? ' dubbed in ' + x.lang : where) + (x.dub && x.ott ? ' on ' + ottName(x.ott) : '') : x.lang + '-dubbed films' + (x.ott ? ' on ' + ottName(x.ott) : '') }), h('div', { class: 'note', text: seeN() ? 'See all ' + n.toLocaleString('en-IN') + (n === 1 ? ' title' : ' titles') : 'See all titles' })])]));
+          h('span', {}, [h('div', { style: 'font-weight:600;font-size:14px', text: x.g ? x.g + (x.dub ? ' dubbed in ' + x.lang : where) + (x.dub && x.ott ? ' on ' + ottName(x.ott) : '') : x.only ? x.lang + ' movies' + (x.ott ? ' on ' + ottName(x.ott) : '') : x.lang + '-dubbed films' + (x.ott ? ' on ' + ottName(x.ott) : '') }), h('div', { class: 'note', text: seeN() ? 'See all ' + n.toLocaleString('en-IN') + (n === 1 ? ' title' : ' titles') : 'See all titles' })])]));
       });
       // With no title or person matching the text itself, show the genre's newest titles.
       if (!hit.length && !ppl.length) {
