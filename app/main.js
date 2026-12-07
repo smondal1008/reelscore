@@ -1338,8 +1338,7 @@
     // Streaming cards (one rule): the service's logo is the first icon in the row instead of a Watch on … button.
     var ottIco = (opts.seen3 || opts.wlVerdict) && opts.stream && released(m) && cta && safeUrl(d.platformUrl);
     if (ottIco) cta = null;
-    // Films in theatres with a score: the Theatre-or-OTT suggestion above the buttons.
-    var tcall = theatreCall(m); if (tcall) kids.push(h('div', { class: 'thcall sm ' + tcall.k }, [icon(tcall.icon, 12), tcall.text]));
+    // The MoodnFlix verdict (Watch in theatres / Wait for OTT / Skip it) is shown on the title page only, not on cards.
     if (cta) kids.push(cta);
     if (opts.rate && !cta && released(m)) {
       kids.push(rateBox(m, 'ask'));
