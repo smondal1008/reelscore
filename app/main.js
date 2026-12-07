@@ -5123,7 +5123,7 @@
     (d.interviews || []).forEach(function (x) {
       var u = safeUrl(x.url), id = ytId(u); if (!u) return;
       out.push({ title: x.title || 'Interview', kind: 'Interview', url: u, yt: id, cat: 'interviews', thumb: id && safeUrl(x.thumbUrl) && x.thumbUrl.indexOf('/vi/' + id + '/') !== -1 ? x.thumbUrl : '', thumbHd: !!x.thumbHd,
-        artists: String(x.artists || '').trim().slice(0, 120), dur: /^\d{1,2}(:\d{2}){1,2}$/.test(String(x.dur || '').trim()) ? String(x.dur).trim() : '' });
+        artists: String(x.artists || '').trim().slice(0, 120), lang: String(x.lang || '').trim().slice(0, 30), dur: /^\d{1,2}(:\d{2}){1,2}$/.test(String(x.dur || '').trim()) ? String(x.dur).trim() : '' });
     });
     (d.extras || []).forEach(function (x) {
       var u = safeUrl(x.url), id = ytId(u); if (!u) return;
@@ -5148,11 +5148,19 @@
     return out;
   }
   function videoUrl(m, yt) { if (!yt) return ''; var v = videoPaths(m.data).filter(function (p) { return p.yt === yt; })[0]; return v ? movieUrl(m) + v.path : ''; }
-  function videoName(m, v) { return v.seg === 'song' ? (v.x.title || 'Song') : m.data.title + ' – ' + (v.x.title || v.x.kind || 'Video'); }
+  // The language to name on a video's page: its own (blank: the film's main one), only when the film has more than one language and
+  // the video's title does not already say it. Same as scripts/build.mjs videoLangName.
+  function videoLangName(d, x) {
+    if (langsOf(d).length < 2) return '';
+    var l = String(x.lang || '').trim() || langOf(d), t = String(x.title || x.kind || 'Video');
+    return l && t.toLowerCase().indexOf(l.toLowerCase()) === -1 ? l : '';
+  }
+  function videoName(m, v) { var vl = videoLangName(m.data, v.x); return (v.seg === 'song' ? (v.x.title || 'Song') : m.data.title + ' – ' + (v.x.title || v.x.kind || 'Video')) + (vl ? ' (' + vl + ')' : ''); }
   // Same as the pre-rendered page's <title> (scripts/build.mjs videoTitleTag).
   function videoTitleTag(m, v) {
     var d = m.data, y = String(d.releaseDate || '').slice(0, 4), yy = y && !isTv(m) ? ' (' + y + ')' : '';
-    var a = v.seg === 'song' ? (v.x.title || 'Song') + ' – ' + d.title + yy + ' Song | MoodnFlix' : d.title + yy + ' – ' + (v.x.title || v.x.kind || 'Video') + ' | MoodnFlix';
+    var vl = videoLangName(d, v.x), ls = vl ? ' (' + vl + ')' : '';
+    var a = v.seg === 'song' ? (v.x.title || 'Song') + ls + ' – ' + d.title + yy + ' Song | MoodnFlix' : d.title + yy + ' – ' + (v.x.title || v.x.kind || 'Video') + ls + ' | MoodnFlix';
     return a.length <= 60 ? a : a.replace(/ \| MoodnFlix$/, '');
   }
   function shareVideo(m, v, url) {

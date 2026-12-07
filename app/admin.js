@@ -4848,6 +4848,11 @@ window.ReelAdmin = function (env) {
                 });
             if (el.classList.contains('cname')) lab = null;
             return h('span', { style: 'min-width:0' }, [lab, el]);
+          } else if (c.langs) {
+            // This video's language: the film's own languages (original, then dubbed); blank means its main one.
+            var vl = langsOfDraft(draft), vall = vl[0].concat(vl[1]);
+            if (item[c.k] && vall.indexOf(item[c.k]) === -1) vall.push(item[c.k]);
+            el = h('select', { id: key + i + c.k, class: 'in', disabled: !canWrite }, [h('option', { value: '', text: 'Main: ' + (vl[0][0] || 'film language') })].concat(vall.map(function (o) { return h('option', { value: o, text: o + (vl[1].indexOf(o) !== -1 ? ' (dubbed)' : ''), selected: item[c.k] === o }); })));
           } else if (c.options) {
             el = h('select', { id: key + i + c.k, class: 'in', disabled: !canWrite }, c.options.map(function (o) { return h('option', { value: o, text: o, selected: (item[c.k] || '').toLowerCase() === o.toLowerCase() }); }));
           } else {
@@ -5256,9 +5261,8 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'note', text: 'Only upload images you have the rights to use: press-kit art sent or approved by the producer or distributor, or an image under a licence that allows it (TVmaze CC BY-SA images are credited automatically). Do not copy posters from Wikipedia, IMDb or TMDB.' })
     ]));
 
-    if (!document.getElementById('vidLangList')) document.body.appendChild(h('datalist', { id: 'vidLangList' }, LANG_LIST.map(function (x) { return h('option', { value: x }); })));
-    main.appendChild(listEditor('Trailers & songs', 'videos', [{ k: 'kind', label: 'Type', options: VIDEO_KINDS }, { k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Singers / people' }, { k: 'lang', label: 'Language (blank: the film\'s)', list: 'vidLangList' }, { k: 'dur', label: 'Length 3:45' }, { k: 'about', label: 'About this video: 2–3 spoiler-free lines (120+ characters puts the page in Google)' }], 'No videos yet. Add the YouTube link for each trailer or song.'));
-    main.appendChild(listEditor('Cast interviews', 'interviews', [{ k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Who’s in it' }, { k: 'dur', label: 'Length 12:30' }], 'No interviews yet. Add the YouTube link for each cast or crew interview.'));
+    main.appendChild(listEditor('Trailers & songs', 'videos', [{ k: 'kind', label: 'Type', options: VIDEO_KINDS }, { k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Singers / people' }, { k: 'lang', label: 'Language', langs: true }, { k: 'dur', label: 'Length 3:45' }, { k: 'about', label: 'About this video: 2–3 spoiler-free lines (120+ characters puts the page in Google)' }], 'No videos yet. Add the YouTube link for each trailer or song.'));
+    main.appendChild(listEditor('Cast interviews', 'interviews', [{ k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Who’s in it' }, { k: 'lang', label: 'Language', langs: true }, { k: 'dur', label: 'Length 12:30' }], 'No interviews yet. Add the YouTube link for each cast or crew interview.'));
     main.appendChild(listEditor('Posters', 'posters', [{ k: 'kind', label: 'Type', options: POSTER_KINDS }, { k: 'label', label: 'Label, e.g. Hindi poster' }, { k: 'url', label: 'Image URL' }, { k: 'credit', label: 'Credit, e.g. the studio' }, { k: 'permission', label: 'Permission', options: POSTER_PERMS }, { k: 'date', label: 'Released 2026-10-02' }], 'No posters yet. Upload official posters, or add an image link.'));
     (function () {
       var id = 'hidePostersCb', cb = h('input', { type: 'checkbox', id: id, checked: !!draft.hidePosters, disabled: !canWrite, style: 'width:20px;height:20px;accent-color:var(--accent);cursor:pointer' });

@@ -121,14 +121,22 @@ function videoPaths(d) {
     let p = '/' + seg + (seg === 'song' || !first ? '/' + (slugify(x.title || '').slice(0, 60).replace(/-+$/, '') || seg) : '');
     if (used[p]) { let n = 2; while (used[p + '-' + n]) n++; p += '-' + n; }
     used[seg] = 1; used[p] = 1;
-    out.push({ i, yt: id, seg, path: p, title: x.title || x.kind || 'Video', kind: x.kind || 'Video', publishedAt: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '' });
+    out.push({ i, yt: id, seg, path: p, title: x.title || x.kind || 'Video', kind: x.kind || 'Video', lang: String(x.lang || '').trim().slice(0, 30), publishedAt: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '' });
   });
   return out;
+}
+// The language to name on a video's page: its own (blank: the film's main one), only when the film has more than one language to tell apart
+// (and not when the video's title already says it). Same as app/main.js videoLangName.
+function videoLangName(d, v) {
+  if (LG.all(d).length < 2) return '';
+  const l = String(v.lang || '').trim() || LG.main(d);
+  return l && v.title.toLowerCase().indexOf(l.toLowerCase()) === -1 ? l : '';
 }
 // Same as app/main.js videoTitleTag.
 function videoTitleTag(d, v, tv) {
   const y = /^\d{4}/.test(d.releaseDate || '') ? String(d.releaseDate).slice(0, 4) : '', yy = y && !tv ? ' (' + y + ')' : '';
-  const a = v.seg === 'song' ? v.title + ' – ' + d.title + yy + ' Song | MoodnFlix' : d.title + yy + ' – ' + v.title + ' | MoodnFlix';
+  const vl = videoLangName(d, v), ls = vl ? ' (' + vl + ')' : '';
+  const a = v.seg === 'song' ? v.title + ls + ' – ' + d.title + yy + ' Song | MoodnFlix' : d.title + yy + ' – ' + v.title + ls + ' | MoodnFlix';
   return a.length <= 60 ? a : a.replace(/ \| MoodnFlix$/, '');
 }
 // Song credits. settings/soundtracks (imported from Wikipedia track listings) and content/soundtracks.json hold each title's album:
@@ -978,9 +986,9 @@ async function main() {
       const rich = !thinTitle && (about.length >= ABOUT_MIN || (song && singers.length > 0 && music.length > 0 && albumOk));
       pageWhy.set(vurl, rich ? (about.length >= ABOUT_MIN ? 'Has an "About this video" note' : 'Song credits and the album listing')
         : thinTitle ? 'Its title page is kept out of Google' : song ? 'Needs singers and composer with the album listing, or an "About this video" note of ' + ABOUT_MIN + '+ characters' : 'Needs an "About this video" note of ' + ABOUT_MIN + '+ characters');
-      const vname = song ? v.title : d.title + ' – ' + v.title, vtitle = videoTitleTag(d, v, tv);
+      const vlN = videoLangName(d, v), vlang = String(v.lang || '').trim() || lang, vname = (song ? v.title : d.title + ' – ' + v.title) + (vlN ? ' (' + vlN + ')' : ''), vtitle = videoTitleTag(d, v, tv);
       const credLine = song ? [singers.length ? 'sung by ' + andList(singers) : '', music.length ? 'music by ' + andList(music) : ''].filter(Boolean).join(', ') : '';
-      const vdesc = clip((song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (credLine ? ', ' + credLine : lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '.' + (about ? ' ' + about : ' Watch it on MoodnFlix' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : '')), 158);
+      const vdesc = clip((song ? v.title + ', a song from ' : (v.title.toLowerCase().indexOf(v.kind.toLowerCase()) !== -1 ? v.title : v.title + ', ' + v.kind.toLowerCase()) + ' of ') + d.title + (y && !tv ? ' (' + y + ')' : '') + (credLine ? ', ' + credLine : vlN ? ', in ' + vlN : lang ? ', ' + (/^[aeiou]/i.test(lang) ? 'an ' : 'a ') + lang + (tv ? ' series' : ' film') : '') + '.' + (about ? ' ' + about : ' Watch it on MoodnFlix' + (sc.tot >= 3 ? ', where ' + sc.pct + '% of ' + sc.tot + ' viewers rate it positively' : '') + '.' + (d.synopsis ? ' ' + d.synopsis : '')), 158);
       const others = vpaths.filter(o => o !== v);
       let vb = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › <a href="' + url + '">' + esc(d.title) + '</a> › ' + esc(kindName) + '</nav>';
       vb += '<iframe class="pr-embed" src="https://www.youtube-nocookie.com/embed/' + v.yt + '?rel=0" title="' + esc(vname) + '" width="640" height="360" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>';
@@ -1013,7 +1021,7 @@ async function main() {
       }
       // The film, in a line or two, for every video page.
       const rel = tv ? (d.platform ? 'On ' + d.platform : '') : d.releaseDate && d.releaseDate > TODAY ? 'In theatres from ' + fmtDate(d.releaseDate) : d.section === 'In theatres' ? 'In theatres now' : d.platform ? 'Streaming on ' + d.platform : '';
-      rx += '<section><h2>' + (tv ? 'The show' : 'The film') + '</h2><p><a href="' + url + '">' + esc(d.title) + '</a> <span class="note">' + esc([y, lang, directors.length ? 'directed by ' + andList(directors) : ''].filter(Boolean).join(' · ')) + '</span></p>' +
+      rx += '<section><h2>' + (tv ? 'The show' : 'The film') + '</h2><p><a href="' + url + '">' + esc(d.title) + '</a> <span class="note">' + esc([y, LG.label(d), directors.length ? 'directed by ' + andList(directors) : ''].filter(Boolean).join(' · ')) + '</span></p>' +
         (castTop.length ? '<p>Starring ' + castTop.map(personLink).join(', ') + '</p>' : '') + (rel ? '<p>' + esc(rel) + '</p>' : '') + '</section>';
       vb += '<div class="vrich">' + rx + '</div>';
 
@@ -1024,7 +1032,7 @@ async function main() {
         { '@type': 'ListItem', position: 3, name: d.title, item: SITE + url },
         { '@type': 'ListItem', position: 4, name: clip(vname, 100), item: SITE + vurl }] }];
       if (v.publishedAt) vld.push({ '@context': 'https://schema.org', '@type': 'VideoObject', name: clip(vname, 100), description: vdesc,
-        thumbnailUrl: ytThumb(v.yt), uploadDate: v.publishedAt, embedUrl: 'https://www.youtube.com/embed/' + v.yt, url: SITE + vurl, inLanguage: lang || undefined });
+        thumbnailUrl: ytThumb(v.yt), uploadDate: v.publishedAt, embedUrl: 'https://www.youtube.com/embed/' + v.yt, url: SITE + vurl, inLanguage: vlang || undefined });
       const pp = n => ({ '@type': 'Person', name: n, url: indexedPerson(personSlug(n)) ? SITE + '/person/' + personSlug(n) : undefined });
       if (song && singers.length) vld.push({ '@context': 'https://schema.org', '@type': 'MusicRecording', name: v.title, url: SITE + vurl, byArtist: singers.map(pp), duration: lenIso(len),
         inAlbum: albumOk ? { '@type': 'MusicAlbum', name: st.album || d.title, datePublished: st.released || undefined, numTracks: st.tracks.length } : undefined,
