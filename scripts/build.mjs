@@ -1860,6 +1860,7 @@ async function main() {
   const FOOT = { cols: [
     ['Explore', [['In theatres', '/browse/movies-in-theatres'], ['Coming soon', '/browse/movies-coming-soon'], ['On OTT', '/browse/movies-on-ott'], ['TV shows', '/browse/tv-shows'], ['All movies', '/browse/movies'], ['People', '/people']]],
     ['Languages', ['Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Kannada', 'Bengali', 'Marathi', 'Gujarati', 'Punjabi', 'Bhojpuri', 'English'].map(l => [l + ' movies', langHref(l)]).filter(x => /^\/[a-z]+-movies$/.test(x[1]))],
+    ['Dubbed movies', ['Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Kannada'].map(l => [l + ' dubbed', dubHref(l)]).filter(x => /^\/[a-z]+-dubbed-movies$/.test(x[1]))],
     ['Genres', ['Action', 'Comedy', 'Drama', 'Thriller', 'Horror', 'Romance', 'Family', 'Mythological'].map(g => [g, '/genre/' + g.toLowerCase()]).filter(x => fs.existsSync(path.join(OUT, x[1].slice(1) + '.html')))],
     ['MoodnFlix', [['About & how scores work', '/about'], ['News', '/news'], ['Lists', '/lists'], ['Blog', '/blog'], ['Contact', '/contact'], ['Send feedback', '/contact', 1]]]
   ], base: [['Privacy', '/privacy'], ['Terms', '/terms']], note: 'MoodnFlix · Verdicts and reviews are public.', credit: 'Some data: Wikidata (CC0) and TVmaze (CC BY-SA 4.0)' };
