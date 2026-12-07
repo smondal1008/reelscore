@@ -928,6 +928,14 @@ async function main() {
     };
     if (tv) { if (y) node.startDate = d.releaseDate; if (/^\d{4}$/.test(String(d.endYear || ''))) node.endDate = String(d.endYear); if (+d.seasons > 0) node.numberOfSeasons = +d.seasons; if (+d.episodes > 0) node.numberOfEpisodes = +d.episodes; }
     else if (d.releaseDate) node.datePublished = d.releaseDate;
+    // Film credits typed in Admin or imported from Wikidata: producers, composers, studios and country (the Details card shows the same).
+    if (!tv) {
+      const csv = v => String(v || '').split(/\s*,\s*/).map(x => x.trim()).filter(Boolean);
+      if (csv(d.producedBy).length) node.producer = csv(d.producedBy).map(n => ({ '@type': 'Person', name: n }));
+      if (csv(d.musicBy).length) node.musicBy = csv(d.musicBy).map(n => ({ '@type': 'Person', name: n }));
+      if (csv(d.productionCompanies).length) node.productionCompany = csv(d.productionCompanies).map(n => ({ '@type': 'Organization', name: n }));
+      if (csv(d.country).length) node.countryOfOrigin = csv(d.country).map(n => ({ '@type': 'Country', name: n }));
+    }
     // Only put the score in search markup once enough people have voted (see SEO_MIN_VERDICTS).
     if (sc.tot >= MIN_VERDICTS) { node.aggregateRating = { '@type': 'AggregateRating', ratingValue: sc.pct, bestRating: 100, worstRating: 0, ratingCount: sc.tot }; nRated++; }
     const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
@@ -1124,7 +1132,7 @@ async function main() {
   // interviews, filming locations, source notes) are left out and the synopsis is cut to its start; such titles are marked
   // _part, and the app fetches the rest from the title page's own seed when that page opens (app/main.js loadFull).
   // A YouTube thumbnail that is the video's standard HD still is left out too (the app rebuilds it from the video id).
-  const DETAIL_ONLY = ['trivia', 'interviews', 'locations', 'srcTvmaze', 'wikidata', 'castFrom', 'synopsisFrom', 'platformUrlFrom', '_synFile'];
+  const DETAIL_ONLY = ['trivia', 'interviews', 'locations', 'srcTvmaze', 'wikidata', 'castFrom', 'synopsisFrom', 'platformUrlFrom', '_synFile', 'writtenBy', 'producedBy', 'cinematography', 'editedBy', 'musicBy', 'productionCompanies', 'country'];
   const listData = d => {
     const o = { ...d }; let part = false;
     for (const k of DETAIL_ONLY) if (k in o) { delete o[k]; part = true; }

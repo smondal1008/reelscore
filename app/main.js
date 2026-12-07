@@ -6278,14 +6278,46 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast(ok); }, function () { toast('Copy isn’t allowed here. Message: ' + t); });
     else toast(t);
   }
+  // Film credits for the Details card below Director. Each comes from the title's own field (filled from Wikidata or by hand in
+  // Admin) or, when that is empty, from the matching credits in its cast list. Starring: the cast marked ★ (at most four), else
+  // the first two actors, like the Cast & crew section.
+  var CREDIT_ROLES = {
+    writtenBy: /^(writer|screenplay|story|dialogues?|written by|screenplay by|story by)$/i, producedBy: /^(producer|produced by)$/i,
+    cinematography: /^(cinematograph\w*|director of photography)$/i, editedBy: /^(editor|edited by|film editor)$/i, musicBy: /^(music|music director|music by|composer|background score)$/i
+  };
+  function creditList(d, key) {
+    var own = String(d[key] || '').trim();
+    if (own) return own;
+    var seen = {}, out = [];
+    (d.cast || []).forEach(function (c) {
+      var n = c && String(c.name || '').trim(), k = personSlug(n);
+      if (n && !seen[k] && CREDIT_ROLES[key].test(String(c.role || '').trim())) { seen[k] = 1; out.push(n); }
+    });
+    return out.join(', ');
+  }
+  function starringList(d) {
+    var actors = (d.cast || []).filter(function (c) { return c && String(c.name || '').trim() && !CREW_RE.test(c.role || '') && !/^(host|co-host|judge|narrator|guest|presenter|cameo|voice|as )/i.test(String(c.role || '').trim()); });
+    var marked = actors.filter(function (c) { return c.lead; });
+    return (marked.length ? marked.slice(0, 4) : actors.slice(0, 2)).map(function (c) { return String(c.name).trim(); }).join(', ');
+  }
+  function crewRows(m) {
+    var d = m.data;
+    return [['Written by', creditList(d, 'writtenBy')], ['Produced by', creditList(d, 'producedBy')], ['Starring', starringList(d)], ['Cinematography', creditList(d, 'cinematography')],
+      ['Edited by', creditList(d, 'editedBy')], ['Music by', creditList(d, 'musicBy')], ['Production companies', String(d.productionCompanies || '').trim()], ['Country', String(d.country || '').trim()]];
+  }
   function factsBlock(m) {
     // The release date is a theatre date unless the film went straight to streaming (Now playing "Direct to OTT", or no
     // separate OTT date): only then is it "Streaming from". A theatre film now on OTT shows both dates.
     var directOtt = isOtt(m) && (m.data.nowPlaying === 'direct' || !m.data.ottReleaseDate || m.data.ottReleaseDate <= (m.data.releaseDate || ''));
-    var d = m.data, rows = isTv(m) ? [['First aired', d.releaseDate ? fmtDate(d.releaseDate, true) : ''], ['Years', tvYears(d)], ['Channel or platform', d.platform], ['OTT release', d.ottReleaseDate ? fmtDate(d.ottReleaseDate, true) : ''], ['Seasons', d.seasons], ['Episodes', d.episodes], ['Languages', d.languages], ['Genre', d.genre], ['Episode length', d.runtime], ['Certificate', d.certificate], ['Created by', d.director]] : [[directOtt ? 'Streaming from' : d.ottReleaseDate ? 'Theatre release' : 'Release date', fmtDate(d.releaseDate, true) + (d.releaseNote ? ' (' + d.releaseNote.toLowerCase() + ')' : '')], ['OTT release', d.ottReleaseDate && !directOtt ? fmtDate(d.ottReleaseDate, true) : ''], ['Platform', isOtt(m) ? d.platform : ''], ['Languages', d.languages], ['Genre', d.genre], ['Runtime', d.runtime], ['Certificate', d.certificate], ['Director', d.director]];
+    var d = m.data, rows = isTv(m) ? [['First aired', d.releaseDate ? fmtDate(d.releaseDate, true) : ''], ['Years', tvYears(d)], ['Channel or platform', d.platform], ['OTT release', d.ottReleaseDate ? fmtDate(d.ottReleaseDate, true) : ''], ['Seasons', d.seasons], ['Episodes', d.episodes], ['Languages', d.languages], ['Genre', d.genre], ['Episode length', d.runtime], ['Certificate', d.certificate], ['Created by', d.director]] : [[directOtt ? 'Streaming from' : d.ottReleaseDate ? 'Theatre release' : 'Release date', fmtDate(d.releaseDate, true) + (d.releaseNote ? ' (' + d.releaseNote.toLowerCase() + ')' : '')], ['OTT release', d.ottReleaseDate && !directOtt ? fmtDate(d.ottReleaseDate, true) : ''], ['Platform', isOtt(m) ? d.platform : ''], ['Languages', d.languages], ['Genre', d.genre], ['Runtime', d.runtime], ['Certificate', d.certificate], ['Director', d.director]].concat(crewRows(m));
+    // A person is linked only when they have a page: someone on this title's cast list, or already known to the site.
+    var known = {}; (d.cast || []).forEach(function (c) { if (c && c.name) known[personSlug(c.name)] = 1; });
+    function personIfKnown(n) { var k = personSlug(n); return k && (known[k] || (S.people && S.people[k])) ? personUrl(n) : ''; }
     var linkers = {
       'Directed by': function (v) { return names(v, function (n) { return personUrl(n); }); }, 'Created by': function (v) { return names(v, function (n) { return personUrl(n); }); },
       'Director': function (v) { return names(v, function (n) { return personUrl(n); }); },
+      'Written by': function (v) { return names(v, personIfKnown); }, 'Produced by': function (v) { return names(v, personIfKnown); }, 'Starring': function (v) { return names(v, personIfKnown); },
+      'Cinematography': function (v) { return names(v, personIfKnown); }, 'Edited by': function (v) { return names(v, personIfKnown); }, 'Music by': function (v) { return names(v, personIfKnown); },
       'Languages': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
       'Language': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
       'Genre': function (v) { return genreNodes(v); }
