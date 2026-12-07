@@ -2571,3 +2571,6 @@ body.pz-open { overflow: hidden; }
   .nf4-b.pri { flex-basis: 100%; }
   .nf4-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
 }
+
+/* Banners: allow horizontal swipe to change slide while vertical drags still scroll */
+.fh{touch-action:pan-y}

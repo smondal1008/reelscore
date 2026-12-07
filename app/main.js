@@ -4228,6 +4228,18 @@
       })) : null
     ]);
     hero._mid = m.id;
+    // Swipe left or right on the banner to move between featured titles (touch screens; mostly-vertical drags still scroll the page).
+    if (feat.length > 1) {
+      var sx = null, sy = 0;
+      hero.addEventListener('touchstart', function (e) { if (e.touches.length !== 1) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+      hero.addEventListener('touchend', function (e) {
+        if (sx === null) return;
+        var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        if (S.play) stopTrailer();
+        S.slide = (S.slide + (dx < 0 ? 1 : -1) + feat.length) % feat.length; drawHero();
+      }, { passive: true });
+    }
     S.heroNode = playing ? hero : null; S.heroVideo = video;
     box.innerHTML = ''; box.appendChild(hero);
     if (video && !yt) safePlay(video, function () { video.muted = true; S.play.muted = true; safePlay(video); var b = document.getElementById('vMute'); if (b) { b.textContent = '🔇'; b.setAttribute('aria-label', 'Unmute'); } });
