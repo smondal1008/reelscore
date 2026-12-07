@@ -3033,6 +3033,11 @@
     if (all) return picks;
     var seen = {}; return picks.filter(function (p) { seen[p.m.id] = (seen[p.m.id] || 0) + 1; return seen[p.m.id] <= 2; });
   }
+  // Who's in it, kept short for a card: the first two names and a count of the rest.
+  function intvWho(a) {
+    var n = String(a || '').split(/\s*(?:,|&|\band\b)\s*/).map(function (x) { return x.trim(); }).filter(Boolean);
+    return n.length > 2 ? n.slice(0, 2).join(', ') + ' +' + (n.length - 2) : n.join(', ');
+  }
   function interviewCard(p, i, arr) {
     var m = p.m, d = m.data;
     var th = p.x.yt ? h('img', { src: p.x.thumb && p.x.thumbHd ? p.x.thumb : 'https://i.ytimg.com/vi/' + p.x.yt + '/hqdefault.jpg', alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { class: 'ph', style: artLazy(m, 'banner', 640).style, 'data-bg': artLazy(m, 'banner', 640).bg });
@@ -3045,7 +3050,7 @@
     } } }, [
       h('span', { class: 'th' }, [th, tag, h('span', { class: 'pb', 'aria-hidden': 'true', text: '▶' })]),
       h('span', { class: 'tt', text: p.x.title }),
-      h('span', { class: 'note', text: [d.title, p.x.artists, vidLang(d, p.x)].filter(Boolean).join(' · ') })
+      h('span', { class: 'note', text: [d.title, intvWho(p.x.artists), vidLang(d, p.x)].filter(Boolean).join(' · ') })
     ]);
     return h('div', { class: 'tcard' }, [a, vidRow(m, p.x)]);
   }
