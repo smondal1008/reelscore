@@ -2908,8 +2908,19 @@
       if (isTv(m) || (!all && pins.indexOf(m.id) === -1 && (m.data.releaseDate || '') < cut)) return;
       var it = vidItems(m), k = -1;
       // The "All trailers" page lists every trailer, teaser, promo and glimpse of a film; the home row keeps one per film.
-      it.some(function (x, i) { if (x.cat === 'trailers' && (x.yt || x.clip)) { if (all) picks.push({ m: m, i: i, x: x }); else { k = i; return true; } } });
-      if (k >= 0) picks.push({ m: m, i: k, x: it[k] });
+      // The home row shows the film's newest video by YouTube upload date (not the first one saved), and every one uploaded in the
+      // last 7 days (a trailer and a promo on the same day both show).
+      var td = today(), fresh = [];
+      it.forEach(function (x, i) {
+        if (x.cat !== 'trailers' || !(x.yt || x.clip)) return;
+        if (all) picks.push({ m: m, i: i, x: x });
+        else {
+          if (x.pub && x.pub <= td && daysSince(x.pub) < NEWS_DAYS) fresh.push({ m: m, i: i, x: x });
+          if (k < 0 || (x.pub || '') > (it[k].pub || '')) k = i;
+        }
+      });
+      if (!all && fresh.length) { fresh.sort(function (a, b) { return b.x.pub.localeCompare(a.x.pub); }); fresh.forEach(function (f) { picks.push(f); }); }
+      else if (k >= 0) picks.push({ m: m, i: k, x: it[k] });
     });
     // Newest first: by YouTube upload date when known, else the film's release date.
     var when = function (p) { return p.x.pub || p.m.data.releaseDate || ''; };
