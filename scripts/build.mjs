@@ -410,7 +410,7 @@ function homeHeroMarkup(m, url, n) {
 }
 function titleHeroMarkup(m, url, yearText, trailerPath) {
   const d = m.data, line = heroLineOf(d);
-  const bits = [yearText, d.languages, d.genre, d.runtime].filter(Boolean);
+  const bits = [yearText, LG.orig(d).join(', '), d.genre, d.runtime].filter(Boolean);
   const banner = safeUrl(d.bannerUrl), poster = safeUrl(d.posterUrl);
   return '<div class="tpage rs-statwrap" data-kind="title"' + (banner ? ' data-banner="' + esc(banner) + '"' : '') + (poster ? ' data-poster="' + esc(poster) + '"' : '') + '><section class="tp art rs-static"><div class="shade"></div><div class="in">' +
     '<div class="poster art" role="img" aria-label="' + esc(d.title) + ' poster"></div><div class="txt">' +
@@ -462,7 +462,9 @@ const HERO_JS = "(function(){try{var e=document.getElementById('rs-seed');if(!e)
   "var bg=function(sel,u){var el=document.querySelector(sel);if(el&&/^https:\\/\\//.test(u||''))el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
   "if(b){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320));p(bu,true);bg(k==='home'?'.fh.rs-static':'.tp.rs-static',bu);}" +
   "if(q&&k==='title'){var qu=c(q,480);p(qu,!b);bg('.tp.rs-static .poster',qu);}}catch(x){}})();";
-const MINIFY = ['app/main.js', 'app/admin.js', 'app/about.js', 'js/claude-shim.js', 'js/ga.js', 'js/clarity.js', 'js/genres.js', 'js/awards.js', 'js/firebase-adapter.js', 'firebase-config.js', 'app/app.css', 'app/admin.css'];
+// js/languages.js: one reader of a title's languages, shared with app/main.js and app/admin.js.
+const LG = (() => { const ctx = { module: { exports: {} } }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/languages.js'), 'utf8'), ctx); return ctx.module.exports; })();
+const MINIFY = ['app/main.js', 'app/admin.js', 'app/about.js', 'js/claude-shim.js', 'js/ga.js', 'js/clarity.js', 'js/genres.js', 'js/languages.js', 'js/awards.js', 'js/firebase-adapter.js', 'firebase-config.js', 'app/app.css', 'app/admin.css'];
 async function minifyAssets() {
   let esbuild; try { esbuild = await import('esbuild'); } catch (e) { console.warn('[seo] esbuild not installed: scripts and styles left unminified'); return; }
   let before = 0, after = 0;
@@ -734,7 +736,7 @@ async function main() {
   };
 
   // "More like this": same main language, then shared genre words, people and nearby years.
-  const langKey = d => String(d.languages || '').split(/[,;]/)[0].trim().toLowerCase();
+  const langKey = d => LG.main(d).toLowerCase();
   const words = d => new Set(String(d.genre || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3 && !['film', 'drama'].includes(w)));
   const facts = new Map(movies.map(m => [m.id, { lang: langKey(m.data), g: words(m.data), y: +year(m.data) || 0, tv: isTv(m.data),
     ppl: new Set([...(m.data.cast || []).slice(0, 8).map(c => personSlug(c.name)), ...String(m.data.director || '').split(/,| and /).map(personSlug)].filter(Boolean)) }]));
@@ -755,7 +757,7 @@ async function main() {
   // Languages with a /<language>-movies page (5+ films whose first language it is); others link to the Browse filter.
   // (and at least 3 of them with substance, so the page is in Google)
   const filmLang = {}, filmLangGood = {};
-  movies.forEach(m => { if (isTv(m.data)) return; const l = String(m.data.languages || '').split(/[,;]/)[0].trim(); if (!/^[A-Za-z]+$/.test(l)) return; filmLang[l] = (filmLang[l] || 0) + 1; if (!thinT(Object.assign({ __id: m.id }, m.data))) filmLangGood[l] = (filmLangGood[l] || 0) + 1; });
+  movies.forEach(m => { if (isTv(m.data)) return; const good = !thinT(Object.assign({ __id: m.id }, m.data)); LG.orig(m.data).forEach(l => { if (!/^[A-Za-z]+$/.test(l)) return; filmLang[l] = (filmLang[l] || 0) + 1; if (good) filmLangGood[l] = (filmLangGood[l] || 0) + 1; }); });
   const langHref = l => filmLang[l] >= 5 && filmLangGood[l] >= 3 ? '/' + l.toLowerCase() + '-movies' : '/browse?lang=' + encodeURIComponent(l);
   // Genre text on a title page: top genres link to /genre/<slug> (when that page exists, i.e. some title has it), finer ones to
   // the Browse filter. Reads js/genres.js itself because the genre pages are built after the title pages.
@@ -784,7 +786,7 @@ async function main() {
   function movieTitleTag(m) {
     const ov = String(m.data.seoTitle || '').trim(); if (ov) return ov; // SEO title typed in Admin > Edit title
     const d = m.data, parts = [isTv(d) ? (tvYears(d) ? 'TV series ' + tvYears(d) : 'TV series') : year(d)];
-    const lang = String(d.languages || '').split(/[,;]/)[0].trim();
+    const lang = LG.main(d);
     if (dupTitle[titleKey(m)] > 1 && lang) parts.push(lang);
     const p = parts.filter(Boolean), base = d.title + (p.length ? ' (' + p.join(', ') + ')' : '');
     const tot = score(m.id).tot;
@@ -838,7 +840,7 @@ async function main() {
     const cast = (d.cast || []).filter(c => c && c.name);
     const actors = cast.filter(c => !CREW_RE.test(c.role || '')), crew = cast.filter(c => CREW_RE.test(c.role || ''));
     const directors = String(d.director || '').split(/,| and /).map(s => s.trim()).filter(Boolean);
-    const lang = String(d.languages || '').split(/[,;]/)[0].trim();
+    const lang = LG.main(d);
     const poster = cld(safeUrl(d.posterUrl), 400), banner = cld(safeUrl(d.bannerUrl), 1200);
     // No poster or banner: the thumbnail of the title's own official trailer (else its first video) is the page's image
     // for Google and link previews, as on the video pages.
@@ -859,7 +861,7 @@ async function main() {
     const description = String(d.seoDescription || '').trim() || clip(verdict + where + (d.synopsis ? d.synopsis + ' ' + (d.synopsis.length < 80 ? auto : '') : auto), 158);
 
     const metaLine = [tv ? tvYears(d) : (d.releaseDate ? fmtDate(d.releaseDate) : ''), d.languages ? '\u0000' : '', d.genre ? '\u0001' : '', d.runtime, d.certificate, d.platform ? 'on ' + d.platform : ''].filter(Boolean)
-      .map(x => x === '\u0000' ? langLinks(d.languages) : x === '\u0001' ? genreTextLinks(d.genre) : esc(x)).join(' · ');
+      .map(x => x === '\u0000' ? langLinks(LG.orig(d).join(', ')) : x === '\u0001' ? genreTextLinks(d.genre) : esc(x)).join(' · ');
     const section = tv ? ['TV shows', '/browse/tv-shows'] : ['Movies', '/browse'];
     let body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › ' + esc(d.title) + '</nav>';
     body += '<div class="pr-top">' + (poster ? '<img class="pr-poster" src="' + esc(poster) + '" alt="' + esc(d.title) + ' poster" width="200" height="300" fetchpriority="high">'
@@ -1178,10 +1180,10 @@ async function main() {
   // Browse > All movies: every film (the "Older releases" section has no hub of its own).
   bySection['All movies'] = movies.filter(m => !isTv(m.data)).sort(newest);
   const titleLi = m => '<li>' + tLink(m) + ' <span class="note">' +
-    esc([isTv(m.data) ? tvYears(m.data) : (/^\d{4}-\d{2}-\d{2}$/.test(m.data.releaseDate || '') && m.data.releaseDate > today ? fmtDate(m.data.releaseDate) : year(m.data)), String(m.data.languages || '').split(/[,;]/)[0].trim()].filter(Boolean).join(' · ')) + '</span></li>';
+    esc([isTv(m.data) ? tvYears(m.data) : (/^\d{4}-\d{2}-\d{2}$/.test(m.data.releaseDate || '') && m.data.releaseDate > today ? fmtDate(m.data.releaseDate) : year(m.data)), LG.label(m.data)].filter(Boolean).join(' · ')) + '</span></li>';
   const hubPeople = Object.keys(credits).filter(indexedPerson).sort((a, b) => titleCount(b) - titleCount(a) || personName(a).localeCompare(personName(b)));
   const personLi = k => '<li><a href="/person/' + k + '">' + esc(personName(k)) + '</a> <span class="note">' + titleCount(k) + ' title' + (titleCount(k) === 1 ? '' : 's') + '</span></li>';
-  const langs = {}; movies.forEach(m => { const l = String(m.data.languages || '').split(/[,;]/)[0].trim(); if (l) langs[l] = (langs[l] || 0) + 1; });
+  const langs = {}; movies.forEach(m => { LG.orig(m.data).forEach(l => { langs[l] = (langs[l] || 0) + 1; }); });
   const langList = Object.keys(langs).sort((a, b) => langs[b] - langs[a]).filter(l => langs[l] >= 5);
   const block = (h2, list, more) => list.length ? '<h2>' + h2 + '</h2><ul>' + list.join('') + '</ul>' + (more ? '<p><a href="' + more[0] + '">' + more[1] + '</a></p>' : '') : '';
   const writeHub = (rel, opts) => { write(rel, page(shell, { ogType: 'website', image: null, ...opts })); };
@@ -1375,10 +1377,10 @@ async function main() {
   {
     const MONTHS_L = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const now = new Date(), monYr = MONTHS_L[now.getMonth()] + ' ' + now.getFullYear();
-    const langOfM = m => String(m.data.languages || '').split(/[,;]/)[0].trim();
+    const langsOfM = m => LG.orig(m.data);
     const lslug = l => l.toLowerCase().replace(/[^a-z]+/g, '');
     const byLang = {};
-    movies.forEach(m => { const l = langOfM(m); if (!l || !/^[A-Za-z]+$/.test(l)) return; (byLang[l] = byLang[l] || []).push(m); });
+    movies.forEach(m => { langsOfM(m).forEach(l => { if (!/^[A-Za-z]+$/.test(l)) return; (byLang[l] = byLang[l] || []).push(m); }); });
     const pagesFor = {}, allPages = [];
     const add = (l, o) => { (pagesFor[l] = pagesFor[l] || []).push(o); allPages.push(o); };
     Object.keys(byLang).sort((a, b) => byLang[b].length - byLang[a].length).forEach(l => {
@@ -1508,7 +1510,7 @@ async function main() {
       return String(d.platform || '').trim() ? 'On ' + String(d.platform).split('/').map(x => x.trim()).filter(Boolean).join(', ') : '';
     };
     const liOf = (x, i) => { const d = x.m.data, sc = score(x.m.id);
-      return '<li><h2>' + (i + 1) + '. ' + tLink(x.m) + '</h2><p class="note">' + esc([isTv(d) ? 'TV · ' + tvYears(d) : year(d), String(d.languages || '').split(/[,;]/)[0].trim(), d.genre, whereOf(d)].filter(Boolean).join(' · ')) + '</p>' +
+      return '<li><h2>' + (i + 1) + '. ' + tLink(x.m) + '</h2><p class="note">' + esc([isTv(d) ? 'TV · ' + tvYears(d) : year(d), LG.label(d), d.genre, whereOf(d)].filter(Boolean).join(' · ')) + '</p>' +
         (x.note ? '<p>' + newsInlineHtml(x.note) + '</p>' : '') + (sc.tot >= MIN_VERDICTS ? '<p class="note">MoodnFlix: ' + sc.pct + '% say watch it (' + sc.tot + ' verdicts)</p>' : '') + '</li>'; };
     for (const p of lists) {
       const url = '/lists/' + p.slug, items = itemsOf(p);
@@ -1710,7 +1712,7 @@ async function main() {
     const tba = movies.filter(m => { const np = nowPlayingOf(m.data, td), r = m.data.releaseDate; return !isTv(m.data) && !entry(m) && isDay(r) && r <= td && r >= addD(td, -180) && (np === 'out' || (np === 'theatres' && r <= addD(td, -28))); })
       .sort((a, b) => b.data.releaseDate.localeCompare(a.data.releaseDate));
     const exLabel = e => e.expected + '-' + MF[+e.date.slice(5, 7) - 1];
-    const lang = d => String(d.languages || '').split(/[,;]/)[0].trim();
+    const lang = d => LG.label(d);
     const li = e => '<li>' + tLink(e.m) + ' <span class="note">' + esc([lang(e.m.data), isTv(e.m.data) ? 'Series' : 'Film', e.plat || 'OTT', e.expected ? 'expected ' + exLabel(e) : (e.date <= td ? 'streaming since ' : 'streams from ') + fmtDate(e.date),
       e.kind === 'theatre' && isDay(e.m.data.releaseDate) && !e.expected ? 'in theatres ' + fmtDate(e.m.data.releaseDate) + ', on OTT ' + gap(e.m.data.releaseDate, e.date) + ' days later' : e.kind === 'direct' ? 'straight to OTT' : ''].filter(Boolean).join(' · ')) + '</span></li>';
     const later = all.filter(e => e.date > we || e.expected), week = all.filter(e => e.date >= ws && e.date <= we && !e.expected), now = all.filter(e => e.date < ws).reverse();
@@ -1821,7 +1823,7 @@ async function main() {
   const crypto = await import('node:crypto');
   await minifyAssets();
   const hashed = {};
-  for (const rel of ['app/app.css', 'app/about.js', 'app/main.js', 'js/claude-shim.js', 'js/ga.js', 'js/clarity.js', 'js/genres.js', 'js/awards.js', 'js/firebase-adapter.js', 'firebase-config.js', 'catalogue.json', 'catalogue-core.json', 'catalogue-older.json']) {
+  for (const rel of ['app/app.css', 'app/about.js', 'app/main.js', 'js/claude-shim.js', 'js/ga.js', 'js/clarity.js', 'js/genres.js', 'js/languages.js', 'js/awards.js', 'js/firebase-adapter.js', 'firebase-config.js', 'catalogue.json', 'catalogue-core.json', 'catalogue-older.json']) {
     const buf = fs.readFileSync(path.join(OUT, rel)), h8 = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
     const base = path.basename(rel).replace(/\.(\w+)$/, '.' + h8 + '.$1');
     write('assets/' + base, buf); hashed['/' + rel] = '/assets/' + base;
@@ -1829,8 +1831,8 @@ async function main() {
   // Catalogue file names for the app, as a small external script: the Content-Security-Policy in vercel.json allows no inline scripts.
   // Film counts by first language and by year, so the home page tiles are right before the older catalogue loads.
   const stats = { lang: {}, year: {} };
-  movies.forEach(m => { if (isTv(m.data)) return; const l = String(m.data.languages || '').split(/[,;]/)[0].trim(), y = String(m.data.releaseDate || '').slice(0, 4);
-    if (/^[A-Za-z]+$/.test(l)) stats.lang[l] = (stats.lang[l] || 0) + 1; if (/^\d{4}$/.test(y)) stats.year[y] = (stats.year[y] || 0) + 1; });
+  movies.forEach(m => { if (isTv(m.data)) return; const y = String(m.data.releaseDate || '').slice(0, 4);
+    LG.orig(m.data).forEach(l => { if (/^[A-Za-z]+$/.test(l)) stats.lang[l] = (stats.lang[l] || 0) + 1; }); if (/^\d{4}$/.test(y)) stats.year[y] = (stats.year[y] || 0) + 1; });
   // Footer: the same links in the pre-rendered pages (so crawlers see them without running any script) and in the app
   // (app/main.js footer() draws window.RS_FOOT with the same markup). Only language and genre pages that exist are linked.
   const FOOT = { cols: [

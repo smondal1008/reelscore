@@ -2780,7 +2780,7 @@ window.ReelAdmin = function (env) {
       return opts.length ? h('optgroup', { label: gr[0] }, opts) : null;
     }).filter(Boolean);
   }
-  function langsOf(d) { return (d.languages || '').split(/[,;/]| dubbed in | and /i).map(function (x) { return x.trim(); }).filter(Boolean); }
+  function langsOf(d) { return window.MNF_LANGS.all(d); }
   function readListState() {
     var q = new URLSearchParams(location.search);
     if (!location.search) return;
@@ -3465,6 +3465,61 @@ window.ReelAdmin = function (env) {
     function changed() { draft.genre = picked.join(', '); touch(); draw(); }
     draw();
     return h('div', { class: 'field', role: 'group', 'aria-label': 'Genre' }, [h('label', { class: 'l' }, ['Genre', pill]), box, note]);
+  }
+
+  // ---------- language pickers ----------
+  // "Languages" = the film's original language(s), main one first; "Dubbed in" = the other languages it is released in.
+  // Stored as "Tamil, Telugu" (languages) and "Hindi, Kannada" (dubbedIn), plain text the site already reads. Old rows written
+  // as "English; dubbed in Hindi, Tamil" still read fine and are only rewritten into the two fields when someone edits them here.
+  var LG = window.MNF_LANGS; // js/languages.js: the same reader the site and the build use
+  var LANG_INDIAN = LG.INDIAN, LANG_WORLD = LG.WORLD, LANG_LIST = LG.LIST, LANG_MAX = 8;
+  function langCanon(t) { return LG.canon(t); }
+  // [original languages, dubbed languages] of a draft, whichever way it was saved.
+  function langsOfDraft(d) { var p = LG.parse(d); return [p.orig, p.dubbed]; }
+  function languagesField() {
+    var st = langsOfDraft(draft), orig = st[0], dub = st[1];
+    var pill = h('span', { class: 'miss', text: 'MISSING', hidden: !!orig.length });
+    var boxO = h('div', { class: 'gpick' }), boxD = h('div', { class: 'gpick' });
+    function commit() {
+      draft.languages = orig.join(', ');
+      if (dub.length) draft.dubbedIn = dub.join(', '); else delete draft.dubbedIn;
+      touch(); drawAll();
+    }
+    function chips(box, arr, kind, mainFirst) {
+      box.innerHTML = '';
+      arr.forEach(function (g, i) {
+        box.appendChild(h('span', { class: 'gchip' + (mainFirst && i === 0 ? ' main' : '') }, [
+          mainFirst && i === 0 ? h('span', { class: 'sr', text: 'Main language: ' }) : null, g,
+          h('button', { type: 'button', class: 'gx', 'aria-label': 'Remove ' + g + ' (' + kind + ')', text: '×', disabled: !canWrite, on: { click: function () { arr.splice(i, 1); commit(); } } })
+        ]));
+      });
+      if (arr.length < LANG_MAX) {
+        var other = null;
+        var sel = h('select', { class: 'in', 'aria-label': 'Add a ' + kind + ' language', disabled: !canWrite }, [h('option', { value: '', text: arr.length ? 'Add another…' : 'Choose a language…' }),
+          h('optgroup', { label: 'Indian languages' }, LANG_INDIAN.filter(function (l) { return orig.indexOf(l) === -1 && dub.indexOf(l) === -1; }).map(function (l) { return h('option', { value: l, text: l }); })),
+          h('optgroup', { label: 'Other languages' }, LANG_WORLD.filter(function (l) { return orig.indexOf(l) === -1 && dub.indexOf(l) === -1; }).map(function (l) { return h('option', { value: l, text: l }); }).concat([h('option', { value: '__other', text: 'Another language…' })]))]);
+        sel.addEventListener('change', function () {
+          if (!sel.value) return;
+          if (sel.value === '__other') {
+            var inp = h('input', { class: 'in', placeholder: 'Language name', 'aria-label': 'Name of the language to add', style: 'width:180px' });
+            var add = function () { var v = langCanon(inp.value); if (v && orig.indexOf(v) === -1 && dub.indexOf(v) === -1) { arr.push(v); commit(); } else { inp.focus(); } };
+            inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+            sel.replaceWith(inp); box.appendChild(h('button', { type: 'button', class: 'btn small', text: 'Add', on: { click: add } })); inp.focus(); return;
+          }
+          arr.push(sel.value); commit();
+        });
+        box.appendChild(sel);
+      }
+    }
+    var note = h('span', { class: 'note' });
+    function drawAll() {
+      chips(boxO, orig, 'original', true); chips(boxD, dub, 'dubbed', false); pill.hidden = !!orig.length;
+      note.textContent = 'Languages: the film’s own language(s), main one first. It shows under each of these on the language pages and filters. Dubbed in: other languages it is released in; these count in filters but not on the language pages.';
+    }
+    drawAll();
+    return h('div', { class: 'field', role: 'group', 'aria-label': 'Languages' }, [
+      h('label', { class: 'l' }, ['Languages', pill]), boxO,
+      h('label', { class: 'l', style: 'margin-top:10px' }, ['Dubbed in']), boxD, note]);
   }
 
   // ---------- streaming platform picker ----------
@@ -5201,7 +5256,7 @@ window.ReelAdmin = function (env) {
       h('div', { class: 'note', text: 'Only upload images you have the rights to use: press-kit art sent or approved by the producer or distributor, or an image under a licence that allows it (TVmaze CC BY-SA images are credited automatically). Do not copy posters from Wikipedia, IMDb or TMDB.' })
     ]));
 
-    if (!document.getElementById('vidLangList')) document.body.appendChild(h('datalist', { id: 'vidLangList' }, ['Tamil', 'Telugu', 'Hindi', 'Malayalam', 'Kannada', 'Bengali', 'Marathi', 'Punjabi', 'Gujarati', 'Odia', 'Assamese', 'Bhojpuri', 'English'].map(function (x) { return h('option', { value: x }); })));
+    if (!document.getElementById('vidLangList')) document.body.appendChild(h('datalist', { id: 'vidLangList' }, LANG_LIST.map(function (x) { return h('option', { value: x }); })));
     main.appendChild(listEditor('Trailers & songs', 'videos', [{ k: 'kind', label: 'Type', options: VIDEO_KINDS }, { k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Singers / people' }, { k: 'lang', label: 'Language (blank: the film\'s)', list: 'vidLangList' }, { k: 'dur', label: 'Length 3:45' }, { k: 'about', label: 'About this video: 2–3 spoiler-free lines (120+ characters puts the page in Google)' }], 'No videos yet. Add the YouTube link for each trailer or song.'));
     main.appendChild(listEditor('Cast interviews', 'interviews', [{ k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Who’s in it' }, { k: 'dur', label: 'Length 12:30' }], 'No interviews yet. Add the YouTube link for each cast or crew interview.'));
     main.appendChild(listEditor('Posters', 'posters', [{ k: 'kind', label: 'Type', options: POSTER_KINDS }, { k: 'label', label: 'Label, e.g. Hindi poster' }, { k: 'url', label: 'Image URL' }, { k: 'credit', label: 'Credit, e.g. the studio' }, { k: 'permission', label: 'Permission', options: POSTER_PERMS }, { k: 'date', label: 'Released 2026-10-02' }], 'No posters yet. Upload official posters, or add an image link.'));
@@ -5263,7 +5318,7 @@ window.ReelAdmin = function (env) {
     }
 
     var g2 = h('div', { class: 'grid' }, [
-      field('Languages', 'languages', { placeholder: 'Hindi, English' }),
+      languagesField(),
       genreField(),
       field(tvEd ? 'Episode length' : 'Runtime', 'runtime', { placeholder: tvEd ? 'About 45 min' : '2h 18m' }),
       field('Certificate', 'certificate', { placeholder: 'U, UA 13+, A' }),

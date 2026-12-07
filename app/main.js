@@ -126,7 +126,11 @@
     document.body.appendChild(ov); document.addEventListener('keydown', esc);
     var first = box.querySelector('.citygrid a'); if (first) first.focus();
   }
-  function langsOf(d) { return (d.languages || '').split(/[,;/]| dubbed in | and /i).map(function (x) { return x.trim(); }).filter(Boolean); }
+  // js/languages.js: one reader of a title's languages. langsOf = original + dubbed (filters), origLangs = original only (language pages, counts),
+  // langOf = the main (first original) one, langTag = the card caption ("Tamil +1").
+  function langsOf(d) { return window.MNF_LANGS.all(d); }
+  function origLangs(d) { return window.MNF_LANGS.orig(d); }
+  function langTag(d) { return window.MNF_LANGS.label(d); }
   var $ = function (id) { return document.getElementById(id); };
   function h(tag, attrs, kids) {
     var el = document.createElement(tag);
@@ -1292,10 +1296,10 @@
       var bt = badgeText(m, sc, opts.noNew, opts.ottNew || streamingPage());
       if (bt) top = h('span', { class: 'badge' }, [h('i'), bt]);
     }
-    var meta = isTv(m) ? [d.platform || 'TV', tvYears(d)].filter(Boolean).join(' · ') : isOtt(m) ? (d.platform || 'OTT') + (streamDate(d) ? ' · ' + fmtDate(streamDate(d)) : '') : (d.languages || '').split(/[,;]/)[0] + ' · ' + (d.genre || fmtDate(d.releaseDate));
+    var meta = isTv(m) ? [d.platform || 'TV', tvYears(d)].filter(Boolean).join(' · ') : isOtt(m) ? (d.platform || 'OTT') + (streamDate(d) ? ' · ' + fmtDate(streamDate(d)) : '') : langTag(d) + ' · ' + (d.genre || fmtDate(d.releaseDate));
     // Coming soon cards (upIcons): lead actor · language, a days-to-go pill and the Trailer / Remind me / Not for me icons (Tickets first when bookings open).
     var up = !!opts.upIcons && !isTv(m) && !released(m), due = up ? dueLabel(d) : '';
-    if (up) meta = [upLead(d), (d.languages || '').split(/[,;]/)[0].trim()].filter(Boolean).join(' · ');
+    if (up) meta = [upLead(d), langTag(d)].filter(Boolean).join(' · ');
     if (opts.ottMeta) meta = opts.ottMeta(m);
     var on = inList(m.id), pa = artLazy(m, 'poster');
     var kids = [
@@ -2329,7 +2333,7 @@
     if (!S.loaded) return;
     var lc = g.toLowerCase();
     var w = h('section', { class: 'wrapx', style: 'padding-top:18px', 'aria-label': g + ' titles' }); v.appendChild(w);
-    var langs = {}; all.forEach(function (m) { var l = langOf(m.data); if (l) langs[l] = 1; });
+    var langs = {}; all.forEach(function (m) { langsOf(m.data).forEach(function (l) { langs[l] = 1; }); });
     function sel(id, label, val, opts, onc) {
       var e = h('select', { class: 'in', id: id }, opts.map(function (o) { return h('option', { value: o[0], text: o[1], selected: o[0] === val }); }));
       e.addEventListener('change', function () { onc(e.value); G.page = 1; e.blur(); render(true); });
@@ -2338,7 +2342,7 @@
     w.appendChild(h('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px' }, [
       sel('gLang', 'Language', G.lang, [['', 'All languages']].concat(Object.keys(langs).sort().map(function (l) { return [l, l]; })), function (x) { G.lang = x; })
     ]));
-    var list = all.filter(function (m) { return !G.lang || langOf(m.data) === G.lang; });
+    var list = all.filter(function (m) { return !G.lang || langsOf(m.data).indexOf(G.lang) !== -1; });
     list.sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || '') || (a.data.title || '').localeCompare(b.data.title || ''); });
     if (!list.length) { w.appendChild(h('div', { class: 'empty', text: 'No ' + lc + ' titles here yet.' })); v.appendChild(footer()); return; }
     var PER = gridPer(w), pages = Math.ceil(list.length / PER); G.page = Math.min(Math.max(1, G.page || 1), pages);
@@ -3203,12 +3207,12 @@
     var root = h('div', { class: 'nwx' });
     var topics = ['Releases', 'Box office', 'Streaming', 'Tickets', 'Other'].filter(function (t) { return list.some(function (p) { return p.topic === t; }); });
     var langs = {}, otts = {};
-    list.forEach(function (p) { newsTitles(p).forEach(function (m) { var l = langOf(m.data); if (l) langs[l] = 1; ottsOf(m.data).forEach(function (o) { otts[o] = 1; }); }); });
+    list.forEach(function (p) { newsTitles(p).forEach(function (m) { langsOf(m.data).forEach(function (l) { langs[l] = 1; }); ottsOf(m.data).forEach(function (o) { otts[o] = 1; }); }); });
     var cut = function (days) { return new Date(Date.now() - days * 864e5).toISOString().slice(0, 10); };
     function pass(p) {
       var ts = newsTitles(p);
       if (NF.topic && p.topic !== NF.topic) return false;
-      if (NF.lang && !ts.some(function (m) { return langOf(m.data) === NF.lang; })) return false;
+      if (NF.lang && !ts.some(function (m) { return langsOf(m.data).indexOf(NF.lang) !== -1; })) return false;
       if (NF.ott && !ts.some(function (m) { return ottsOf(m.data).indexOf(NF.ott) !== -1; })) return false;
       if (NF.mine && !ts.some(function (m) { return inList(m.id); })) return false;
       var d = String(p.publishedAt || '').slice(0, 10);
@@ -3674,8 +3678,8 @@
 
     // Filters: platform, language, films or series. Chips only for what the page holds.
     var plats = {}, langs = {};
-    all.forEach(function (e) { if (e.plat) plats[e.plat] = (plats[e.plat] || 0) + 1; var l = langOf(e.m.data); if (l) langs[l] = (langs[l] || 0) + 1; });
-    D.tba.forEach(function (m) { var l = langOf(m.data); if (l) langs[l] = (langs[l] || 0) + 1; });
+    all.forEach(function (e) { if (e.plat) plats[e.plat] = (plats[e.plat] || 0) + 1; langsOf(e.m.data).forEach(function (l) { langs[l] = (langs[l] || 0) + 1; }); });
+    D.tba.forEach(function (m) { langsOf(m.data).forEach(function (l) { langs[l] = (langs[l] || 0) + 1; }); });
     var platKeys = OTTS.map(function (o) { return o[0]; }).filter(function (k) { return plats[k]; });
     if (F.plat && platKeys.indexOf(F.plat) === -1 && ottName(F.plat)) platKeys.push(F.plat);
     var langKeys = Object.keys(langs).filter(function (l) { return /^[A-Za-z]+$/.test(l); }).sort(function (a, b) { return langs[b] - langs[a] || a.localeCompare(b); }).slice(0, 8);
@@ -3932,11 +3936,11 @@
     }).concat([h('a', { class: 'chip', href: '/browse/movies', text: 'All movies' })])));
     if (!S.loaded) return;
     var w = h('section', { class: 'wrapx', style: 'padding-top:18px', 'aria-label': 'Movies of ' + y }); v.appendChild(w);
-    var langs = {}; all.forEach(function (m) { var l = langOf(m.data); if (l) langs[l] = 1; });
+    var langs = {}; all.forEach(function (m) { langsOf(m.data).forEach(function (l) { langs[l] = 1; }); });
     var e = h('select', { class: 'in', id: 'yLang' }, [['', 'All languages']].concat(Object.keys(langs).sort().map(function (l) { return [l, l]; })).map(function (o) { return h('option', { value: o[0], text: o[1], selected: o[0] === Y.lang }); }));
     e.addEventListener('change', function () { Y.lang = e.value; Y.page = 1; e.blur(); render(true); });
     w.appendChild(h('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px' }, [h('div', { class: 'field', style: 'min-width:160px;flex:0 1 220px' }, [h('label', { class: 'l', for: 'yLang', text: 'Language' }), e])]));
-    var list = all.filter(function (m) { return !Y.lang || langOf(m.data) === Y.lang; });
+    var list = all.filter(function (m) { return !Y.lang || langsOf(m.data).indexOf(Y.lang) !== -1; });
     var pop = popularityOf(list);
     list.sort(function (a, b) { return pop[b.id] - pop[a.id] || (b.data.releaseDate || '').localeCompare(a.data.releaseDate || '') || (a.data.title || '').localeCompare(b.data.title || ''); });
     if (!list.length) { w.appendChild(h('div', { class: 'empty', text: 'No movies from ' + y + ' here yet.' })); v.appendChild(footer()); return; }
@@ -3969,7 +3973,7 @@
     ['Bengali', 'বাংলা', '#6A4A2E', '#8C6A48'], ['Kannada', 'ಕನ್ನಡ', '#8A6A12', '#B8901E'], ['Marathi', 'मराठी', '#5B2A86', '#7B3FB0'], ['Malayalam', 'മലയാളം', '#1F5F6B', '#2E8794']];
   function langSection() {
     var st = S.partial && window.RS_STATS ? window.RS_STATS.lang : null, cnt = {};
-    if (!st) S.movies.forEach(function (m) { if (!isTv(m)) { var l = langOf(m.data); cnt[l] = (cnt[l] || 0) + 1; } });
+    if (!st) S.movies.forEach(function (m) { if (!isTv(m)) { origLangs(m.data).forEach(function (l) { cnt[l] = (cnt[l] || 0) + 1; }); } });
     var tiles = LANG_TILES.map(function (x) { return x.concat([(st || cnt)[x[0]] || 0]); }).filter(function (x) { return x[4] >= 5; });
     if (tiles.length < 3) return null;
     return h('section', { class: 'sect', 'aria-label': 'Languages' }, [
@@ -4719,7 +4723,7 @@
           h('h1', { class: 'display ttl', style: 'font-size:clamp(44px,6vw,84px)', text: d.title }),
           d.subtitle ? h('div', { class: 'display sbt', style: 'font-size:clamp(24px,3vw,36px);color:#D9D5DF', text: d.subtitle }) : null,
           (function () {
-            var y = String(d.releaseDate || '').slice(0, 4), bits = [isTv(m) ? tvYears(d) : y, d.languages, d.genre, d.runtime].filter(Boolean);
+            var y = String(d.releaseDate || '').slice(0, 4), bits = [isTv(m) ? tvYears(d) : y, origLangs(d).join(', '), d.genre, d.runtime].filter(Boolean);
             return bits.length || d.certificate ? h('p', { class: 'tmeta' }, [bits.join(' · '), d.certificate ? h('span', { class: 'cert', text: d.certificate }) : null]) : null;
           })(),
           heroLine(d) ? h('p', { class: 'lede hook' }, [heroLine(d), heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? ' ' : null, heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? h('a', { class: 'hook-more', href: '#about', text: 'Read full story', on: { click: function (e) { var t = document.getElementById('about'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } }) : null]) : null,
@@ -6362,7 +6366,7 @@
   function genreTags(d) { return GEN.tops(d.genre); }
   // A title is under genre g: a top genre in any way, a finer genre when tagged with it (Browse links from search use these).
   function genreHas(d, g) { return GEN.has ? GEN.has(d.genre, g) : genreTags(d).indexOf(g) !== -1; }
-  function langOf(d) { return ((d.languages || '').split(/[,;]/)[0] || '').trim(); }
+  function langOf(d) { return window.MNF_LANGS.main(d); }
   // A trailer, teaser or song can be in another language than the film's first one (a dubbed or Telugu trailer of a Tamil film): the video's own Language (Admin) wins.
   function vidLang(d, x) { return (x && x.lang) || langOf(d); }
   // "Streaming on" filter: where a title streams, by service. TV channels count under the service that streams them now.
@@ -6833,7 +6837,7 @@
     // A genre phrase in the search ("courtroom drama", "rom-com in tamil") also brings in that genre's titles, in the
     // language and on the service it names. If that leaves none, the genre alone.
     var qg = words.length && S.loaded ? parseGenreQuery(B.q) : null;
-    var qgOk = function (d, lo) { return qg.genres.some(function (g) { return genreHas(d, g); }) && (lo || ((!qg.lang || langOf(d) === qg.lang) && (!qg.ott || ottsOf(d).indexOf(qg.ott) !== -1))); };
+    var qgOk = function (d, lo) { return qg.genres.some(function (g) { return genreHas(d, g); }) && (lo || ((!qg.lang || langsOf(d).indexOf(qg.lang) !== -1) && (!qg.ott || ottsOf(d).indexOf(qg.ott) !== -1))); };
     if (qg && (qg.lang || qg.ott) && !S.movies.some(function (m) { return qgOk(m.data); })) { qg.lang = ''; qg.ott = ''; }
     // One test per filter; `skip` leaves one out, for that group's counts.
     function pass(m, skip) {
@@ -6841,7 +6845,7 @@
       if (LP && LP.kind === 'movies' && isTv(m)) return false;
       if (skip !== 'status' && B.status !== 'All' && (B.status === 'All movies' ? isTv(m) : d.section !== B.status)) return false;
       if (skip !== 'status' && B.status === 'Coming soon' && soonTba(m)) return false; // TBA titles stay off Browse > Coming soon
-      if (skip !== 'lang' && langs.length && langs.indexOf(langOf(d)) === -1) return false;
+      if (skip !== 'lang' && langs.length && !langsOf(d).some(function (x) { return langs.indexOf(x) !== -1; })) return false;
       if (skip !== 'ott' && otts.length && !ottsOf(d).some(function (o) { return otts.indexOf(o) !== -1; })) return false;
       if (skip !== 'genre' && gens.length && !gens.some(function (g) { return genreHas(d, g); })) return false;
       if (skip !== 'year' && !bYearOk(d, B.year)) return false;
@@ -6920,7 +6924,7 @@
         var kids = shown.map(function (k) { return where === 'sheet' ? chip(grp, k, label(k), cnt[k] || 0, picked.indexOf(k) !== -1) : row(grp, k, label(k), cnt[k] || 0, picked.indexOf(k) !== -1, icon ? icon(k) : null); });
         return { kids: where === 'sheet' ? [h('div', { class: 'chips' }, kids)] : kids, more: more };
       };
-      var L = list('lang', counts('lang', function (d) { return langOf(d); }), langs, function (k) { return k; }, null, 8);
+      var L = list('lang', counts('lang', function (d) { return langsOf(d); }), langs, function (k) { return k; }, null, 8);
       box.appendChild(group('Language', L.kids, L.more));
       var O = list('ott', counts('ott', ottsOf), otts, ottName, function (k) { return svcIcon(ottName(k)); }, 6);
       box.appendChild(group('Streaming on', O.kids, O.more));
@@ -6938,7 +6942,7 @@
     var clearAll = function () { go({ status: 'All', lang: '', genre: '', year: '', ott: '', q: '' }); };
 
     // Popular pages: the language pages (as links, for people and search engines alike)
-    var fl = {}; S.movies.forEach(function (m) { if (isTv(m)) return; var l = langOf(m.data); if (/^[A-Za-z]+$/.test(l)) fl[l] = (fl[l] || 0) + 1; });
+    var fl = {}; S.movies.forEach(function (m) { if (isTv(m)) return; origLangs(m.data).forEach(function (l) { if (/^[A-Za-z]+$/.test(l)) fl[l] = (fl[l] || 0) + 1; }); });
     var topL = Object.keys(fl).filter(function (l) { return fl[l] >= 5; }).sort(function (a, b) { return fl[b] - fl[a]; });
     var pages = h('nav', { class: 'bpages', 'aria-label': 'Popular pages' }, [h('span', { class: 'bpl', text: 'Popular pages' })].concat(
       topL.slice(0, 1).map(function (l) { return h('a', { href: '/new-' + l.toLowerCase() + '-movies-on-ott', text: 'New ' + l + ' movies on OTT →' }); }),
@@ -7101,7 +7105,7 @@
       sel(px + 'Sort', 'Sort by', C.sort, [['new', 'Newest first'], ['old', 'Oldest first'], ['score', 'Highest score'], ['votes', 'Most verdicts'], ['az', 'A–Z']], function (x) { C.sort = x; })
     ]));
     // Quick links to the language pages (languages with 5+ titles of this kind)
-    var fl = {}; pool.forEach(function (m) { var l = langOf(m.data); if (/^[A-Za-z]+$/.test(l)) fl[l] = (fl[l] || 0) + 1; });
+    var fl = {}; pool.forEach(function (m) { origLangs(m.data).forEach(function (l) { if (/^[A-Za-z]+$/.test(l)) fl[l] = (fl[l] || 0) + 1; }); });
     var top = Object.keys(fl).filter(function (l) { return fl[l] >= 5; }).sort(function (a, b) { return fl[b] - fl[a]; }).slice(0, 10);
     if (top.length && S.loaded) w.appendChild(h('div', { class: 'sub', style: 'margin:-10px 0 20px' }, [h('span', { text: 'By language: ' })].concat(top.map(function (l, i) {
       return [i ? ' · ' : '', h('a', { href: '/' + l.toLowerCase() + (tv ? '-web-series' : '-movies'), text: l })];
@@ -7110,7 +7114,7 @@
       var d = m.data;
       if (!tv && C.status !== 'All' && d.section !== C.status) return false;
       if (!tv && C.status === 'Coming soon' && soonTba(m)) return false;
-      if (C.lang && langOf(d) !== C.lang) return false;
+      if (C.lang && langsOf(d).indexOf(C.lang) === -1) return false;
       if (C.genre && genreTags(d).indexOf(C.genre) === -1) return false;
       if (C.year && (d.releaseDate || '').slice(0, 4) !== C.year) return false;
       if (C.ott && ottOf(d) !== C.ott) return false;
@@ -7208,9 +7212,9 @@
     });
     // Latest in each language: released in the last 12 months, busiest languages first.
     var recent = out.filter(function (m) { return (m.data.releaseDate || '') >= yAgo; }), lc = {};
-    recent.forEach(function (m) { var l = langOf(m.data); if (/^[A-Za-z]+$/.test(l)) lc[l] = (lc[l] || 0) + 1; });
+    recent.forEach(function (m) { origLangs(m.data).forEach(function (l) { if (/^[A-Za-z]+$/.test(l)) lc[l] = (lc[l] || 0) + 1; }); });
     Object.keys(lc).filter(function (l) { return l !== 'English' && lc[l] >= 6; }).sort(function (a, b) { return lc[b] - lc[a]; }).slice(0, 6).forEach(function (l) {
-      add('Latest ' + l + ' movies', recent.filter(function (m) { return langOf(m.data) === l; }).sort(newest), null, '/' + l.toLowerCase() + '-movies');
+      add('Latest ' + l + ' movies', recent.filter(function (m) { return origLangs(m.data).indexOf(l) !== -1; }).sort(newest), null, '/' + l.toLowerCase() + '-movies');
     });
     // Genres, most popular first.
     [['Action', 'Action'], ['Comedy', 'Comedy'], ['Thriller', 'Thriller & crime'], ['Romance', 'Romance'], ['Horror', 'Horror'], ['Biopic', 'Biopics'], ['Family', 'Family'], ['Sports', 'Sports'], ['Sci-fi', 'Sci-fi']].forEach(function (g) {
@@ -7637,7 +7641,7 @@
     if (!GEN.match) return null;
     var t = ' ' + String(text || '').toLowerCase() + ' ', lang = '', ott = '';
     if (!S._langWords || S._langWords.n !== S.movies.length) {
-      var lw = {}; S.movies.forEach(function (m) { var l = langOf(m.data); if (l && /^[a-z ]+$/i.test(l)) lw[l.toLowerCase()] = l; });
+      var lw = {}; S.movies.forEach(function (m) { langsOf(m.data).forEach(function (l) { if (/^[a-z ]+$/i.test(l)) lw[l.toLowerCase()] = l; }); });
       Object.keys(LANG_ALIAS).forEach(function (a) { lw[a] = LANG_ALIAS[a]; });
       S._langWords = { n: S.movies.length, map: lw };
     }
@@ -7651,7 +7655,7 @@
     var p = parseGenreQuery(text);
     if (!p) return null;
     var gs = p.genres, lang = p.lang, ott = p.ott;
-    var ok = function (m) { return (!lang || langOf(m.data) === lang) && (!ott || ottsOf(m.data).indexOf(ott) !== -1); };
+    var ok = function (m) { return (!lang || langsOf(m.data).indexOf(lang) !== -1) && (!ott || ottsOf(m.data).indexOf(ott) !== -1); };
     return gs.map(function (g) {
       var list = S.movies.filter(function (m) { return genreHas(m.data, g) && ok(m); });
       // Nothing in that language or on that service: offer the whole genre rather than nothing.
@@ -8051,7 +8055,7 @@
   var TS_STEPS = [['Rate films you’ve seen', 'Popular films that are already out. Tap a verdict, or the eye if you haven’t seen it. The card flips to the next film.'], ['What are you into?', 'Tap once for love, twice for “not for me”.'], ['Who do you watch for?', 'Follow actors and directors. We’ll put their new films in your picks.'], ['Your taste', 'Here’s what we’ve got. You can change any of it later.']];
   function myVerdCount() { return S.uid && S.verdicts[S.uid] ? Object.keys(S.verdicts[S.uid].v || {}).length : 0; }
   function tsLangChoices() {
-    var n = {}; S.movies.forEach(function (m) { if (isTv(m) || !released(m)) return; var l = langOf(m.data); if (l) n[l] = (n[l] || 0) + 1; });
+    var n = {}; S.movies.forEach(function (m) { if (isTv(m) || !released(m)) return; origLangs(m.data).forEach(function (l) { n[l] = (n[l] || 0) + 1; }); });
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 9);
   }
   function tsNorm(t) { return String(t || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ''); }
