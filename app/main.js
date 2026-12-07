@@ -4197,7 +4197,7 @@
         var tv = heroYt(m), second = news.kind !== 'trailer' && tv && tv.yt && (!news.vid || tv.url !== news.vid.url)
           ? h('button', { type: 'button', class: 'pill info', on: { click: function () { startTrailer(m.id, tv.url); } } }, [h('span', { 'aria-hidden': 'true', text: '▶ ' }), vidWord(tv) === 'video' ? 'Video' : heroVidLabel(tv)])
           : h('a', { class: 'pill info', href: movieUrl(m), text: 'View details' });
-        newsBtns = [nMain, second, h('button', { type: 'button', class: 'roundadd', 'data-list': m.id, 'aria-pressed': String(on), 'aria-label': on ? 'Remove ' + d.title + ' from my watchlist' : 'Add ' + d.title + ' to my watchlist', title: on ? 'In my watchlist' : 'Add to my watchlist', text: on ? '✓' : '+',
+        newsBtns = [nMain, second, second && second.tagName !== 'A' ? h('a', { class: 'pill info', href: movieUrl(m), text: 'View details' }) : null, h('button', { type: 'button', class: 'roundadd', 'data-list': m.id, 'aria-pressed': String(on), 'aria-label': on ? 'Remove ' + d.title + ' from my watchlist' : 'Add ' + d.title + ' to my watchlist', title: on ? 'In my watchlist' : 'Add to my watchlist', text: on ? '✓' : '+',
           on: { click: function () { toggleList(m.id); } } })];
       }
     }
