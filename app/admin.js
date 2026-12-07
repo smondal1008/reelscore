@@ -3293,7 +3293,7 @@ window.ReelAdmin = function (env) {
     return movies.find(function (m) { return m.id === k || slugOf(m) === k; }) ||
       movies.find(function (m) { return (m.data.slugHistory || []).indexOf(k) !== -1; }) || null;
   }
-  var PAGE_GROUP = { titles: 'titles', ottdates: 'titles', awards: 'titles', people: 'people', popular: 'people', banner: 'home', moviesbanner: 'home', tvbanner: 'home', rows: 'home', buttons: 'home', genres: 'home',
+  var PAGE_GROUP = { titles: 'titles', ottdates: 'titles', awards: 'titles', videos: 'titles', people: 'people', popular: 'people', banner: 'home', moviesbanner: 'home', tvbanner: 'home', rows: 'home', buttons: 'home', genres: 'home',
     news: 'writing', blog: 'writing', lists: 'writing', messages: 'messages', questions: 'messages', notices: 'notices' }, LAST_IN_GROUP = {};
   // Writing tab: drafts waiting across News, Blog and Lists.
   function writeCountEl() {
@@ -3315,8 +3315,8 @@ window.ReelAdmin = function (env) {
     });
     document.querySelectorAll('#asub .asubg').forEach(function (d) { d.hidden = d.getAttribute('data-g') !== grp; });
     var asub = $('asub'); if (asub) asub.hidden = !document.querySelector('#asub .asubg:not([hidden])');
-    document.querySelectorAll('#asub a[data-p]').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('data-p') === sub ? 'page' : 'false'); });
-    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', questions: 'Questions', notices: 'Notifications', news: 'News', blog: 'Blog', ottdates: 'OTT dates', awards: 'Awards' };
+    document.querySelectorAll('#asub a[data-p]').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('data-p') === sub && (!a.getAttribute('data-v') || a.getAttribute('data-v') === vlMode) ? 'page' : 'false'); });
+    var names = { titles: 'All titles', title: (draft && draft.title) || 'Edit title', people: 'Cast & crew', lists: 'Lists', person: (pe && pe.d.name ? pe.d.name : 'Edit person'), popular: 'Popular cast', banner: 'Home banner', tvbanner: 'TV Shows banner', moviesbanner: 'Movies banner', rows: 'Categories', buttons: 'Buttons', genres: 'Genres', messages: 'Messages', questions: 'Questions', notices: 'Notifications', news: 'News', blog: 'Blog', ottdates: 'OTT dates', awards: 'Awards', videos: (VL[vlMode] || ['Videos'])[0] };
     document.title = names[page] + ' · Admin · MoodnFlix';
   }
   function resolveTitle() {
@@ -3330,7 +3330,7 @@ window.ReelAdmin = function (env) {
   }
   function route(sub) {
     var parts = String(sub || '').split('/').filter(Boolean);
-    featuredMode = false; pbMode = null; odMode = false; awMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; msgMode = false; qaMode = false; ntMode = false; newsMode = false; wantSlug = null;
+    featuredMode = false; pbMode = null; odMode = false; awMode = false; peopleMode = false; personEdMode = false; listsMode = false; popularMode = false; rowsMode = false; btnMode = false; genMode = false; vlMode = ''; msgMode = false; qaMode = false; ntMode = false; newsMode = false; wantSlug = null;
     if (parts[0] === 'people' && parts[1]) { page = 'person'; personEdMode = true; var pk = personKey(decodeURIComponent(parts[1])); if (pk !== peWant) pe = null; peWant = pk; }
     else if (parts[0] === 'people') { page = 'people'; peopleMode = true; }
     else if (parts[0] === 'lists') { page = 'lists'; listsMode = true; var lw = (parts[1] || '').replace(/[^A-Za-z0-9-]/g, ''); if (lw !== lsWant) { lsEd = null; lsDirty = false; } lsWant = lw; }
@@ -3343,6 +3343,7 @@ window.ReelAdmin = function (env) {
     else if (parts[0] === 'genres') { page = 'genres'; genMode = true; }
     else if (parts[0] === 'ott-dates') { page = 'ottdates'; odMode = true; }
     else if (parts[0] === 'awards') { page = 'awards'; awMode = true; }
+    else if (VL[parts[0]]) { page = 'videos'; vlMode = parts[0]; vlQ = ''; vlLang = ''; vlIssue = ''; vlN = 100; }
     else if (parts[0] === 'messages') { page = 'messages'; msgMode = true; }
     else if (parts[0] === 'questions') { page = 'questions'; qaMode = true; }
     else if (parts[0] === 'notifications') { page = 'notices'; ntMode = true; }
@@ -3836,6 +3837,99 @@ window.ReelAdmin = function (env) {
       });
     });
     return out;
+  }
+
+  // ---------- Videos: /admin/trailers, /admin/songs, /admin/interviews (every video of that kind across all titles) ----------
+  // The same list a visitor sees on /trailers, /songs and /interviews, with quick fixes. Full editing stays in each title's own page.
+  var vlMode = '', vlQ = '', vlLang = '', vlIssue = '', vlN = 100, vlBusy = false;
+  var VL = { trailers: ['Trailers', 'Trailers, teasers, promos and glimpses of every title, newest first.'], songs: ['Songs', 'Video songs of every title, newest first.'], interviews: ['Interviews', 'Cast and crew interviews of every title, newest first.'] };
+  function vlRows(kind) {
+    var out = [];
+    movies.forEach(function (m) {
+      var d = m.data, key = kind === 'interviews' ? 'interviews' : 'videos';
+      (d[key] || []).forEach(function (x, i) {
+        if (!x || (kind !== 'interviews' && vidKind(x.kind) !== kind)) return;
+        var u = safeUrl(x.url), id = ytIdOf(u);
+        out.push({ m: m, key: key, i: i, x: x, url: u, yt: id, date: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '' });
+      });
+    });
+    var seen = {}; out.forEach(function (r) { if (r.yt) seen[r.yt] = (seen[r.yt] || 0) + 1; }); out.forEach(function (r) { r.dup = !!(r.yt && seen[r.yt] > 1); });
+    out.sort(function (a, b) { var wa = a.date || a.m.data.releaseDate || '', wb = b.date || b.m.data.releaseDate || ''; return wb.localeCompare(wa) || (a.m.data.title || '').localeCompare(b.m.data.title || ''); });
+    return out;
+  }
+  function vlWrite(m, key, mutate, okMsg) {
+    var arr = clone(m.data[key] || []); mutate(arr);
+    return db.doc('movies/' + m.id).update((function () { var o = { updatedAt: new Date().toISOString() }; o[key] = arr; return o; })()).then(function () { if (okMsg) setStatus(okMsg); });
+  }
+  function vlGetDates(rows) {
+    if (vlBusy) return; var need = rows.filter(function (r) { return r.yt && !r.date; });
+    if (!need.length) { setStatus('Every video here already has its YouTube date.'); return; }
+    vlBusy = true; setStatus('Getting ' + need.length + ' upload date' + (need.length === 1 ? '' : 's') + ' from YouTube…');
+    var ids = need.map(function (r) { return r.yt; }).filter(function (id, k, a) { return a.indexOf(id) === k; }), chunks = [];
+    for (var k = 0; k < ids.length; k += 50) chunks.push(ids.slice(k, k + 50));
+    Promise.all(chunks.map(ytDatesOf)).then(function (res) {
+      var all = {}, asked = {}; res.forEach(function (d, n) { if (!d) return; Object.assign(all, d); chunks[n].forEach(function (id) { asked[id] = 1; }); });
+      var byM = {}; need.forEach(function (r) { if (asked[r.yt]) (byM[r.m.id] = byM[r.m.id] || { m: r.m, rows: [] }).rows.push(r); });
+      var jobs = Object.keys(byM).map(function (id) {
+        var g = byM[id];
+        return Promise.all(['videos', 'interviews'].map(function (key) {
+          var mine = g.rows.filter(function (r) { return r.key === key; }); if (!mine.length) return null;
+          return vlWrite(g.m, key, function (arr) { arr.forEach(function (v) { var y = ytIdOf(v && v.url); if (y && asked[y] && !v.publishedAt) { if (all[y]) v.publishedAt = all[y]; v.ytCheckedAt = todayStr(); } }); });
+        }));
+      });
+      return Promise.all(jobs).then(function () { var got = need.filter(function (r) { return all[r.yt]; }).length; setStatus('Filled ' + got + ' date' + (got === 1 ? '' : 's') + (got < need.length ? '; ' + (need.length - got) + ' not found on YouTube (private or removed?).' : '.')); });
+    }).catch(function (e) { setStatus('Couldn’t save the dates' + (e && e.message ? ': ' + e.message : '') + '.'); }).then(function () { vlBusy = false; });
+  }
+  function renderVideosAdmin() {
+    if (!vlMode) return;
+    var main = $('main'), kind = vlMode, info = VL[kind]; main.innerHTML = '';
+    main.appendChild(h('section', { class: 'card' }, [
+      h('div', { class: 'head' }, [h('div', {}, [h('div', { class: 'sub', text: 'Titles' }), h('h1', { text: info[0] })])]),
+      h('div', { class: 'note', text: info[1] + ' Add or edit a video on the title’s own page; this page reads them back and fixes missing upload dates.' })
+    ]));
+    if (!moviesLoaded) { main.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
+    var all = vlRows(kind), n = function (x) { return Number(x || 0).toLocaleString('en-IN'); };
+    var noDate = all.filter(function (r) { return r.yt && !r.date; }).length, noLink = all.filter(function (r) { return !r.yt; }).length, dups = all.filter(function (r) { return r.dup; }).length;
+    main.appendChild(h('div', { class: 'odtiles', style: 'grid-template-columns:repeat(4,minmax(0,1fr))' }, [['Videos', all.length], ['Titles', Object.keys(all.reduce(function (o, r) { o[r.m.id] = 1; return o; }, {})).length], ['No upload date', noDate], ['Duplicate links', dups]]
+      .map(function (t) { return h('div', { class: 'odtile' }, [h('b', { text: n(t[1]) }), h('span', { text: t[0] })]); })));
+    var langs = {}; all.forEach(function (r) { var l = String(r.x.lang || '').trim() || (r.m.data.language || ''); if (l) langs[l] = 1; });
+    var q = h('input', { class: 'in', type: 'search', placeholder: 'Search video, film or person', 'aria-label': 'Search videos', value: vlQ });
+    q.addEventListener('input', function () { vlQ = q.value; vlN = 100; var pos = q.selectionStart; renderVideosAdmin(); var q2 = document.querySelector('#main input[type=search]'); if (q2) { q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) {} } });
+    var lg = h('select', { class: 'in', 'aria-label': 'Language' }, [['', 'All languages']].concat(Object.keys(langs).sort().map(function (l) { return [l, l]; })).map(function (o) { return h('option', { value: o[0], text: o[1], selected: vlLang === o[0] }); }));
+    lg.addEventListener('change', function () { vlLang = lg.value; vlN = 100; renderVideosAdmin(); });
+    var is = h('select', { class: 'in', 'aria-label': 'Problems' }, [['', 'All videos'], ['nodate', 'No upload date (' + n(noDate) + ')'], ['nolink', 'No YouTube link (' + n(noLink) + ')'], ['dup', 'Duplicate links (' + n(dups) + ')']].map(function (o) { return h('option', { value: o[0], text: o[1], selected: vlIssue === o[0] }); }));
+    is.addEventListener('change', function () { vlIssue = is.value; vlN = 100; renderVideosAdmin(); });
+    var bulk = h('button', { type: 'button', class: 'btn small', text: 'Get all missing dates', disabled: !canWrite || !noDate || vlBusy, on: { click: function () { vlGetDates(all); } } });
+    main.appendChild(h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px' }, [q, lg, is, bulk]));
+    var words = vlQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    var list = all.filter(function (r) {
+      var l = String(r.x.lang || '').trim() || (r.m.data.language || '');
+      if (vlLang && l !== vlLang) return false;
+      if (vlIssue === 'nodate' && !(r.yt && !r.date)) return false; if (vlIssue === 'nolink' && r.yt) return false; if (vlIssue === 'dup' && !r.dup) return false;
+      if (!words.length) return true; var hay = ((r.x.title || '') + ' ' + (r.x.kind || '') + ' ' + (r.x.artists || '') + ' ' + (r.m.data.title || '')).toLowerCase();
+      return words.every(function (w) { return hay.indexOf(w) !== -1; });
+    });
+    if (!list.length) { main.appendChild(h('div', { class: 'empty', text: all.length ? 'Nothing matches.' : 'No ' + info[0].toLowerCase() + ' yet.' })); return; }
+    var th = function (t) { return h('th', { style: 'text-align:left;padding:6px 8px;color:var(--muted)', text: t }); };
+    var td = function (kids, st) { return h('td', { style: 'padding:6px 8px;vertical-align:middle;' + (st || '') }, kids); };
+    var link = function (txt, href, ext) { return h('a', { class: 'btn small', href: href, target: ext ? '_blank' : null, rel: ext ? 'noopener' : null, text: txt }); };
+    var rowsEl = list.slice(0, vlN).map(function (r) {
+      var d = r.m.data, who = String(r.x.artists || '').trim();
+      return h('tr', { style: 'border-top:1px solid var(--line)' }, [
+        td([r.yt ? h('img', { src: 'https://i.ytimg.com/vi/' + r.yt + '/mqdefault.jpg', alt: '', width: 120, height: 68, loading: 'lazy', style: 'border-radius:6px;display:block' }) : h('span', { class: 'note', text: 'No link' })]),
+        td([h('div', { style: 'font-weight:600', text: r.x.title || r.x.kind || 'Video' }), h('div', { class: 'note', style: 'font-size:12px', text: [r.x.kind, who].filter(Boolean).join(' · ') })]),
+        td([h('a', { href: titleHref(r.m), text: d.title || 'Untitled' }), h('div', { class: 'note', style: 'font-size:12px', text: [d.section, String(r.x.lang || '').trim()].filter(Boolean).join(' · ') })]),
+        td([r.date ? document.createTextNode(fmtDate(r.date)) : h('span', { style: 'color:#F5C46B', text: r.yt ? 'No date' : '' }), r.dup ? h('div', { style: 'font-size:12px;color:#F5C46B', text: 'Duplicate link' }) : null]),
+        td([h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [
+          r.url ? link('Open', r.url, true) : null,
+          r.url ? h('button', { type: 'button', class: 'btn small', text: 'Copy link', on: { click: function () { try { navigator.clipboard.writeText(r.url).then(function () { setStatus('Link copied.'); }, function () { setStatus('Couldn’t copy. Copy it from Open.'); }); } catch (e) { setStatus('Couldn’t copy. Copy it from Open.'); } } } }) : null,
+          r.yt && !r.date ? h('button', { type: 'button', class: 'btn small', text: 'Get date', disabled: !canWrite || vlBusy, on: { click: function () { vlGetDates([r]); } } }) : null,
+          link('Edit title', titleHref(r.m))])])]);
+    });
+    main.appendChild(h('div', { style: 'overflow-x:auto' }, [h('table', { class: 'tbl', style: 'width:100%;border-collapse:collapse;font-size:13px' }, [
+      h('thead', {}, [h('tr', {}, ['', 'Video', 'Title', 'Upload date', 'Actions'].map(th))]), h('tbody', {}, rowsEl)])]));
+    if (list.length > vlN) main.appendChild(h('div', { style: 'text-align:center;margin:16px 0' }, [h('button', { type: 'button', class: 'btn', text: 'Show more (' + n(list.length - vlN) + ' left)', on: { click: function () { vlN += 100; renderVideosAdmin(); } } })]));
+    else main.appendChild(h('div', { class: 'note', style: 'margin:10px 4px', text: n(list.length) + ' video' + (list.length === 1 ? '' : 's') + '.' }));
   }
   function renderAwardsAdmin() {
     if (!awMode) return;
@@ -5114,6 +5208,7 @@ window.ReelAdmin = function (env) {
     if (genMode) { renderGenres(); return; }
     if (odMode) { renderOttDates(); return; }
     if (awMode) { renderAwardsAdmin(); return; }
+    if (vlMode) { renderVideosAdmin(); return; }
     if (msgMode) { renderMessages(); return; }
     if (qaMode) { renderQA(); return; }
     if (ntMode) { renderNotices(); return; }
