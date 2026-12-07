@@ -929,7 +929,7 @@
     else if (path === '/my-list') { S.route = 'list'; S.param = null; }
     else if (path === '/tonight') { S.route = 'tonight'; S.param = null; }
     else if (path === '/ott-release-dates') { S.route = 'ottdates'; S.param = null; var oq = new URLSearchParams(location.search); S.ottd = { plat: oq.get('ott') || '', lang: oq.get('lang') || '', kind: 'all', allTh: false }; }
-    else if (path === '/trailers' || path === '/songs' || path === '/tv-promos') { S.route = 'vids'; S.param = path.slice(1); S.vids = { lang: '', n: 48, q: '', sort: /[?&]sort=views\b/.test(location.search) && path === '/songs' ? 'views' : '' }; }
+    else if (path === '/trailers' || path === '/songs' || path === '/tv-promos') { S.route = 'vids'; S.param = path.slice(1); S.vids = { lang: '', kind: '', n: 48, q: '', sort: /[?&]sort=views\b/.test(location.search) && path === '/songs' ? 'views' : '' }; }
     else if (path === '/people') { S.route = 'people'; S.param = null; S.ppl.page = qPage(); S.ppl.now = new URLSearchParams(location.search).get('now') === 'cinemas'; }
     else if ((mm = path.match(/^\/genre\/([a-z0-9-]+)$/i)) && genreBySlug(mm[1])) {
       S.route = 'genre'; S.param = mm[1].toLowerCase();
@@ -2889,10 +2889,13 @@
     S.movies.forEach(function (m) {
       if (isTv(m) || (!all && pins.indexOf(m.id) === -1 && (m.data.releaseDate || '') < cut)) return;
       var it = vidItems(m), k = -1;
-      it.some(function (x, i) { if (x.cat === 'trailers' && (x.yt || x.clip)) { k = i; return true; } });
+      // The "All trailers" page lists every trailer, teaser, promo and glimpse of a film; the home row keeps one per film.
+      it.some(function (x, i) { if (x.cat === 'trailers' && (x.yt || x.clip)) { if (all) picks.push({ m: m, i: i, x: x }); else { k = i; return true; } } });
       if (k >= 0) picks.push({ m: m, i: k, x: it[k] });
     });
-    picks.sort(function (a, b) { return (b.m.data.releaseDate || '').localeCompare(a.m.data.releaseDate || ''); });
+    // Newest first: by YouTube upload date when known, else the film's release date.
+    var when = function (p) { return p.x.pub || p.m.data.releaseDate || ''; };
+    picks.sort(function (a, b) { return when(b).localeCompare(when(a)); });
     return pinPicks(picks, pins);
   }
   function trailerCard(p, i, arr, home) {
@@ -3782,7 +3785,7 @@
     var hay = function (p) { var d = p.m.data; return fold([p.x.title, p.x.kind, p.x.artists, d.title, d.director, (d.cast || []).slice(0, 8).map(function (c) { return c.name; }).join(' ')].join(' ')); };
     var filtered = function () {
       var words = fold(S.vids.q).split(/\s+/).filter(Boolean);
-      var out = all.filter(function (p) { return (!S.vids.lang || langOf(p.m.data) === S.vids.lang) && (!words.length || (function (t) { return words.every(function (wd) { return t.indexOf(wd) !== -1; }); })(hay(p))); });
+      var out = all.filter(function (p) { return (!S.vids.lang || langOf(p.m.data) === S.vids.lang) && (!S.vids.kind || S.param !== 'trailers' || heroVidLabel(p.x) === S.vids.kind) && (!words.length || (function (t) { return words.every(function (wd) { return t.indexOf(wd) !== -1; }); })(hay(p))); });
       // Most viewed: YouTube views, highest first; songs without a count keep their place after the counted ones.
       if (S.vids.sort === 'views' && S.views) {
         var vw = function (p) { var n = S.views[p.x.yt]; return typeof n === 'number' ? n : -1; };
@@ -3833,6 +3836,15 @@
       var e = h('select', { class: 'in', id: 'vLang' }, [['', 'All languages']].concat(Object.keys(langs).sort().map(function (l) { return [l, l]; })).map(function (o) { return h('option', { value: o[0], text: o[1], selected: o[0] === S.vids.lang }); }));
       e.addEventListener('change', function () { S.vids.lang = e.value; S.vids.n = 48; e.blur(); list = filtered(); drawRes(); });
       tools.appendChild(h('div', { class: 'field vl' }, [h('label', { class: 'l', for: 'vLang', text: 'Language' }), e]));
+    }
+    if (S.param === 'trailers') {
+      var kinds = {}; all.forEach(function (p) { kinds[heroVidLabel(p.x)] = 1; });
+      var kopts = ['Trailer', 'Teaser', 'Promo'].filter(function (k) { return kinds[k]; });
+      if (kopts.length > 1) {
+        var ke = h('select', { class: 'in', id: 'vKind' }, [['', 'All types']].concat(kopts.map(function (k) { return [k, k + 's']; })).map(function (o) { return h('option', { value: o[0], text: o[1], selected: o[0] === S.vids.kind }); }));
+        ke.addEventListener('change', function () { S.vids.kind = ke.value; S.vids.n = 48; ke.blur(); list = filtered(); drawRes(); });
+        tools.appendChild(h('div', { class: 'field vl' }, [h('label', { class: 'l', for: 'vKind', text: 'Type' }), ke]));
+      }
     }
     if (S.param === 'songs') {
       var so = h('select', { class: 'in', id: 'vSort' }, [['', 'Latest'], ['views', 'Most viewed']].map(function (o) { return h('option', { value: o[0], text: o[1], selected: o[0] === S.vids.sort }); }));

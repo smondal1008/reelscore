@@ -1651,7 +1651,7 @@ async function main() {
 
   // ----- all trailers, songs and TV promotionals: /trailers, /songs, /tv-promos (same lists as app/main.js) -----
   const vidHubs = [
-    ['trailers', 'All trailers', 'Latest Movie Trailers | MoodnFlix', 'Official trailers and teasers of new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'trailers', true],
+    ['trailers', 'All trailers', 'Latest Movie Trailers | MoodnFlix', 'Official trailers, teasers and promos of new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'trailers', false],
     ['songs', 'All video songs', 'Latest Video Songs | MoodnFlix', 'Official video and lyric songs from new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'songs', false],
     ['tv-promos', 'All TV promotionals', 'TV Show Trailers, Promos & Episodes | MoodnFlix', 'Official trailers, promos and full episodes of Indian TV shows and web series.', m => isTv(m.data), () => true, false]
   ];
@@ -1663,8 +1663,8 @@ async function main() {
     pinFirst(movies.filter(pickM).sort(newest), VID_PINS[slug]).forEach(m => { const vs = ytVideos(m.data).filter(pickV); (onePer ? vs.slice(0, 1) : vs).forEach(x => items.push([m, x])); });
     // Songs: newest first by the earlier of the YouTube upload date and the film's release (as songPicks in app/main.js);
     // pinned films stay first.
-    if (slug === 'songs') {
-      const pins = VID_PINS.songs || [], when = ([m, x]) => { const r = /^\d{4}/.test(m.data.releaseDate || '') ? String(m.data.releaseDate) : '', u = x.publishedAt || ''; return u && r ? (u < r ? u : r) : u || r; };
+    if (slug === 'songs' || slug === 'trailers') {
+      const pins = VID_PINS[slug] || [], when = ([m, x]) => { if (slug === 'trailers') return x.publishedAt || (/^\d{4}/.test(m.data.releaseDate || '') ? String(m.data.releaseDate) : ''); const r = /^\d{4}/.test(m.data.releaseDate || '') ? String(m.data.releaseDate) : '', u = x.publishedAt || ''; return u && r ? (u < r ? u : r) : u || r; };
       const pinned = items.filter(([m]) => pins.includes(m.id)), rest = items.filter(([m]) => !pins.includes(m.id)).map((it, i) => [it, when(it), i]);
       rest.sort((a, b) => b[1].localeCompare(a[1]) || a[2] - b[2]);
       items.splice(0, items.length, ...pinned, ...rest.map(r => r[0]));
