@@ -1394,7 +1394,7 @@ window.ReelAdmin = function (env) {
     ['because', 'Picked for you', 'personal', '', 'Suggestions from the visitor’s watchlist and verdicts'],
     ['taste', 'Matched to your taste', 'personal', '', 'From the visitor’s taste setup and the people they follow'],
     ['songs', 'New songs', 'auto', 'songs', ''],
-    ['interviews', 'Cast interviews', 'auto', '', 'Newest cast interviews first, up to 2 per film'],
+    ['interviews', 'Cast interviews', 'auto', '', 'Newest cast interviews first, every interview of a film'],
     ['rate', 'Seen these? Give your verdict', 'personal', '', 'Titles the visitor may have seen'],
     ['unreviewed', 'Rated, not reviewed', 'personal', '', 'Titles the visitor rated but hasn’t reviewed'],
     ['friends', 'Rated by people you follow', 'personal', '', ''],

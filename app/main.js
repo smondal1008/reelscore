@@ -3027,11 +3027,10 @@
       if (!its.length) return;
       its.forEach(function (x, i) { picks.push({ m: m, x: x, _i: i }); });
     });
-    // Newest first: YouTube upload date when known, else the film's release date. The home row keeps up to 2 per film.
+    // Newest first: YouTube upload date when known, else the film's release date. Every interview of a film shows.
     var when = function (p) { return p.x.pub || p.m.data.releaseDate || ''; };
     picks.sort(function (a, b) { return when(b).localeCompare(when(a)) || a._i - b._i; });
-    if (all) return picks;
-    var seen = {}; return picks.filter(function (p) { seen[p.m.id] = (seen[p.m.id] || 0) + 1; return seen[p.m.id] <= 2; });
+    return picks;
   }
   // Who's in it, kept short for a card: the first two names and a count of the rest.
   function intvWho(a) {
