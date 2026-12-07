@@ -1393,6 +1393,7 @@ window.ReelAdmin = function (env) {
     ['because', 'Picked for you', 'personal', '', 'Suggestions from the visitor’s watchlist and verdicts'],
     ['taste', 'Matched to your taste', 'personal', '', 'From the visitor’s taste setup and the people they follow'],
     ['songs', 'New songs', 'auto', 'songs', ''],
+    ['interviews', 'Cast interviews', 'auto', '', 'Newest cast interviews first, up to 2 per film'],
     ['rate', 'Seen these? Give your verdict', 'personal', '', 'Titles the visitor may have seen'],
     ['unreviewed', 'Rated, not reviewed', 'personal', '', 'Titles the visitor rated but hasn’t reviewed'],
     ['friends', 'Rated by people you follow', 'personal', '', ''],
@@ -5565,7 +5566,7 @@ window.ReelAdmin = function (env) {
     if (!body.hidePosters) delete body.hidePosters;
     if (!body.extras.length) delete body.extras;
     var prevStar = (movies.filter(function (m) { return m.id === currentId; })[0] || { data: {} }).data.bannerVideo || '';
-    return fillDates(body.videos).then(function () { return fillThumbs(body.videos); }).then(function () { return fillThumbs(body.extras || []); }).then(function () { return fillThumbs(body.interviews || []); }).then(function () { var k = ytKey(false); return k ? fillYt(body.videos, k).then(function () { return fillYt(body.extras || [], k); }).then(function () { return fillYt(body.interviews || [], k); }).catch(function () {}) : null; }).then(function () { return db.doc('movies/' + currentId).set(body); }).then(function () {
+    return fillDates(body.videos).then(function () { return fillDates(body.interviews || []); }).then(function () { return fillThumbs(body.videos); }).then(function () { return fillThumbs(body.extras || []); }).then(function () { return fillThumbs(body.interviews || []); }).then(function () { var k = ytKey(false); return k ? fillYt(body.videos, k).then(function () { return fillYt(body.extras || [], k); }).then(function () { return fillYt(body.interviews || [], k); }).catch(function () {}) : null; }).then(function () { return db.doc('movies/' + currentId).set(body); }).then(function () {
       saving = false; remoteChanged = false; draft = clone(body); setDirty(false); setStatus('Saved ' + body.title);
       if (page === 'title') { wantSlug = slug || currentId; var want = '/admin/titles/' + (slug || currentId); if (location.pathname !== want) history.replaceState(null, '', want); }
       renderEditor();

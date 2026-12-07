@@ -102,6 +102,7 @@ function list(names) { return names.length < 2 ? names.join('') : names.slice(0,
 // YouTube videos of a title, same parsing and categories as app/main.js (ytId, vidCat).
 function ytId(u) { const mm = String(u || '').match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/); return mm ? mm[1] : ''; }
 function vidCat(k) { k = String(k || '').toLowerCase(); return /trailer|teaser|promo|glimpse/.test(k) ? 'trailers' : /song|lyric|music|jukebox|audio|soundtrack|score|bgm|\bost\b|theme/.test(k) ? 'songs' : /episode/.test(k) ? 'episodes' : 'more'; }
+function ytInterviews(d) { return (d.interviews || []).map(x => ({ title: x.title || 'Interview', kind: 'Interview', yt: ytId(safeUrl(x.url)), cat: 'interviews', addedAt: '', publishedAt: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '' })).filter(x => x.yt); }
 function ytVideos(d) { return (d.videos || []).map(x => ({ title: x.title || x.kind || 'Video', kind: x.kind || 'Video', yt: ytId(safeUrl(x.url)), cat: vidCat(x.kind), addedAt: x.addedAt || '', publishedAt: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '' })).filter(x => x.yt); }
 // Same rule as app/main.js: ask Cloudinary for a sized, compressed copy instead of the uploaded original.
 function cld(u, w) {
@@ -326,7 +327,7 @@ function pinFirst(list, ids) {
 
 // The home page's row order, hidden rows and the admin's own categories (settings/layout, Admin › Home page › Categories).
 // Same rules as app/main.js cleanLayout: built-in rows keep their keys, a category is 'c:<id>' and gets a page at /category/<slug>.
-const HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+const HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
 const catSlug = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 function cleanLayout(d) {
   d = d || {};
@@ -1146,11 +1147,12 @@ async function main() {
   // interviews, filming locations, source notes) are left out and the synopsis is cut to its start; such titles are marked
   // _part, and the app fetches the rest from the title page's own seed when that page opens (app/main.js loadFull).
   // A YouTube thumbnail that is the video's standard HD still is left out too (the app rebuilds it from the video id).
-  const DETAIL_ONLY = ['trivia', 'interviews', 'locations', 'srcTvmaze', 'wikidata', 'castFrom', 'synopsisFrom', 'platformUrlFrom', '_synFile', 'writtenBy', 'producedBy', 'cinematography', 'editedBy', 'musicBy', 'productionCompanies', 'country'];
+  const DETAIL_ONLY = ['trivia', 'locations', 'srcTvmaze', 'wikidata', 'castFrom', 'synopsisFrom', 'platformUrlFrom', '_synFile', 'writtenBy', 'producedBy', 'cinematography', 'editedBy', 'musicBy', 'productionCompanies', 'country'];
   const listData = d => {
     const o = { ...d }; let part = false;
     for (const k of DETAIL_ONLY) if (k in o) { delete o[k]; part = true; }
     if (typeof o.synopsis === 'string' && o.synopsis.length > 320) { const cut = o.synopsis.slice(0, 300); o.synopsis = cut.slice(0, Math.max(cut.lastIndexOf(' '), 200)) + '…'; part = true; }
+    if (Array.isArray(o.interviews)) o.interviews = o.interviews.map(v => { if (!v || typeof v !== 'object') return v; const x = { ...v }; const id = ytId(safeUrl(x.url)); if (id && x.thumbHd && x.thumbUrl === 'https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg') delete x.thumbUrl; return x; });
     if (Array.isArray(o.videos)) o.videos = o.videos.map(v => { if (!v || typeof v !== 'object') return v; const x = { ...v }; delete x.artistsChecked;
       const id = ytId(safeUrl(x.url)); if (id && x.thumbHd && x.thumbUrl === 'https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg') delete x.thumbUrl; return x; });
     if (part) o._part = 1;
@@ -1685,18 +1687,19 @@ async function main() {
   const vidHubs = [
     ['trailers', 'All trailers', 'Latest Movie Trailers | MoodnFlix', 'Official trailers, teasers and promos of new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'trailers', false],
     ['songs', 'All video songs', 'Latest Video Songs | MoodnFlix', 'Official video and lyric songs from new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'songs', false],
-    ['tv-promos', 'All TV promotionals', 'TV Show Trailers, Promos & Episodes | MoodnFlix', 'Official trailers, promos and full episodes of Indian TV shows and web series.', m => isTv(m.data), () => true, false]
+    ['tv-promos', 'All TV promotionals', 'TV Show Trailers, Promos & Episodes | MoodnFlix', 'Official trailers, promos and full episodes of Indian TV shows and web series.', m => isTv(m.data), () => true, false],
+    ['interviews', 'All cast interviews', 'Cast & Crew Interviews of New Movies | MoodnFlix', 'Interviews with the cast and crew of new Bollywood and regional Indian movies, newest first.', m => !isTv(m.data), x => x.cat === 'interviews', false, ytInterviews]
   ];
   const VID_PINS = { trailers: data.rows.trailers, songs: data.rows.songs, 'tv-promos': data.rows.tvpromos };
   // Only link to a hub that has videos: an empty one is noindexed, so links to it from the others would point Google at a dead end.
-  const hubHas = {}; vidHubs.forEach(v => { hubHas[v[0]] = movies.some(m => v[4](m) && ytVideos(m.data).some(v[5])); });
-  for (const [slug, h1, title, desc, pickM, pickV, onePer] of vidHubs) {
+  const hubHas = {}; vidHubs.forEach(v => { hubHas[v[0]] = movies.some(m => v[4](m) && (v[7] || ytVideos)(m.data).some(v[5])); });
+  for (const [slug, h1, title, desc, pickM, pickV, onePer, srcV] of vidHubs) {
     const items = [];
-    pinFirst(movies.filter(pickM).sort(newest), VID_PINS[slug]).forEach(m => { const vs = ytVideos(m.data).filter(pickV); (onePer ? vs.slice(0, 1) : vs).forEach(x => items.push([m, x])); });
+    pinFirst(movies.filter(pickM).sort(newest), VID_PINS[slug]).forEach(m => { const vs = (srcV || ytVideos)(m.data).filter(pickV); (onePer ? vs.slice(0, 1) : vs).forEach(x => items.push([m, x])); });
     // Songs: newest first by the earlier of the YouTube upload date and the film's release (as songPicks in app/main.js);
     // pinned films stay first.
-    if (slug === 'songs' || slug === 'trailers') {
-      const pins = VID_PINS[slug] || [], when = ([m, x]) => { if (slug === 'trailers') return x.publishedAt || (/^\d{4}/.test(m.data.releaseDate || '') ? String(m.data.releaseDate) : ''); const r = /^\d{4}/.test(m.data.releaseDate || '') ? String(m.data.releaseDate) : '', u = x.publishedAt || ''; return u && r ? (u < r ? u : r) : u || r; };
+    if (slug === 'songs' || slug === 'trailers' || slug === 'interviews') {
+      const pins = VID_PINS[slug] || [], when = ([m, x]) => { if (slug !== 'songs') return x.publishedAt || (/^\d{4}/.test(m.data.releaseDate || '') ? String(m.data.releaseDate) : ''); const r = /^\d{4}/.test(m.data.releaseDate || '') ? String(m.data.releaseDate) : '', u = x.publishedAt || ''; return u && r ? (u < r ? u : r) : u || r; };
       const pinned = items.filter(([m]) => pins.includes(m.id)), rest = items.filter(([m]) => !pins.includes(m.id)).map((it, i) => [it, when(it), i]);
       rest.sort((a, b) => b[1].localeCompare(a[1]) || a[2] - b[2]);
       items.splice(0, items.length, ...pinned, ...rest.map(r => r[0]));

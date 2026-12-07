@@ -941,7 +941,7 @@
     else if (path === '/my-list') { S.route = 'list'; S.param = null; }
     else if (path === '/tonight') { S.route = 'tonight'; S.param = null; }
     else if (path === '/ott-release-dates') { S.route = 'ottdates'; S.param = null; var oq = new URLSearchParams(location.search); S.ottd = { plat: oq.get('ott') || '', lang: oq.get('lang') || '', kind: 'all', allTh: false }; }
-    else if (path === '/trailers' || path === '/songs' || path === '/tv-promos') { S.route = 'vids'; S.param = path.slice(1); S.vids = { lang: '', kind: '', n: 48, q: '', sort: /[?&]sort=views\b/.test(location.search) && path === '/songs' ? 'views' : '' }; }
+    else if (path === '/trailers' || path === '/songs' || path === '/tv-promos' || path === '/interviews') { S.route = 'vids'; S.param = path.slice(1); S.vids = { lang: '', kind: '', n: 48, q: '', sort: /[?&]sort=views\b/.test(location.search) && path === '/songs' ? 'views' : '' }; }
     else if (path === '/people') { S.route = 'people'; S.param = null; S.ppl.page = qPage(); S.ppl.now = new URLSearchParams(location.search).get('now') === 'cinemas'; }
     else if ((mm = path.match(/^\/genre\/([a-z0-9-]+)$/i)) && genreBySlug(mm[1])) {
       S.route = 'genre'; S.param = mm[1].toLowerCase();
@@ -2193,6 +2193,7 @@
       'faces': function () { return lazySection(function () { var fs = S.mine.faces || []; if (!fs.length) return null; var l = S.movies.filter(function (m) { if (m.data.published === false || myVerdict(m.id)) return false; var p = tasteFeatures(m).p; return fs.some(function (x) { return p[x]; }) && (isUpcoming(m) || (released(m) && daysSince(m.data.releaseDate) <= 400)); }).sort(function (a, b) { return String(b.data.releaseDate || '').localeCompare(String(a.data.releaseDate || '')); }); return rowSection('New from actors you follow', l, actOpts); }, 17); },
       'because': function () { return lazySection(function () { return becauseListSection(); }, 1); },
       'songs': function () { return lazySection(function () { return songSection(); }, 7); },
+      'interviews': function () { return lazySection(function () { return interviewSection(); }, 'intv'); },
       'rate': function () { return lazySection(function () { return rateSection(); }, 4); },
       'unreviewed': function () { return unreviewedList(false).length ? lazySection(function () { return unreviewedRow(false, HOME_MAX); }, 'unrev') : null; },
       'friends': function () { return lazySection(function () { return friendPicks.length ? rowSection('Rated by people you follow', friendPicks, actOpts) : null; }, 5); },
@@ -2220,7 +2221,7 @@
   // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
   // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
   // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
-  var HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  var HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
   function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
   // New this week: films that opened in cinemas, and films that landed on a streaming service, in the last 7 days
   // (10 if a week is thin), newest first. A film counts on whichever of the two dates falls in the window.
@@ -2988,6 +2989,45 @@
     ]);
     return h('div', { class: 'tcard' }, [a, vidRow(m, p.x)]);
   }
+  // ---------- Cast interviews: the home row and /interviews (videos saved in Admin > Cast interviews) ----------
+  function interviewPicks(all) {
+    var cut = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10), picks = [];
+    S.movies.forEach(function (m) {
+      if (isTv(m) || m.data.published === false || (!all && (m.data.releaseDate || '') < cut)) return;
+      var its = vidItems(m).filter(function (x) { return x.cat === 'interviews' && x.yt; });
+      if (!its.length) return;
+      its.forEach(function (x, i) { picks.push({ m: m, x: x, _i: i }); });
+    });
+    // Newest first: YouTube upload date when known, else the film's release date. The home row keeps up to 2 per film.
+    var when = function (p) { return p.x.pub || p.m.data.releaseDate || ''; };
+    picks.sort(function (a, b) { return when(b).localeCompare(when(a)) || a._i - b._i; });
+    if (all) return picks;
+    var seen = {}; return picks.filter(function (p) { seen[p.m.id] = (seen[p.m.id] || 0) + 1; return seen[p.m.id] <= 2; });
+  }
+  function interviewCard(p, i, arr) {
+    var m = p.m, d = m.data;
+    var th = p.x.yt ? h('img', { src: p.x.thumb && p.x.thumbHd ? p.x.thumb : 'https://i.ytimg.com/vi/' + p.x.yt + '/hqdefault.jpg', alt: '', width: 480, height: 360, loading: 'lazy' }) : h('span', { class: 'ph', style: artLazy(m, 'banner', 640).style, 'data-bg': artLazy(m, 'banner', 640).bg });
+    var fresh = p.x.pub && p.x.pub <= today() && daysSince(p.x.pub) < NEWS_DAYS;
+    var tag = fresh ? h('span', { class: 'badge tnew' }, [h('i'), 'New']) : h('span', { class: 'kb', text: 'INTERVIEW' });
+    var a = h('a', { class: 'tplay', href: movieUrl(m), 'aria-label': 'Play ' + p.x.title + ' from ' + d.title, on: { click: function (e) {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); e.stopPropagation();
+      openTrailerOverlay(m, p.x, e.currentTarget, arr ? { list: arr, i: i } : null);
+    } } }, [
+      h('span', { class: 'th' }, [th, tag, h('span', { class: 'pb', 'aria-hidden': 'true', text: '▶' })]),
+      h('span', { class: 'tt', text: p.x.title }),
+      h('span', { class: 'note', text: [d.title, p.x.artists, vidLang(d, p.x)].filter(Boolean).join(' · ') })
+    ]);
+    return h('div', { class: 'tcard' }, [a, vidRow(m, p.x)]);
+  }
+  function interviewSection() {
+    var picks = interviewPicks(false).slice(0, 20);
+    if (!picks.length) return null;
+    return h('section', { class: 'sect', 'aria-label': 'Cast interviews' }, [
+      h('div', { class: 'sect-h' }, [h('h2', { text: 'Cast interviews' }), showAll('/interviews')]),
+      h('div', { class: 'rowx' }, picks.map(function (p, i, a) { return interviewCard(p, i, a); }))
+    ]);
+  }
   // YouTube view counts under each song on /songs, from /api/views (cached by the CDN for 6 hours).
   function fmtViews(n) {
     var u = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']], t = String(n);
@@ -3035,6 +3075,7 @@
   // ---------- /trailers and /songs: every trailer or video song, newest first, filterable by language ----------
   var VID_PAGES = { trailers: { h: 'All trailers', t: 'Latest Movie Trailers | MoodnFlix', what: 'trailers', picks: trailerPicks, card: trailerCard },
                     'tv-promos': { h: 'All TV promotionals', t: 'TV Show Trailers, Promos & Episodes | MoodnFlix', what: 'TV promotionals', picks: tvPromoPicks, card: tvPromoCard },
+                    interviews: { h: 'All cast interviews', t: 'Cast & Crew Interviews of New Movies | MoodnFlix', what: 'interviews', picks: interviewPicks, card: interviewCard },
                     songs: { h: 'All video songs', t: 'Latest Video Songs | MoodnFlix', what: 'video songs', picks: songPicks, card: songCard } };
   // ---------- MoodnFlix News: our own stories (Firestore "news", status "published") at /news and /news/<slug> ----------
   // Each build writes the story pages for search engines and lists every story in window.RS_NEWS (no body), which the
@@ -3853,7 +3894,7 @@
       if (!list.length) res.appendChild(h('p', { class: 'note', text: S.vids.q.trim() ? 'No ' + P.what + ' match “' + S.vids.q.trim() + '”. Try a film, a singer or fewer words.' : 'Nothing here yet.' }));
     };
     head.appendChild(countEl);
-    var what = S.param === 'songs' ? 'Search songs, films or singers' : S.param === 'trailers' ? 'Search trailers or films' : 'Search videos or shows';
+    var what = S.param === 'songs' ? 'Search songs, films or singers' : S.param === 'trailers' ? 'Search trailers or films' : S.param === 'interviews' ? 'Search interviews, films or cast' : 'Search videos or shows';
     var qIn = h('input', { class: 'in', id: 'vQ', type: 'search', placeholder: what, autocomplete: 'off' }); qIn.value = S.vids.q;
     var tmr = null;
     qIn.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(function () { S.vids.q = qIn.value; S.vids.n = 48; list = filtered(); drawRes(); }, 150); });
@@ -5153,7 +5194,7 @@
     // Cast interviews (Admin > Cast interviews card).
     (d.interviews || []).forEach(function (x) {
       var u = safeUrl(x.url), id = ytId(u); if (!u) return;
-      out.push({ title: x.title || 'Interview', kind: 'Interview', url: u, yt: id, cat: 'interviews', thumb: id && safeUrl(x.thumbUrl) && x.thumbUrl.indexOf('/vi/' + id + '/') !== -1 ? x.thumbUrl : '', thumbHd: !!x.thumbHd,
+      out.push({ title: x.title || 'Interview', kind: 'Interview', url: u, yt: id, cat: 'interviews', pub: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '', thumb: id && safeUrl(x.thumbUrl) && x.thumbUrl.indexOf('/vi/' + id + '/') !== -1 ? x.thumbUrl : '', thumbHd: !!x.thumbHd,
         artists: String(x.artists || '').trim().slice(0, 120), lang: String(x.lang || '').trim().slice(0, 30), dur: /^\d{1,2}(:\d{2}){1,2}$/.test(String(x.dur || '').trim()) ? String(x.dur).trim() : '' });
     });
     (d.extras || []).forEach(function (x) {
