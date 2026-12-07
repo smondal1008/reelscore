@@ -4316,6 +4316,15 @@
   // Admin's choice per title (settings/<page>banner images: thumb / banner), else the thumbnail when YouTube has it in HD.
   function heroArt(m, v) {
     var ctx = S.heroCtx, imgs = (ctx === 'movies' ? S.movImages : ctx === 'tvshows' ? S.tvImages : null) || {};
+    if (!ctx || ctx === 'home') {
+      // Home banner: Admin's choice per slide (settings/home images: auto / thumb / banner). Auto shows the new video's own
+      // thumbnail while its "New trailer" tag is active (HD only), else the movie banner.
+      var hp = (S.homeImages || {})[m.id] || 'auto', nw = heroNews(m), hv = null;
+      if (hp === 'thumb') hv = (nw && nw.vid && nw.vid.yt ? nw.vid : null) || v;
+      else if (hp === 'auto' && nw && nw.kind === 'trailer' && nw.vid && nw.vid.thumb && nw.vid.thumbHd) hv = nw.vid;
+      if (hv && hv.yt) return 'background-image:url("' + (hv.thumb || 'https://i.ytimg.com/vi/' + hv.yt + '/hqdefault.jpg').replace(/"/g, '%22') + '");background-position:center';
+      return art(m, 'banner', 1920);
+    }
     if (ctx && ctx !== 'home' && v && v.yt) {
       var pick = imgs[m.id] || 'auto', th = v.thumb || 'https://i.ytimg.com/vi/' + v.yt + '/hqdefault.jpg', hasBanner = !!safeUrl(m.data.bannerUrl);
       if (pick === 'thumb' || (pick === 'auto' && ((v.thumb && v.thumbHd) || !hasBanner)))
@@ -8551,6 +8560,7 @@
     db.doc('settings/home').onSnapshot(function (snap) {
       var d = snap.exists ? snap.data() : {};
       S.featured = Array.isArray(d.featured) ? d.featured.filter(function (x) { return typeof x === 'string'; }) : [];
+      S.homeImages = d.images && typeof d.images === 'object' ? d.images : {};
       S.slide = 0; render();
     }, function () {});
     db.doc('settings/moviesbanner').onSnapshot(function (snap) {

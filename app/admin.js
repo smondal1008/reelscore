@@ -25,7 +25,7 @@ window.ReelAdmin = function (env) {
   var filter = 'All', missF = [], fieldF = [], query = '', langF = '', yearF = '', genreF = '', seoF = '', starF = '', statusF = 'published', typeF = '', seoVotes = null, sortKey = 'release', sortDir = 'desc', pageNo = 1, PAGE = 50;
   var pendingSwitch = null; // unused since titles open on their own page
   var page = 'titles', wantSlug = null, go = function (u) { location.href = u; };
-  var featuredMode = false, featured = [], featLoaded = false, featWriting = false;
+  var featuredMode = false, featured = [], featImages = {}, featLoaded = false, featWriting = false;
   var popularMode = false, popOrder = [], popLoaded = false, popWriting = false, popDragging = false, popVerdicts = null, popShowAll = false;
   var peopleMode = false, people = {}, peopleQ = '', peopleMissingOnly = false, peopleFilters = {}, peoplePage = 1, PEOPLE_PAGE = 50, dupCache = { sig: null, map: {} };
   function personKey(name) { return (name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); }
@@ -2205,10 +2205,12 @@ window.ReelAdmin = function (env) {
     ]);
   }
   function isFeatured(id) { return featured.indexOf(id) !== -1; }
-  function writeFeatured(next, msg) {
+  function writeFeatured(next, msg, imgs) {
     if (featWriting) { setStatus('Still saving the banner, try again in a moment.'); return; }
-    featWriting = true; featured = next; renderFeatCount(); if (featuredMode) renderFeatured(); else renderEditor();
-    db.doc('settings/home').set({ featured: next, updatedAt: new Date().toISOString() }).then(function () {
+    featWriting = true; featured = next; if (imgs) featImages = imgs;
+    var keep = {}; next.forEach(function (id) { if (featImages[id]) keep[id] = featImages[id]; }); featImages = keep;
+    renderFeatCount(); if (featuredMode) renderFeatured(); else renderEditor();
+    db.doc('settings/home').set({ featured: next, images: featImages, updatedAt: new Date().toISOString() }).then(function () {
       featWriting = false; setStatus(msg || 'Home banner saved');
     }).catch(function () { featWriting = false; setStatus('Couldn’t save the home banner. Try again.'); });
   }
@@ -2246,6 +2248,13 @@ window.ReelAdmin = function (env) {
         h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, [
           h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move ' + d.title + ' up', text: '↑', disabled: i === 0 || !canWrite, on: { click: function () { var n = featured.slice(); var j = n.indexOf(m.id); n.splice(j, 1); n.splice(j - 1, 0, m.id); writeFeatured(n, 'Order saved'); } } }),
           h('button', { type: 'button', class: 'btn small', 'aria-label': 'Move ' + d.title + ' down', text: '↓', disabled: i === items.length - 1 || !canWrite, on: { click: function () { var n = featured.slice(); var j = n.indexOf(m.id); n.splice(j, 1); n.splice(j + 1, 0, m.id); writeFeatured(n, 'Order saved'); } } }),
+          (function () {
+            var cur = featImages[m.id] || 'auto', pid = 'hfpic' + i;
+            var ps = h('select', { class: 'in', id: pid, style: 'height:34px;padding:4px 10px;width:auto', disabled: !canWrite, title: 'Picture shown behind this banner slide. Auto shows the new trailer’s thumbnail while its “New trailer” tag is active.' },
+              [['auto', 'Picture: auto'], ['thumb', 'Video thumbnail'], ['banner', 'Banner image']].map(function (o) { return h('option', { value: o[0], text: o[1], selected: o[0] === cur }); }));
+            ps.addEventListener('change', function () { var im = Object.assign({}, featImages); if (ps.value === 'auto') delete im[m.id]; else im[m.id] = ps.value; writeFeatured(featured.slice(), 'Picture saved', im); });
+            return h('span', {}, [h('label', { class: 'sr', for: pid, text: 'Picture for ' + d.title }), ps]);
+          })(),
           h('button', { type: 'button', class: 'btn small', 'aria-expanded': String(featNoteOpen === m.id), text: d.bannerNote ? 'Edit note' : 'Add note', disabled: !canWrite, on: { click: function () { featNoteOpen = featNoteOpen === m.id ? '' : m.id; renderFeatured(); var f = $('bnText'); if (f) f.focus(); } } }),
           h('a', { class: 'btn small', href: titleHref(m), text: 'Edit title' }),
           h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { toggleFeatured(m.id); } } })
@@ -5674,6 +5683,7 @@ window.ReelAdmin = function (env) {
     if (featWriting) return;
     var d = snap.exists ? snap.data() : {};
     featured = Array.isArray(d.featured) ? d.featured.filter(function (x) { return typeof x === 'string'; }) : [];
+    featImages = d.images && typeof d.images === 'object' ? d.images : {};
     featLoaded = true; renderFeatCount();
     if (featuredMode) renderFeatured(); else if (page === 'title' && !dirty) renderEditor();
   }, function () {});
