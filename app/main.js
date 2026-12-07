@@ -1090,6 +1090,8 @@
     raf = requestAnimationFrame(function () { raf = null; S.pending = false; fillNavCity(); draw(); fillNames(); });
   }
   setTimeout(function () { try { setupNotifications(); } catch (e) {} }, 0);
+  // "Copy link" button in a built story page (before the app redraws it): copies the address in data-copy.
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-copy]'); if (b) { trk('share', { content_type: 'news', method: 'copy_link', placement: 'built' }); copyText(b.getAttribute('data-copy'), 'Link copied'); } });
   // Phones: a slim header (logo, search, account, menu). The menu opens the page links, and the City picker
   // move into it while the screen is phone-sized (the same elements, so everything that fills or reads them still works).
   (function () {
@@ -2935,7 +2937,7 @@
     var cut = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10);
     var picks = [], pins = rowPins('trailers'); // pinned films show even when older than the 6-month window
     S.movies.forEach(function (m) {
-      if (isTv(m) || (!all && pins.indexOf(m.id) === -1 && (m.data.releaseDate || '') < cut)) return;
+      if (isTv(m) || (!all && pins.indexOf(m.id) === -1 && m.data.releaseDate && m.data.releaseDate < cut)) return; // no release date yet = upcoming: its trailers and songs show
       var it = vidItems(m), k = -1;
       // The "All trailers" page lists every trailer, teaser, promo and glimpse of a film; the home row keeps one per film.
       // The home row shows the film's newest video by YouTube upload date (not the first one saved), and every one uploaded in the
@@ -2992,13 +2994,14 @@
   function songPicks(all) {
     var cut = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10), picks = [], pins = rowPins('songs');
     S.movies.forEach(function (m) {
-      if (isTv(m) || (!all && pins.indexOf(m.id) === -1 && (m.data.releaseDate || '') < cut)) return;
+      if (isTv(m) || (!all && pins.indexOf(m.id) === -1 && m.data.releaseDate && m.data.releaseDate < cut)) return; // no release date yet = upcoming: its trailers and songs show
       var ss = vidItems(m).filter(function (x) { return x.cat === 'songs' && (x.yt || x.clip); });
-      (all ? ss : ss.slice(0, 3)).forEach(function (x) { picks.push({ m: m, x: x }); });
+      // The home row keeps a film's three newest songs (by YouTube upload date), not the first three saved.
+      if (!all) ss = ss.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return String(b.x.pub || '').localeCompare(String(a.x.pub || '')) || a.i - b.i; }).slice(0, 3).map(function (o) { return o.x; });
+      ss.forEach(function (x) { picks.push({ m: m, x: x }); });
     });
-    // Newest first by when the song came out: its YouTube upload date or the film's release, whichever is earlier
-    // (labels often upload old film songs years later, and new songs come out before the film).
-    var when = function (p) { var r = /^\d{4}/.test(p.m.data.releaseDate || '') ? String(p.m.data.releaseDate) : '', u = p.x.pub; return u && r ? (u < r ? u : r) : u || r; };
+    // Newest first: the song's YouTube upload date when known, else the film's release date.
+    var when = function (p) { return p.x.pub || (/^\d{4}/.test(p.m.data.releaseDate || '') ? String(p.m.data.releaseDate) : ''); };
     picks.forEach(function (p, i) { p._w = when(p); p._i = i; });
     picks.sort(function (a, b) { return b._w.localeCompare(a._w) || a._i - b._i; });
     return pinPicks(picks, pins);
@@ -3022,7 +3025,7 @@
   function interviewPicks(all) {
     var cut = new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10), picks = [];
     S.movies.forEach(function (m) {
-      if (isTv(m) || m.data.published === false || (!all && (m.data.releaseDate || '') < cut)) return;
+      if (isTv(m) || m.data.published === false || (!all && m.data.releaseDate && m.data.releaseDate < cut)) return;
       var its = vidItems(m).filter(function (x) { return x.cat === 'interviews' && x.yt; });
       if (!its.length) return;
       its.forEach(function (x, i) { picks.push({ m: m, x: x, _i: i }); });
@@ -3209,6 +3212,8 @@
       wa: '<path d="M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-1 .8c-1-.4-1.9-1.3-2.3-2.3l.8-1-1-2z"/>',
       x: '<path d="M4 4l16 16M20 4L4 20"/>',
       fb: '<path d="M14.5 21v-8h2.7l.5-3.2h-3.2V7.8c0-.9.4-1.6 1.7-1.6h1.6V3.4c-.3 0-1.3-.2-2.4-.2-2.5 0-4.1 1.5-4.1 4.2v2.4H8.5V13h2.8v8z"/>',
+      tg: '<path d="M21 4L3 11l6 2.2L11 20l3.2-4.6L19 19z"/><path d="M9 13.2L21 4"/>',
+      more: '<circle cx="6" cy="12" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 11l8-4M8 13l8 4"/>',
       ln: '', link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>' };
     function ic(label, href, method, inner, text) {
       var a = h('a', { class: 'lse-shb', href: href, target: '_blank', rel: 'noopener', 'aria-label': label + ': share this ' + what, on: { click: function () { track(method); } } });
@@ -3217,19 +3222,23 @@
     }
     var copy = h('button', { type: 'button', class: 'lse-shb lse-shc', 'aria-label': 'Copy link', on: { click: function () { track('copy_link'); copyText(full, 'Link copied'); } } });
     copy.innerHTML = SV + P.link + '</svg>Copy link';
+    var more = h('button', { type: 'button', class: 'lse-shb', 'aria-label': 'More: share this ' + what, on: { click: function () { track('native'); try { navigator.share({ title: p.title, text: p.title, url: full }).catch(function () {}); } catch (e) {} } } });
+    more.innerHTML = SV + P.more + '</svg>';
     return h('div', { class: 'nwshare nwshare-' + where + ' lse-sh2', role: 'group', 'aria-label': 'Share this ' + what }, [
       h('span', { class: 'nwshare-l', text: 'Share' }),
       ic('WhatsApp', 'https://wa.me/?text=' + enc(p.title + ' ' + full), 'whatsapp', P.wa),
       ic('X', 'https://twitter.com/intent/tweet?text=' + enc(p.title) + '&url=' + enc(full), 'x', P.x),
       ic('Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(full), 'facebook', P.fb),
       ic('LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + enc(full), 'linkedin', '', 'in'),
+      p.kind === 'list' ? null : ic('Telegram', 'https://t.me/share/url?url=' + enc(full) + '&text=' + enc(p.title), 'telegram', P.tg),
+      p.kind !== 'list' && navigator.share ? more : null,
       copy]);
   }
   function newsShare(p, what, where) {
     var full = location.origin + newsUrl(p), enc = encodeURIComponent;
     function track(method) { trk('share', { content_type: 'news', item_id: p.slug, method: method, placement: where }); }
     function link(label, href, method) { return h('a', { class: 'btn small', href: href, target: '_blank', rel: 'noopener', 'aria-label': label + ': share this ' + what, text: label, on: { click: function () { track(method); } } }); }
-    if (p.kind === 'list') return newsShareIcons(p, what, where, full, enc, track);
+    return newsShareIcons(p, what, where, full, enc, track);
     var kids = [h('span', { class: 'nwshare-l', text: 'Share' }),
       h('button', { type: 'button', class: 'btn small', text: 'Copy link', on: { click: function () { track('copy_link'); copyText(full, 'Link copied'); } } }),
       link('WhatsApp', 'https://wa.me/?text=' + enc(p.title + ' ' + full), 'whatsapp'),
@@ -3335,7 +3344,8 @@
       return h('article', { class: 'nwc' }, [
         h('a', { class: 'nwc-a', href: newsUrl(p) }, [img(p, 640, 360),
           h('span', { class: 'nwc-b' }, [h('span', { class: 'nm' }, [tag(p), h('span', { class: 'note', text: newsDate(p) })]), h('span', { class: 'nt', text: p.title }), p.summary ? h('span', { class: 'nwc-s', text: p.summary }) : null])]),
-        ts.length ? h('div', { class: 'nwc-f' }, ts.map(function (m) { return h('a', { class: 'chip', href: movieUrl(m), text: m.data.title }); })) : null
+        ts.length ? h('div', { class: 'nwc-f' }, ts.map(function (m) { return h('a', { class: 'chip', href: movieUrl(m), text: m.data.title }); })) : null,
+        newsShare(p, 'story', 'hub')
       ]);
     }
     function draw() {
@@ -3352,7 +3362,7 @@
         var others = res.filter(function (x) { return x !== pinL; }), pinned = others.filter(function (x) { return x.featured === 'latest'; }).slice(0, 5);
         var side3 = pinned.concat(others.filter(function (x) { return pinned.indexOf(x) === -1; }).slice(0, 5 - pinned.length));
         side3.sort(function (a, b) { return String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')); });
-        root.appendChild(h('div', { class: 'nwtop' }, [lead(pinL), side3.length ? h('div', { class: 'nwlat' }, [h('h2', { class: 'nwh2', text: 'Latest' })].concat(side3.map(side))) : null]));
+        root.appendChild(h('div', { class: 'nwtop' }, [h('div', { class: 'nwleadw' }, [lead(pinL), newsShare(pinL, 'story', 'hub')]), side3.length ? h('div', { class: 'nwlat' }, [h('h2', { class: 'nwh2', text: 'Latest' })].concat(side3.map(side))) : null]));
         rest = others.filter(function (x) { return side3.indexOf(x) === -1; });
       }
       if (rest.length || filtered) {

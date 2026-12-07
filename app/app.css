@@ -2554,6 +2554,11 @@ body.pz-open { overflow: hidden; }
   .lse-shb.lse-shc { width: auto; padding: 0 14px 0 12px; border-radius: 18px; gap: 8px; font-size: 13px; }
   .lse-shb.lse-shc svg { width: 16px; height: 16px; }
 }
+.nwshare.nwshare-hub.lse-sh2 { flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding-bottom: 0; border-bottom: 0; }
+.nwshare-hub.lse-sh2 .nwshare-l { display: none; }
+.nwc .nwshare.nwshare-hub.lse-sh2 { margin: 0; padding: 0 18px 16px; }
+.nwc .nwshare.nwshare-hub.lse-sh2:nth-child(2) { margin-top: auto; }
+.nwc-f { padding-bottom: 10px; }
 
 /* 404 page */
 .nf4 { padding-top: 20px; padding-bottom: 40px; }
