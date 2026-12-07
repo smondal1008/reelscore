@@ -243,7 +243,25 @@
   function inList(id) { return S.mine.watchlist.indexOf(id) !== -1; }
   function following(uid) { return S.mine.following.indexOf(uid) !== -1; }
 
+  // Every title's verdict counts, built once per change of S.verdicts (a record is replaced, never edited in place) instead
+  // of walking every user for every title: lists, cards and Tonight call score() thousands of times per draw.
+  var scoreIdx = null;
+  function scoreIndex() {
+    var root = S.verdicts, ks = Object.keys(root), c = scoreIdx, ok = c && c.root === root && c.ks.length === ks.length;
+    if (ok) for (var i = 0; i < ks.length; i++) if (c.ks[i] !== ks[i] || c.recs[i] !== root[ks[i]]) { ok = false; break; }
+    if (ok) return c;
+    var by = {}, recs = ks.map(function (u) { return root[u]; });
+    ks.forEach(function (uid, i) {
+      var v = (recs[i] && recs[i].v) || {};
+      Object.keys(v).forEach(function (mid) { var x = v[mid]; if (x !== 'a' && x !== 'b' && x !== 'c') return; var e = by[mid] || (by[mid] = { a: 0, b: 0, c: 0, r: [] }); e[x]++; e.r.push(uid); });
+    });
+    return (scoreIdx = { root: root, ks: ks, recs: recs, by: by });
+  }
   function score(mid, onlyUids) {
+    if (!onlyUids) {
+      var e = scoreIndex().by[mid], t = e ? e.a + e.b + e.c : 0;
+      return { tot: t, n: { a: e ? e.a : 0, b: e ? e.b : 0, c: e ? e.c : 0 }, pct: t ? Math.round(100 * (e.a + e.b) / t) : null, raters: e ? e.r.slice() : [] };
+    }
     var n = { a: 0, b: 0, c: 0 }, raters = [];
     Object.keys(S.verdicts).forEach(function (uid) {
       if (onlyUids && onlyUids.indexOf(uid) === -1) return;
@@ -1597,7 +1615,17 @@
   // "Movies or TV shows?" only applies at home (cinemas show films). TV shows have no "How much time?": episodes are short.
   function tnKind(t) { return t.where === 'out' ? 'any' : t.kind || 'any'; }
   function tnTime(t) { return tnKind(t) === 'tv' ? 'any' : t.time; }
+  // The pool is asked for several times per draw (the 3 cards, "Show 3 more", empty slots): reuse it while nothing it depends on changed.
+  var tnMemo = null;
   function tnPool(t) {
+    var tm0 = tasteModel(), sig = [t.where, t.time, t.era, t.kind, t.mood, t.langs.join(','), t.pins.join(','), t.seen.join(','), t.gone.join(','), myApps().join(','), tnNope().concat(tnSkipped()).join(','), S.movies.length, (S.mine.watchlist || []).join(',')].join('|');
+    var ix = scoreIndex();
+    if (tnMemo && tnMemo.sig === sig && tnMemo.tm === tm0 && tnMemo.ix === ix && tnMemo.mv === S.movies && tnMemo.day === today()) return tnMemo.out;
+    var out0 = tnPoolBuild(t);
+    tnMemo = { sig: sig, tm: tm0, ix: ix, mv: S.movies, day: today(), out: out0 };
+    return out0;
+  }
+  function tnPoolBuild(t) {
     var apps = myApps(), mood = TN_MOODS.filter(function (x) { return x[0] === t.mood; })[0], tm = tasteModel(), nope = tnNope().concat(tnSkipped());
     var out = [];
     S.movies.forEach(function (m) {
@@ -2180,6 +2208,7 @@
     // elements, and building them all at once kept phones busy just after the hero appeared.
     // Every row by its key; Admin › Home page › Categories sets their order and hides rows (homeLayout).
     var HOME_ROWS = {
+      'tonight': function () { return tonightSection(); },
       'watchlist': function () { return lazySection(function () { return mine.length ? rowSection('My Watchlist', mine, { max: HOME_MAX, wlVerdict: true, upRowOnly: true }, h('span', { class: 'sub' }, [h('a', { href: '/my-list', text: 'See all' })])) : null; }, 0); },
       'trailers': function () { return lazySection(function () { return trailerSection(); }, 2); },
       'week': function () { return lazySection(function () { var l = newThisWeek(); return l.length >= 4 ? rowSection('New this week', l, { max: HOME_MAX, ottNew: true, seen3: true }, h('span', { class: 'sub', text: 'Out in cinemas and new on streaming' })) : null; }, 'week'); },
@@ -2208,7 +2237,7 @@
       'catchup': function () { return lazySection(function () { return rowSection('Catch up on 2025–26 releases', homeSection('Older releases').filter(function (m) { return (m.data.releaseDate || '') >= '2025' && nowPlayingOf(m.data) !== 'out'; }).sort(function (a, b) { return (b.data.releaseDate || '').localeCompare(a.data.releaseDate || ''); }).slice(0, 30), { stream: true, seen3: true }, h('span', { class: 'sub' }, [h('a', { href: '/browse/movies', text: 'Browse all' })])); }, 13); },
       'languages': function () { return lazySection(function () { return langSection(); }, 14); }
     };
-    var lay = homeLayout(), rows = [tonightSection()];
+    var lay = homeLayout(), rows = [];
     lay.order.forEach(function (k) {
       if (lay.hidden[k]) return;
       if (HOME_ROWS[k]) rows.push(HOME_ROWS[k]());
@@ -2221,7 +2250,7 @@
   // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
   // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
   // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
-  var HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  var HOME_DEFAULT = ['tonight', 'watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
   function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
   // New this week: films that opened in cinemas, and films that landed on a streaming service, in the last 7 days
   // (10 if a week is thin), newest first. A film counts on whichever of the two dates falls in the window.
@@ -2255,7 +2284,7 @@
     });
     var known = function (k) { return HOME_DEFAULT.indexOf(k) !== -1 || !!cats[k]; }, order = [];
     (Array.isArray(d.order) ? d.order : []).forEach(function (k) { if (typeof k === 'string' && known(k) && order.indexOf(k) === -1) order.push(k); });
-    HOME_DEFAULT.forEach(function (k, i) { if (order.indexOf(k) !== -1) return; var p = order.indexOf(HOME_DEFAULT[i - 1]); if (i && p !== -1) order.splice(p + 1, 0, k); else order.push(k); });
+    HOME_DEFAULT.forEach(function (k, i) { if (order.indexOf(k) !== -1) return; var p = order.indexOf(HOME_DEFAULT[i - 1]); if (i && p !== -1) order.splice(p + 1, 0, k); else if (!i) order.unshift(k); else order.push(k); });
     Object.keys(cats).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
     var hidden = {}; (Array.isArray(d.hidden) ? d.hidden : []).forEach(function (k) { if (typeof k === 'string') hidden[k] = 1; });
     return { order: order, hidden: hidden, cats: cats, bySlug: bySlug };

@@ -1385,6 +1385,7 @@ window.ReelAdmin = function (env) {
   // shown as a home row and on its own page, /category/<slug>, with its titles in the order set here.
   // [key, name on the site, kind, pin key (Pin titles card below), what it is]
   var HOME_BUILTIN = [
+    ['tonight', 'What should I watch?', 'personal', '', 'Three picks for tonight, from the visitor’s mood, apps and taste'],
     ['watchlist', 'My Watchlist', 'personal', '', 'The visitor’s own watchlist'],
     ['trailers', 'New trailers', 'auto', 'trailers', ''],
     ['week', 'New this week', 'auto', '', 'Films out in cinemas or new on streaming in the last 7 days'],
@@ -1423,7 +1424,7 @@ window.ReelAdmin = function (env) {
     });
     var known = function (k) { return !!builtin(k) || (k.slice(0, 2) === 'c:' && !!cats[k.slice(2)]); }, order = [];
     (Array.isArray(d.order) ? d.order : []).forEach(function (k) { if (typeof k === 'string' && known(k) && order.indexOf(k) === -1) order.push(k); });
-    HOME_BUILTIN.map(function (b) { return b[0]; }).forEach(function (k, i, all) { if (order.indexOf(k) !== -1) return; var p = order.indexOf(all[i - 1]); if (i && p !== -1) order.splice(p + 1, 0, k); else order.push(k); });
+    HOME_BUILTIN.map(function (b) { return b[0]; }).forEach(function (k, i, all) { if (order.indexOf(k) !== -1) return; var p = order.indexOf(all[i - 1]); if (i && p !== -1) order.splice(p + 1, 0, k); else if (!i) order.unshift(k); else order.push(k); });
     Object.keys(cats).map(function (id) { return 'c:' + id; }).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
     var hidden = (Array.isArray(d.hidden) ? d.hidden : []).filter(function (k, i, a) { return typeof k === 'string' && known(k) && a.indexOf(k) === i; });
     return { order: order, hidden: hidden, cats: cats };

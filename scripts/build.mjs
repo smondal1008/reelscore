@@ -327,7 +327,7 @@ function pinFirst(list, ids) {
 
 // The home page's row order, hidden rows and the admin's own categories (settings/layout, Admin › Home page › Categories).
 // Same rules as app/main.js cleanLayout: built-in rows keep their keys, a category is 'c:<id>' and gets a page at /category/<slug>.
-const HOME_DEFAULT = ['watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+const HOME_DEFAULT = ['tonight', 'watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
 const catSlug = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 function cleanLayout(d) {
   d = d || {};
@@ -341,7 +341,7 @@ function cleanLayout(d) {
   }
   const known = k => HOME_DEFAULT.includes(k) || (k.startsWith('c:') && cats[k.slice(2)]), order = [];
   (Array.isArray(d.order) ? d.order : []).forEach(k => { if (typeof k === 'string' && known(k) && !order.includes(k)) order.push(k); });
-  HOME_DEFAULT.forEach((k, i) => { if (order.includes(k)) return; const p = order.indexOf(HOME_DEFAULT[i - 1]); if (i && p !== -1) order.splice(p + 1, 0, k); else order.push(k); });
+  HOME_DEFAULT.forEach((k, i) => { if (order.includes(k)) return; const p = order.indexOf(HOME_DEFAULT[i - 1]); if (i && p !== -1) order.splice(p + 1, 0, k); else if (!i) order.unshift(k); else order.push(k); });
   Object.keys(cats).map(id => 'c:' + id).forEach(k => { if (!order.includes(k)) order.push(k); });
   return { order, hidden: (Array.isArray(d.hidden) ? d.hidden : []).filter(k => typeof k === 'string' && known(k)), cats };
 }
