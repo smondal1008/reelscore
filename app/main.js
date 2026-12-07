@@ -4218,7 +4218,7 @@
       }
     }
     var hero = h('section', { class: 'fh' + (S.heroCtx && S.heroCtx !== 'home' ? ' tvh' : '') + (playing ? ' playing' : '') + (playing && yt ? ' yt' : ''), style: heroArt(m, yt), 'aria-roledescription': 'carousel', 'aria-label': 'Featured: ' + d.title,
-      on: { mouseenter: function () { S.heroPause = true; }, mouseleave: function () { S.heroPause = false; }, focusin: function () { S.heroPause = true; }, focusout: function () { S.heroPause = false; } } }, [
+      on: { click: function (e) { if (playing || window.innerWidth <= 900 || (e.target.closest && e.target.closest('a,button,iframe,video,select,input,.fdots,.chipsr'))) return; var sel = window.getSelection && window.getSelection(); if (sel && String(sel).length) return; go(movieUrl(m)); }, mouseenter: function () { S.heroPause = true; }, mouseleave: function () { S.heroPause = false; }, focusin: function () { S.heroPause = true; }, focusout: function () { S.heroPause = false; } } }, [
       video,
       h('div', { class: 'scrim' }),
       playing ? h('button', { type: 'button', class: 'vclose', 'aria-label': 'Close trailer', text: '×', on: { click: stopTrailer } }) : null,

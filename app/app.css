@@ -144,6 +144,7 @@
   .nav a.lnk[aria-current="page"] { background: rgba(244,241,234,.14); color: var(--text); border-bottom: 0; font-weight: 600; }
   .fh { position: relative; margin: 8px 40px 0; border-radius: 22px; overflow: hidden; aspect-ratio: 2.2 / 1; min-height: 480px; max-height: 760px; background-color: #1a1418; background-size: cover; background-position: center right; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
   .fh .scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,8,10,.92) 0%, rgba(10,8,10,.72) 28%, rgba(10,8,10,.25) 55%, rgba(10,8,10,0) 72%), linear-gradient(to top, rgba(10,8,10,.75) 0%, rgba(10,8,10,0) 40%); }
+  @media (min-width: 901px) { .fh:not(.playing) { cursor: pointer; } }
   .fh .fb { position: absolute; left: 0; bottom: 0; width: min(620px, 92%); padding: 0 0 56px 64px; display: flex; flex-direction: column; gap: 18px; }
   .fh .logo { margin: 0; font-family: Anton, "Anton Fallback", Impact, sans-serif; font-weight: 400; font-size: clamp(44px, 6.4vw, 104px); line-height: .95; letter-spacing: 1px; color: #F3EBDD; text-shadow: 0 4px 24px rgba(0,0,0,.55); }
   /* Long titles step down so they stay inside the banner; the synopsis keeps to three lines. */
