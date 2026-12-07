@@ -2916,7 +2916,7 @@
       } } }, [
         h('span', { class: 'th' }, [th, tag, h('span', { class: 'pb', 'aria-hidden': 'true', text: '▶' })]),
         h('span', { class: 'tt', text: d.title }),
-        h('span', { class: 'note', text: [langOf(d), rel ? (isOtt(m) ? 'On ' + (d.platform || 'OTT') : 'Out now') : 'Releases ' + fmtDate(d.releaseDate)].filter(Boolean).join(' · ') })
+        h('span', { class: 'note', text: [vidLang(d, p.x), rel ? (isOtt(m) ? 'On ' + (d.platform || 'OTT') : 'Out now') : 'Releases ' + fmtDate(d.releaseDate)].filter(Boolean).join(' · ') })
       ]),
       home ? vidRow(m, p.x) : h('a', { class: 'btn small tdet', href: movieUrl(m), 'aria-label': 'View details for ' + d.title, text: 'View details' })
     ]);
@@ -2956,7 +2956,7 @@
     } } }, [
       h('span', { class: 'th' }, [th, h('span', { class: 'kb', text: String(p.x.kind).toUpperCase() }), h('span', { class: 'pb', 'aria-hidden': 'true', text: '▶' })]),
       h('span', { class: 'tt', text: p.x.title }),
-      h('span', { class: 'note', text: [d.title, langOf(d)].filter(Boolean).join(' · ') }),
+      h('span', { class: 'note', text: [d.title, vidLang(d, p.x)].filter(Boolean).join(' · ') }),
       p.x.yt ? h('span', { class: 'note vviews', 'data-yt': p.x.yt }) : null
     ]);
     return home ? h('div', { class: 'tcard' }, [a, vidRow(m, p.x)]) : a;
@@ -3781,13 +3781,13 @@
     w.appendChild(bar);
     if (!S.loaded) { head.appendChild(h('p', { class: 'note', style: 'margin:0', text: 'Loading…' })); return; }
     var all = P.picks(true), langs = {};
-    all.forEach(function (p) { var l = langOf(p.m.data); if (l) langs[l] = 1; });
+    all.forEach(function (p) { var l = vidLang(p.m.data, p.x); if (l) langs[l] = 1; });
     // Search: by song or video name, the film, singers and the film's cast and director; every word has to match.
     var fold = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
     var hay = function (p) { var d = p.m.data; return fold([p.x.title, p.x.kind, p.x.artists, d.title, d.director, (d.cast || []).slice(0, 8).map(function (c) { return c.name; }).join(' ')].join(' ')); };
     var filtered = function () {
       var words = fold(S.vids.q).split(/\s+/).filter(Boolean);
-      var out = all.filter(function (p) { return (!S.vids.lang || langOf(p.m.data) === S.vids.lang) && (!S.vids.kind || S.param !== 'trailers' || heroVidLabel(p.x) === S.vids.kind) && (!words.length || (function (t) { return words.every(function (wd) { return t.indexOf(wd) !== -1; }); })(hay(p))); });
+      var out = all.filter(function (p) { return (!S.vids.lang || vidLang(p.m.data, p.x) === S.vids.lang) && (!S.vids.kind || S.param !== 'trailers' || heroVidLabel(p.x) === S.vids.kind) && (!words.length || (function (t) { return words.every(function (wd) { return t.indexOf(wd) !== -1; }); })(hay(p))); });
       // Most viewed: YouTube views, highest first; songs without a count keep their place after the counted ones.
       if (S.vids.sort === 'views' && S.views) {
         var vw = function (p) { var n = S.views[p.x.yt]; return typeof n === 'number' ? n : -1; };
@@ -5110,7 +5110,7 @@
       var u = safeUrl(x.url), id = ytId(u);
       // The catalogue leaves out a thumbnail that is the video's standard HD still (thumbHd set): rebuilt here from the id.
       var tu = x.thumbUrl || (x.thumbHd && id ? 'https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg' : '');
-      out.push({ title: x.title || x.kind || 'Video', kind: x.kind || 'Video', url: u, yt: id, cat: vidCat(x.kind), pub: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '', thumb: id && safeUrl(tu) && tu.indexOf('/vi/' + id + '/') !== -1 ? tu : '', thumbHd: !!x.thumbHd,
+      out.push({ title: x.title || x.kind || 'Video', kind: x.kind || 'Video', lang: String(x.lang || '').trim().slice(0, 30), url: u, yt: id, cat: vidCat(x.kind), pub: /^\d{4}-\d{2}-\d{2}/.test(x.publishedAt || '') ? x.publishedAt.slice(0, 10) : '', thumb: id && safeUrl(tu) && tu.indexOf('/vi/' + id + '/') !== -1 ? tu : '', thumbHd: !!x.thumbHd,
         artists: String(x.artists || '').trim().slice(0, 120), dur: /^\d{1,2}(:\d{2}){1,2}$/.test(String(x.dur || '').trim()) ? String(x.dur).trim() : '' });
     });
     // Announcements and trailer breakdowns (Admin > their own card) come after, so the indexes above stay the same.
@@ -5198,7 +5198,7 @@
     w.appendChild(h('div', { class: 'vhead' }, [
       h('div', { style: 'min-width:0' }, [
         h('h1', { class: 'display', text: videoName(m, cur) }),
-        h('p', { class: 'note', text: [cur.seg === 'song' ? kindName + ' from ' + d.title : kindName, langOf(d), tv ? (d.platform || 'TV series') : (released(m) ? y : d.releaseDate ? 'Releases ' + fmtDate(d.releaseDate) : y)].filter(Boolean).join(' · ') })
+        h('p', { class: 'note', text: [cur.seg === 'song' ? kindName + ' from ' + d.title : kindName, vidLang(d, cur), tv ? (d.platform || 'TV series') : (released(m) ? y : d.releaseDate ? 'Releases ' + fmtDate(d.releaseDate) : y)].filter(Boolean).join(' · ') })
       ]),
       h('div', { class: 'vacts' }, [
         h('button', { type: 'button', class: 'btn primary', text: navigator.share ? 'Share' : 'Copy link', on: { click: function () { shareVideo(m, cur, here); } } }),
@@ -6363,6 +6363,8 @@
   // A title is under genre g: a top genre in any way, a finer genre when tagged with it (Browse links from search use these).
   function genreHas(d, g) { return GEN.has ? GEN.has(d.genre, g) : genreTags(d).indexOf(g) !== -1; }
   function langOf(d) { return ((d.languages || '').split(/[,;]/)[0] || '').trim(); }
+  // A trailer, teaser or song can be in another language than the film's first one (a dubbed or Telugu trailer of a Tamil film): the video's own Language (Admin) wins.
+  function vidLang(d, x) { return (x && x.lang) || langOf(d); }
   // "Streaming on" filter: where a title streams, by service. TV channels count under the service that streams them now.
   var OTTS = [['netflix', 'Netflix', /netflix/i], ['prime-video', 'Prime Video', /prime video|amazon prime/i],
     ['jiohotstar', 'JioHotstar', /hotstar|jiocinema|voot|star ?plus|star bharat|star vijay|colors|\bmtv\b|disney|asianet|nickelodeon/i],
