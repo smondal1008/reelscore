@@ -2574,3 +2574,5 @@ body.pz-open { overflow: hidden; }
 
 /* Banners: allow horizontal swipe to change slide while vertical drags still scroll */
 .fh{touch-action:pan-y}
+/* Card rows: cards share one height and the last row of each card (buttons / verdict icons) sits at the bottom, so a card with an extra "Watch in theatres" pill doesn't push its buttons out of line with its neighbours */
+.rowx > .pc > :last-child { margin-top: auto; }
