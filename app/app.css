@@ -163,7 +163,7 @@
   .fh .meta i { width: 5px; height: 5px; border-radius: 50%; background: #8E8899; display: inline-block; }
   .fh .meta .cert { font-weight: 500; color: #D9D5DF; }
   .fh .syn { margin: 0; font-size: 19px; line-height: 1.5; color: #EDE8F0; text-shadow: 0 2px 10px rgba(0,0,0,.5); }
-  .fh .btns { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; }
+  .fh .btns { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; width: max-content; max-width: calc(100vw - 180px); }
   .pill { display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 30px; border-radius: 28px; font-size: 19px; font-weight: 700; text-decoration: none; border: 0; cursor: pointer; }
   .pill.play { background: #fff; color: #0B0A0F; }
   .pill.play:hover { background: #e6e6e6; }
@@ -199,6 +199,7 @@
     .fh { aspect-ratio: auto; min-height: 560px; margin: 8px 16px 0; background-position: 70% center; }
     .fh .scrim { background: linear-gradient(to top, rgba(10,8,10,.95) 0%, rgba(10,8,10,.7) 45%, rgba(10,8,10,.1) 80%); }
     .fh .fb { padding: 0 22px 64px; width: 100%; }
+    .fh .btns { width: auto; max-width: none; }
     .fh .chipsr { top: 14px; left: 14px; right: 14px; bottom: auto; justify-content: flex-start; max-width: none; gap: 8px; }
     .fh .hc { gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 13px; }
     .fh .hc svg { width: 15px; height: 15px; }
