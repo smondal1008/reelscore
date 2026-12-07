@@ -131,6 +131,11 @@
   function langsOf(d) { return window.MNF_LANGS.all(d); }
   function origLangs(d) { return window.MNF_LANGS.orig(d); }
   function dubLangs(d) { return window.MNF_LANGS.parse(d).dubbed; }
+  // A dubbed language links to its /<language>-dubbed-movies page when 10+ films are dubbed into it (as scripts/build.mjs), else to the filtered Browse view.
+  function dubHref(n) {
+    if (!S._dubN || S._dubN.n !== S.movies.length) { var c = {}; S.movies.forEach(function (m) { if (!isTv(m)) dubLangs(m.data).forEach(function (l) { c[l] = (c[l] || 0) + 1; }); }); S._dubN = { n: S.movies.length, c: c }; }
+    return S._dubN.c[n] >= 10 ? '/' + n.toLowerCase().replace(/[^a-z]+/g, '') + '-dubbed-movies' : browseHref({ status: 'All', lang: n }, 1);
+  }
   function langTag(d) { return window.MNF_LANGS.label(d); }
   var $ = function (id) { return document.getElementById(id); };
   function h(tag, attrs, kids) {
@@ -804,6 +809,8 @@
   // Language landing pages (same paths as scripts/build.mjs): /hindi-movies, /hindi-movies-2026, /hindi-movies-in-theatres,
   // /new-hindi-movies-on-ott, /upcoming-hindi-movies, /hindi-web-series. They open the Browse view with those filters.
   function parseLanding(path) {
+    var dm = path.match(/^\/([a-z]+)-dubbed-movies$/);
+    if (dm) { var DL = dm[1].charAt(0).toUpperCase() + dm[1].slice(1); return { path: path, lang: DL, dub: true, status: 'All', kind: 'movies', h1: DL + ' dubbed movies', title: DL + ' Dubbed Movies – Reviews, Verdicts & Where to Watch' }; }
     var m = path.match(/^\/(?:(upcoming|new)-)?([a-z]+)-(movies|web-series)(?:-(\d{4}|in-theatres|on-ott))?$/);
     if (!m) return null;
     var pre = m[1] || '', ls = m[2], kind = m[3], suf = m[4] || '';
@@ -6332,7 +6339,7 @@
       'Written by': function (v) { return names(v, personIfKnown); }, 'Produced by': function (v) { return names(v, personIfKnown); }, 'Starring': function (v) { return names(v, personIfKnown); },
       'Cinematography': function (v) { return names(v, personIfKnown); }, 'Edited by': function (v) { return names(v, personIfKnown); }, 'Music by': function (v) { return names(v, personIfKnown); },
       'Languages': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
-      'Dubbed in': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
+      'Dubbed in': function (v) { return names(v, function (n) { return dubHref(n); }, /\s*[,;]\s*/); },
       'Language': function (v) { return names(v, function (n) { return browseHref({ status: 'All', lang: n }, 1); }, /\s*[,;]\s*/); },
       'Genre': function (v) { return genreNodes(v); }
     };
@@ -6853,6 +6860,7 @@
     function pass(m, skip) {
       var d = m.data;
       if (LP && LP.kind === 'movies' && isTv(m)) return false;
+      if (LP && LP.dub && dubLangs(d).indexOf(LP.lang) === -1) return false; // /<language>-dubbed-movies: dubbed into it, not made in it
       if (skip !== 'status' && B.status !== 'All' && (B.status === 'All movies' ? isTv(m) : d.section !== B.status)) return false;
       if (skip !== 'status' && B.status === 'Coming soon' && soonTba(m)) return false; // TBA titles stay off Browse > Coming soon
       if (skip !== 'lang' && langs.length && !langsOf(d).some(function (x) { return langs.indexOf(x) !== -1; })) return false;

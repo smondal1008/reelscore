@@ -767,6 +767,10 @@ async function main() {
   const filmLang = {}, filmLangGood = {};
   movies.forEach(m => { if (isTv(m.data)) return; const good = !thinT(Object.assign({ __id: m.id }, m.data)); LG.orig(m.data).forEach(l => { if (!/^[A-Za-z]+$/.test(l)) return; filmLang[l] = (filmLang[l] || 0) + 1; if (good) filmLangGood[l] = (filmLangGood[l] || 0) + 1; }); });
   const langHref = l => filmLang[l] >= 5 && filmLangGood[l] >= 3 ? '/' + l.toLowerCase() + '-movies' : '/browse?lang=' + encodeURIComponent(l);
+  // /<language>-dubbed-movies: only for a language with 10+ films dubbed into it (3+ with substance puts it in Google, as for the language pages).
+  const DUB_MIN = 10, filmDub = {}, filmDubGood = {};
+  movies.forEach(m => { if (isTv(m.data)) return; const good = !thinT(Object.assign({ __id: m.id }, m.data)); LG.parse(m.data).dubbed.forEach(l => { if (!/^[A-Za-z]+$/.test(l)) return; filmDub[l] = (filmDub[l] || 0) + 1; if (good) filmDubGood[l] = (filmDubGood[l] || 0) + 1; }); });
+  const dubHref = l => filmDub[l] >= DUB_MIN ? '/' + l.toLowerCase() + '-dubbed-movies' : '/browse?lang=' + encodeURIComponent(l);
   // Genre text on a title page: top genres link to /genre/<slug> (when that page exists, i.e. some title has it), finer ones to
   // the Browse filter. Reads js/genres.js itself because the genre pages are built after the title pages.
   let _gx = null;
@@ -869,7 +873,7 @@ async function main() {
     const description = String(d.seoDescription || '').trim() || clip(verdict + where + (d.synopsis ? d.synopsis + ' ' + (d.synopsis.length < 80 ? auto : '') : auto), 158);
 
     const metaLine = [tv ? tvYears(d) : (d.releaseDate ? fmtDate(d.releaseDate) : ''), d.languages ? '\u0000' : '', LG.parse(d).dubbed.length ? '\u0002' : '', d.genre ? '\u0001' : '', d.runtime, d.certificate, d.platform ? 'on ' + d.platform : ''].filter(Boolean)
-      .map(x => x === '\u0000' ? langLinks(LG.orig(d).join(', ')) : x === '\u0002' ? 'Also dubbed in ' + LG.parse(d).dubbed.map(l => '<a href="/browse?lang=' + encodeURIComponent(l) + '">' + esc(l) + '</a>').join(', ') : x === '\u0001' ? genreTextLinks(d.genre) : esc(x)).join(' · ');
+      .map(x => x === '\u0000' ? langLinks(LG.orig(d).join(', ')) : x === '\u0002' ? 'Also dubbed in ' + LG.parse(d).dubbed.map(l => '<a href="' + dubHref(l) + '">' + esc(l) + '</a>').join(', ') : x === '\u0001' ? genreTextLinks(d.genre) : esc(x)).join(' · ');
     const section = tv ? ['TV shows', '/browse/tv-shows'] : ['Movies', '/browse'];
     let body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › ' + esc(d.title) + '</nav>';
     body += '<div class="pr-top">' + (poster ? '<img class="pr-poster" src="' + esc(poster) + '" alt="' + esc(d.title) + ' poster" width="200" height="300" fetchpriority="high">'
@@ -1416,6 +1420,16 @@ async function main() {
       if (series.length >= 5) add(l, { path: '/' + s + '-web-series', list: series.slice().sort(newest), h1: l + ' web series and TV shows', title: l + ' Web Series & TV Shows – Reviews & Where to Watch',
         intro: series.length + ' ' + l + ' web series and TV shows, newest first, with where to watch them and audience verdicts.' });
     });
+    // Dubbed pages: films dubbed into a language (not made in it), for a language with DUB_MIN+ of them.
+    {
+      const dubBy = {};
+      movies.forEach(m => { if (isTv(m.data)) return; LG.parse(m.data).dubbed.forEach(l => { if (!/^[A-Za-z]+$/.test(l)) return; (dubBy[l] = dubBy[l] || []).push(m); }); });
+      Object.keys(dubBy).filter(l => dubBy[l].length >= DUB_MIN).sort((a, b) => dubBy[b].length - dubBy[a].length).forEach(l => {
+        const films = dubBy[l].slice().sort(newest);
+        add(l, { path: '/' + lslug(l) + '-dubbed-movies', list: films, h1: l + ' dubbed movies', title: l + ' Dubbed Movies – Reviews, Verdicts & Where to Watch',
+          intro: films.length + ' films dubbed in ' + l + ', newest first: which ones to watch, where they stream and what viewers think, with a verdict on each.' });
+      });
+    }
     // A page is kept out of Google while it links to fewer than 3 titles with substance (the rest are listed as plain
     // text); pages only link to language pages that are in Google.
     allPages.forEach(o => { o.lang = Object.keys(pagesFor).find(k => pagesFor[k].includes(o)); o.indexed = o.list.filter(m => !thinT(Object.assign({ __id: m.id }, m.data))).length >= 3; });
