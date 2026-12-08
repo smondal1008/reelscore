@@ -2455,6 +2455,16 @@ window.ReelAdmin = function (env) {
       need.forEach(function (v) { var id = ytIdOf(v.url); if (!asked[id]) return; if (all[id]) v.publishedAt = all[id]; v.ytCheckedAt = day; }); // a failed request leaves the row to try again
     });
   }
+  // A YouTube description cut down to a starting point for "About this interview": links, hashtags, timestamps, subscribe lines and
+  // credits blocks dropped, the first 2-3 sentences kept (up to ~300 characters). The editor rewrites it in their own words.
+  function ytDescClean(t) {
+    var lines = String(t || '').split(/\r?\n/).map(function (l) { return l.replace(/https?:\/\/\S+/g, '').replace(/(^|\s)[#@]\S+/g, ' ').replace(/\s+/g, ' ').trim(); })
+      .filter(function (l) { return l.length > 25 && !/^\(?\d{1,2}:\d{2}/.test(l) && !/subscribe|follow us|follow on|click the bell|turn on notifications|copyright|all rights|business enquir|for more|download|watch more|connect with|official (site|website|page)|credits?:|©/i.test(l); });
+    var txt = lines.join(' '), out = '', m = txt.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [];
+    for (var k = 0; k < m.length && out.length < 220; k++) out += m[k];
+    return out.trim().slice(0, 320);
+  }
+  function ytDesc(id) { return fetch('/api/ytdesc?id=' + encodeURIComponent(id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && typeof j.desc === 'string' ? j.desc : ''; }).catch(function () { return ''; }); }
   function ytPrefill(el, key, i, item, rows) {
     var last = ytIdOf(item.url), fresh = !String(item.url || '').trim();
     el.addEventListener('input', function () {
@@ -2476,6 +2486,12 @@ window.ReelAdmin = function (env) {
           if (set('title', cleanYtTitle(j.title))) filled.push('title');
           if (key === 'extras' && set('channel', j.channel)) filled.push('channel');
         }
+        // A cast interview: the video's own description becomes a draft of "About this interview" (when that box is empty), to be rewritten.
+        if (key === 'interviews' && !String(item.about || '').trim()) ytDesc(id).then(function (d) {
+          var c = ytDescClean(d); if (!c || ytIdOf(el.value) !== id || String(item.about || '').trim()) return;
+          item.about = c; var f = rows.querySelector('#interviews' + i + 'about'); if (f) f.value = c; touch();
+          setStatus('Drafted “About this interview” from the YouTube description. Rewrite it in your own words before saving.');
+        });
         if (filled.length) touch();
         setStatus((filled.length ? 'Filled the ' + (filled.length > 1 ? filled.slice(0, -1).join(', ') + ' and ' + filled[filled.length - 1] : filled[0]) + ' from YouTube' : 'Nothing to fill; your entries are kept') + '. On YouTube: “' + j.title + '” by ' + (j.channel || 'an unknown channel') + (key === 'videos' ? '. Trailers and songs must come from an official channel.' : '.'));
       });
@@ -4972,14 +4988,14 @@ window.ReelAdmin = function (env) {
             var save = function () { item.artists = chosen.join(', '); touch(); draw(); };
             var castNames = (draft.cast || []).map(function (cc) { return (cc.name || '').trim(); }).filter(function (n, k, a2) { return n && a2.indexOf(n) === k; });
             var dlId = key + i + 'whol', dl = h('datalist', { id: dlId }, castNames.filter(function (n) { return chosen.map(personKey).indexOf(personKey(n)) === -1; }).map(function (n) { return h('option', { value: n }); }));
-            var inp = h('input', { id: key + i + c.k, class: 'in', placeholder: castNames.length ? 'Pick from the cast, or type a name + Enter' : 'Type a name + Enter', disabled: !canWrite, autocomplete: 'off', list: dlId });
+            var inp = h('input', { id: key + i + c.k, class: 'in', placeholder: chosen.length ? 'Add another: pick from the cast, or type a name and press Enter' : 'Who’s in it: pick from the cast, or type a name and press Enter', disabled: !canWrite, autocomplete: 'off', list: dlId });
             var addIt = function () { var nm = inp.value.trim(); if (!nm) return; if (chosen.map(personKey).indexOf(personKey(nm)) === -1) chosen.push(nm); save(); };
             inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addIt(); } });
             inp.addEventListener('change', addIt);
-            var chips = h('span', { class: 'whochips' }, chosen.map(function (n, k) {
+            var bar = h('div', { class: 'whobar' }, chosen.map(function (n, k) {
               return h('span', { class: 'whochip' }, [n, h('button', { type: 'button', class: 'x', 'aria-label': 'Remove ' + n, disabled: !canWrite, text: '×', on: { click: function () { chosen.splice(k, 1); save(); } } })]);
-            }));
-            return h('span', { style: 'min-width:0' }, [lab, chips, inp, dl]);
+            }).concat([inp]));
+            return h('span', { style: 'min-width:0' }, [lab, bar, dl]);
           } else if (c.langs) {
             // This video's language: the film's own languages (original, then dubbed); blank means its main one.
             var vl = langsOfDraft(draft), vall = vl[0].concat(vl[1]);

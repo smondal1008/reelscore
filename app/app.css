@@ -2614,8 +2614,6 @@ body.pz-open { overflow: hidden; }
 .ivwho.ivcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
 .ivwho.ivcols .ivp .iva { width: 36px; height: 36px; font-size: 12px; }
 .ivwho.ivcols .ivp .ivn b { font-size: 14px; }
-.ivlong:not(.ivopen) .ivwho.ivcols .ivp:nth-child(n+9) { display: none; }
-.ivbox .ivmore { margin-top: 14px; }
 @media (max-width: 860px) { .ivwho.ivcols { grid-template-columns: minmax(0, 1fr); } }
 
 .ivbox.ivabout { margin-top: 20px; }

@@ -5353,12 +5353,12 @@
     // Side column of an interview page: who is in it (photo, name, role), the film at a glance, and our own words about it.
     if (iv) {
       var who = String(x.artists || '').split(/\s*(?:,|&|\band\b)\s*/).map(function (n) { return n.trim(); }).filter(Boolean);
-      if (who.length) side.appendChild(h('section', { class: 'ivbox' + (who.length > 6 ? ' ivlong' : '') }, [h('h2', { text: 'Who’s in it' + (who.length > 6 ? ' (' + who.length + ')' : '') }), h('div', { class: 'ivwho' + (who.length > 6 ? ' ivcols' : ''), id: 'ivwho' }, who.map(function (n, k) {
+      if (who.length) side.appendChild(h('section', { class: 'ivbox' }, [h('h2', { text: 'Who’s in it' + (who.length > 6 ? ' (' + who.length + ')' : '') }), h('div', { class: 'ivwho' + (who.length > 6 ? ' ivcols' : ''), id: 'ivwho' }, who.map(function (n, k) {
         var cm = (d.cast || []).filter(function (c) { return c && personSlug(c.name) === personSlug(n); })[0], ph = personPhotoUrl(n, 96), rl = cm ? (charOf(cm) ? 'as ' + charOf(cm) : String(cm.role || '').trim()) : '';
         return h('a', { class: 'ivp', href: personUrl(n) }, [
           ph ? h('img', { class: 'iva', src: ph, alt: '', width: 44, height: 44, loading: 'lazy' }) : h('span', { class: 'iva', 'aria-hidden': 'true', text: n.split(/\s+/).map(function (t) { return t.charAt(0); }).slice(0, 2).join('').toUpperCase() }),
           h('span', { class: 'ivn' }, [h('b', { text: n }), rl ? h('small', { text: rl }) : null])]);
-      })), who.length > 8 ? h('button', { type: 'button', class: 'btn small ivmore', 'aria-expanded': 'false', text: 'Show all ' + who.length, on: { click: function (e) { var box = e.currentTarget.parentNode, on = box.classList.toggle('ivopen'); e.currentTarget.setAttribute('aria-expanded', String(on)); e.currentTarget.textContent = on ? 'Show fewer' : 'Show all ' + who.length; } } }) : null]));
+      })), null]));
       var glance = [['Film', h('a', { href: movieUrl(m), text: d.title })], [released(m) ? 'Released' : 'Releases', d.releaseDate ? fmtDate(d.releaseDate, true) : ''], ['Directed by', String(d.director || '').trim()], ['Language', vidLang(d, x)], ['Length', x.dur], ['Uploaded', x.pub ? fmtDate(x.pub, true) : '']].filter(function (r) { return r[1]; });
       side.appendChild(h('section', { class: 'ivbox' }, [h('h2', { text: 'At a glance' }), h('dl', { class: 'ivdl' }, glance.reduce(function (a, r) { a.push(h('dt', { text: r[0] }), h('dd', {}, [r[1]])); return a; }, []))]));
       if (x.talk || x.about) host.appendChild(h('section', { class: 'ivbox ivabout' }, [h('h2', { text: 'About this interview' }), x.talk ? h('p', { text: x.talk }) : null, x.about ? h('p', { text: x.about }) : null]));
