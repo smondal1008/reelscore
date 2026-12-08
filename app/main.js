@@ -6658,17 +6658,100 @@
     document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); x.focus();
   }
   // Photo viewer for a person's gallery: arrows, swipe-free buttons, Esc, credit line, watermark.
-  function openPhotoViewer(list, i, name) {
-    var prev = document.activeElement, box, idx = i;
-    function close() { if (!box) return; document.removeEventListener('keydown', onKey); box.remove(); box = null; document.body.classList.remove('pz-open'); if (prev && prev.focus) prev.focus(); }
+  // Photo viewer (Photos tab and Overview preview): a dimmed overlay with the photo at its own shape, a thumbnail strip, the credit over the
+  // photo, a share button, swipe between photos on touch screens, ← → keys and arrows on desktop, and zoom: pinch (up to 5x), double-tap or
+  // double-click (1x and 2.5x), mouse wheel, then drag to move around. While zoomed, the caption, strip and credit step aside.
+  function openPhotoViewer(list, i, name, slug) {
+    var prev = document.activeElement, box, idx = i, s = 1, tx = 0, ty = 0, pts = {}, g = null, lastTap = 0, lastX = 0, lastY = 0, tt = 0, n = list.length, MAXZ = 5;
+    var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+    function close() { if (!box) return; document.removeEventListener('keydown', onKey); window.removeEventListener('resize', classify); box.remove(); box = null; document.body.classList.remove('pz-open'); if (prev && prev.focus) prev.focus(); }
     function onKey(e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }
-    var img = h('img', { alt: name + ' photo', draggable: 'false' }), cap = h('div', { class: 'pv-cap' });
-    function show() { var q = list[idx]; img.src = cld(q.url, 1400); cap.textContent = (q.credit ? 'Photo: ' + q.credit + ' · ' : '') + (idx + 1) + ' of ' + list.length; }
-    function go(d) { idx = (idx + d + list.length) % list.length; show(); }
+    var img = h('img', { alt: name + ' photo', draggable: 'false' }), credit = h('span', { class: 'pvcred' }), count = h('div', { class: 'pvcount' }), zl = h('span', { class: 'pv-zl', 'aria-live': 'polite' });
+    var frame = h('div', { class: 'pvf' }, [img, credit, h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })]);
+    var strip = h('div', { class: 'pvstrip', role: 'tablist', 'aria-label': 'All photos' }), ths = [];
+    list.forEach(function (q, k) {
+      var t = h('button', { type: 'button', class: 'pvthumb', 'aria-label': 'Photo ' + (k + 1), on: { click: function (e) { e.stopPropagation(); if (k !== idx) { idx = k; reset(); show(); } } } }, [h('img', { src: cld(q.url, 120), alt: '', loading: 'lazy', draggable: 'false' })]);
+      ths.push(t); strip.appendChild(t);
+    });
+    var bar = h('div', { class: 'pvb' }, n > 1 ? [count, strip] : []);
+    var toastEl = h('span', { class: 'pv-toast', role: 'status', hidden: true });
+    function say(t) { toastEl.textContent = t; toastEl.hidden = false; clearTimeout(tt); tt = setTimeout(function () { if (toastEl) toastEl.hidden = true; }, 2400); }
+    function apply(anim) {
+      var w = frame.clientWidth, hh = frame.clientHeight;
+      if (s <= 1.001) { s = 1; tx = 0; ty = 0; } else { tx = clamp(tx, -w * (s - 1) / 2, w * (s - 1) / 2); ty = clamp(ty, -hh * (s - 1) / 2, hh * (s - 1) / 2); }
+      img.style.transition = anim ? 'transform .2s ease' : 'none';
+      img.style.transform = s === 1 ? '' : 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+      box.classList.toggle('zm', s > 1.02); zl.textContent = s > 1.02 ? s.toFixed(1) + '×' : '';
+    }
+    function reset() { s = 1; tx = 0; ty = 0; if (box) apply(false); }
+    function center() { var r = frame.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+    function zoomAt(ns, cx, cy, from) {
+      var c = center(), px = cx - c.x, py = cy - c.y, qx = (px - from.tx) / from.s, qy = (py - from.ty) / from.s;
+      s = clamp(ns, 1, MAXZ); tx = px - qx * s; ty = py - qy * s;
+    }
+    function classify() {
+      if (!box) return; var q = list[idx], nw = img.naturalWidth || q.w, nh = img.naturalHeight || q.h;
+      box.classList.toggle('tall', !!(nw && nh && nh / nw >= 1.5) || window.innerHeight < 560);
+    }
+    function show() {
+      var q = list[idx]; img.src = cld(q.url, 2000); classify();
+      credit.textContent = q.credit ? 'Photo: ' + q.credit : ''; credit.hidden = !q.credit;
+      count.textContent = (idx + 1) + ' of ' + n;
+      ths.forEach(function (t, k) { t.classList.toggle('on', k === idx); t.setAttribute('aria-current', k === idx ? 'true' : 'false'); });
+      var cur = ths[idx]; if (cur && strip.scrollTo) strip.scrollTo({ left: cur.offsetLeft - strip.clientWidth / 2 + cur.offsetWidth / 2, behavior: 'smooth' });
+      var nx = list[(idx + 1) % n]; if (nx && n > 1) { var pre = new Image(); pre.src = cld(nx.url, 2000); }
+    }
+    function go(d) { if (n < 2) return; idx = (idx + d + n) % n; reset(); show(); }
+    img.addEventListener('load', classify);
+    var arr = function () { return Object.keys(pts).map(function (k) { return pts[k]; }); };
+    var dist = function (a) { return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; };
+    frame.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      try { frame.setPointerCapture(e.pointerId); } catch (_) {}
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var a = arr();
+      if (a.length === 2) g = { mode: 'pinch', d: dist(a), s0: s, tx0: tx, ty0: ty, m: { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 } };
+      else if (a.length === 1) g = { mode: 'one', x0: e.clientX, y0: e.clientY, tx0: tx, ty0: ty, moved: false };
+    });
+    frame.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId] || !g) return; pts[e.pointerId] = { x: e.clientX, y: e.clientY }; var a = arr();
+      if (g.mode === 'pinch' && a.length >= 2) { var m = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 }; zoomAt(g.s0 * dist(a) / g.d, g.m.x, g.m.y, { s: g.s0, tx: g.tx0, ty: g.ty0 }); var c = center(); tx += (m.x - g.m.x); ty += (m.y - g.m.y); void c; apply(false); }
+      else if (g.mode === 'one') {
+        var dx = e.clientX - g.x0, dy = e.clientY - g.y0; if (Math.abs(dx) + Math.abs(dy) > 6) g.moved = true;
+        if (s > 1) { tx = g.tx0 + dx; ty = g.ty0 + dy; apply(false); }
+        else if (g.moved && n > 1) { img.style.transition = 'none'; img.style.transform = 'translate(' + dx + 'px,0)'; }
+      }
+    });
+    function end(e, cancel) {
+      if (!pts[e.pointerId]) return; delete pts[e.pointerId]; var left = arr().length, gg = g;
+      if (left > 0) { g = null; return; }
+      g = null; if (!gg) return;
+      if (gg.mode === 'pinch') { if (s < 1.05) { s = 1; } apply(true); return; }
+      var dx = e.clientX - gg.x0, dy = e.clientY - gg.y0;
+      if (s === 1 && gg.moved) { if (!cancel && n > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { go(dx < 0 ? 1 : -1); } else apply(true); return; }
+      if (!gg.moved && !cancel) {
+        var now = Date.now();
+        if (now - lastTap < 320 && Math.hypot(e.clientX - lastX, e.clientY - lastY) < 30) { lastTap = 0; if (s > 1) { s = 1; } else { zoomAt(2.5, e.clientX, e.clientY, { s: 1, tx: 0, ty: 0 }); } apply(true); }
+        else { lastTap = now; lastX = e.clientX; lastY = e.clientY; }
+      }
+    }
+    frame.addEventListener('pointerup', function (e) { end(e, false); });
+    frame.addEventListener('pointercancel', function (e) { end(e, true); });
+    frame.addEventListener('wheel', function (e) {
+      e.preventDefault(); var f = e.deltaY < 0 ? 1.18 : 1 / 1.18; zoomAt(s * f, e.clientX, e.clientY, { s: s, tx: tx, ty: ty }); apply(false);
+    }, { passive: false });
     var x = h('button', { type: 'button', class: 'pz-x', 'aria-label': 'Close', text: '×', on: { click: function (e) { e.stopPropagation(); close(); } } });
-    var nav = list.length > 1 ? [h('button', { type: 'button', class: 'pv-nav l', 'aria-label': 'Previous photo', text: '‹', on: { click: function (e) { e.stopPropagation(); go(-1); } } }), h('button', { type: 'button', class: 'pv-nav r', 'aria-label': 'Next photo', text: '›', on: { click: function (e) { e.stopPropagation(); go(1); } } })] : [];
-    box = h('div', { class: 'pz pv', role: 'dialog', 'aria-modal': 'true', 'aria-label': name + ' photos', on: { click: close, contextmenu: function (e) { e.preventDefault(); } } }, [x].concat(nav, [h('div', { class: 'pz-img pz-ph' }, [img, h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })]), cap]));
-    show(); document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); x.focus();
+    var shareSvg = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+    var sh = h('button', { type: 'button', class: 'pz-x pv-sh', 'aria-label': 'Share this photo', on: { click: function (e) {
+      e.stopPropagation(); var q = list[idx], url = location.origin + '/person/' + (slug || S.param) + '?photo=' + encodeURIComponent(q.id || String(idx + 1));
+      if (navigator.share && window.matchMedia && matchMedia('(pointer:coarse)').matches) { navigator.share({ title: name + ' photos · MoodnFlix', url: url }).catch(function () {}); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { say('Link copied: opens this photo'); }, function () { say('Copy isn’t allowed here. Link: ' + url); });
+      else say('Link: ' + url);
+    } } }); sh.innerHTML = shareSvg;
+    var nav = n > 1 ? [h('button', { type: 'button', class: 'pv-nav l', 'aria-label': 'Previous photo', text: '‹', on: { click: function (e) { e.stopPropagation(); go(-1); } } }), h('button', { type: 'button', class: 'pv-nav r', 'aria-label': 'Next photo', text: '›', on: { click: function (e) { e.stopPropagation(); go(1); } } })] : [];
+    box = h('div', { class: 'pz pv', role: 'dialog', 'aria-modal': 'true', 'aria-label': name + ' photos', on: { click: function (e) { if (e.target.closest && e.target.closest('.pvf,.pvb,button')) return; close(); }, contextmenu: function (e) { e.preventDefault(); } } },
+      [x, sh, zl, toastEl].concat(nav, [h('div', { class: 'pvcol' }, [frame, bar])]));
+    show(); document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); window.addEventListener('resize', classify); x.focus();
   }
   function drawPerson() {
     var v = $('view-person');
@@ -6784,11 +6867,10 @@
     function quickFacts() {
       if (!qf.length) return null;
       var wiki = Object.keys(SF).some(function (k) { return String(SF[k] || '').trim(); });
-      var rows = qf.map(function (r, i) { return h('div', { class: 'pqr' + (i >= 4 && !PF.qfAll ? ' pq-x' : '') }, [h('dt', { text: r[0] }), h('dd', {}, factVal(r[1]))]); });
+      var rows = qf.map(function (r, i) { return h('div', { class: 'pqr' }, [h('dt', { text: r[0] }), h('dd', {}, factVal(r[1]))]); });
       return h('div', { class: 'pq' }, [
         h('h3', { class: 'pqh', text: 'Quick facts' }),
         h('dl', { class: 'pql' }, rows),
-        qf.length > 4 ? h('button', { type: 'button', class: 'linkbtn pq-more', 'aria-expanded': String(!!PF.qfAll), text: PF.qfAll ? 'Show fewer facts' : 'Show all ' + qf.length + ' facts', on: { click: function () { PF.qfAll = !PF.qfAll; drawSide(); } } }) : null,
         wiki ? h('p', { class: 'pqs', text: 'Source: Wikipedia (CC BY-SA) · reviewed by MoodnFlix' + (stored.factsUpdated ? ' · Updated ' + fmtDate(String(stored.factsUpdated).slice(0, 10), true) : '') }) : null
       ]);
     }
@@ -6997,7 +7079,7 @@
         h('div', { class: 'psech' }, [h('h2', { id: 'pph', text: 'Photos' }), teaser ? (more = h('a', { class: 'psecl', href: '#', text: 'See all ' + photos.length + ' →', on: { click: function (e) { e.preventDefault(); setView('photo'); } } })) : null]),
         (grid = h('div', { class: 'phg' + (teaser ? ' tz' : '') }, list.map(function (q, i) {
           var ar = q.w > 0 && q.h > 0 ? Math.max(.5, Math.min(2, q.w / q.h)) : .75;
-          return h('button', { type: 'button', class: 'phi', style: 'flex:' + ar + ' 1 ' + Math.round(ar * 170) + 'px', 'aria-label': 'Open photo ' + (i + 1) + ' of ' + photos.length, on: { click: function () { openPhotoViewer(photos, i, name); } } },
+          return h('button', { type: 'button', class: 'phi', style: 'flex:' + ar + ' 1 ' + Math.round(ar * 170) + 'px', 'aria-label': 'Open photo ' + (i + 1) + ' of ' + photos.length, on: { click: function () { openPhotoViewer(photos, i, name, slug); } } },
             [h('img', { src: cld(q.url, 480), alt: name + ' photo ' + (i + 1), loading: 'lazy', decoding: 'async' })]);
         }).concat([h('span', { class: 'phf', 'aria-hidden': 'true' })])))
       ]);
@@ -7044,6 +7126,13 @@
       }))));
     }
     drawTabs(); drawBody(); drawSide();
+    // A shared link (…/person/name?photo=<id or number>) opens the Photos tab with the viewer on that photo, once per visit.
+    var dpar = new URLSearchParams(location.search).get('photo');
+    if (dpar && photos.length && !PF.deep) {
+      PF.deep = true; var di = -1; photos.forEach(function (q, k) { if (di < 0 && q.id && q.id === dpar) di = k; });
+      if (di < 0 && /^\d+$/.test(dpar) && +dpar >= 1 && +dpar <= photos.length) di = +dpar - 1;
+      if (di >= 0) { setView('photo', true); setTimeout(function () { openPhotoViewer(photos, di, name, slug); }, 60); }
+    }
   }
 
   // ---------- people directory (/people) ----------
