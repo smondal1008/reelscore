@@ -2698,3 +2698,4 @@ body.pz-open { overflow: hidden; }
 .pkc:hover .pkt, .pkc:focus-visible .pkt { color: var(--accent); text-decoration: none; }
 .pkc:focus-visible { outline: none; }
 @media (prefers-reduced-motion: reduce) { .pkp, .pkc:hover .pkp { transition: none; transform: none; } }
+.pnb .cta, .pnb .cta:hover, .pnb .cta:focus-visible { text-decoration: none; }
