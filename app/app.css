@@ -2691,3 +2691,5 @@ body.pz-open { overflow: hidden; }
 .pwrap { padding-top: 4px; }
 .pp-body .pkf { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 760px) { .pp-body .pkf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.wrapx.pp-tabwrap { padding-bottom: 0; }
+.wrapx.pwrap { padding-top: 22px; }
