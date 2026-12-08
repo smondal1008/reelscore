@@ -171,7 +171,7 @@
     if (undo) el.appendChild(h('button', { type: 'button', class: 'toast-undo', text: 'Undo', on: { click: function () { clearTimeout(toast._t); el.hidden = true; undo(); } } }));
     el.hidden = false; toast._t = setTimeout(function () { el.hidden = true; }, undo ? 6000 : 2600);
   }
-  function safeUrl(u) { return (typeof u === 'string' && (/^\/_blob\//.test(u) || /^https:\/\//.test(u))) ? u : ''; }
+  function safeUrl(u) { if (typeof u === 'string' && /^http:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\//.test(u)) u = 'https://' + u.slice(7); return (typeof u === 'string' && (/^\/_blob\//.test(u) || /^https:\/\//.test(u))) ? u : ''; }
   function hash(s) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; }
   // Cloudinary serves the uploaded original unless the URL asks for a size. Ask for a modern format, automatic quality and
   // at most the width the slot needs (2x for sharp screens); never upscale. Other hosts are left alone.
@@ -2911,11 +2911,11 @@
     var lv = h('button', { type: 'button', class: 'qb lv', 'data-k': k, on: { click: function () { var b = lv; toggleLoved(m, x); if (isLoved(k)) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); setTimeout(function () { b.classList.remove('flash'); }, 1700); } } } }, [icon('flame', 18), tip('Fire!')]);
     var mv = h('a', { class: 'qb mv', href: movieUrl(m), 'aria-label': 'Go to ' + t }, [icon('film', 18), tip(isTv(m) ? 'Show' : 'Movie')]);
     var wl = h('button', { type: 'button', class: 'qb wl', 'data-id': m.id, on: { click: function () { toggleList(m.id); } } }, [icon('plus', 18), tip('Watchlist')]);
-    // Share: a link to this exact video's page (the phone's share sheet, or copied on desktop).
-    var sh = h('button', { type: 'button', class: 'qb sh', 'aria-label': 'Share ' + (song ? x.title : t + ' ' + String(x.kind || 'trailer').toLowerCase()), on: { click: function () {
+    // Copy link: this exact video's own page.
+    var sh = h('button', { type: 'button', class: 'qb sh', 'aria-label': 'Copy link to ' + (song ? x.title : t + ' ' + String(x.kind || 'trailer').toLowerCase()), on: { click: function () {
       var vp = x.yt ? videoPaths(m.data).filter(function (q) { return q.yt === x.yt; })[0] : null;
-      if (vp) shareVideo(m, vp, movieUrl(m) + vp.path); else shareVideo(m, { x: x, seg: song ? 'song' : 'trailer' }, movieUrl(m));
-    } } }, [icon('share', 18), tip('Share')]);
+      if (vp) copyVideoLink(m, movieUrl(m) + vp.path); else copyVideoLink(m, movieUrl(m));
+    } } }, [icon('link', 18), tip('Copy link')]);
     var row = h('div', { class: 'qv icons up vidq', role: 'group', 'aria-label': (song ? x.title : t + ' ' + String(x.kind || 'trailer').toLowerCase()) + ': your take' }, [lv, mv, wl, sh]);
     paintVidRow(row);
     return row;
@@ -3017,7 +3017,9 @@
       h('span', { class: 'th' }, [th, h('span', { class: 'kb', text: String(p.x.kind).toUpperCase() }), h('span', { class: 'pb', 'aria-hidden': 'true', text: '▶' })]),
       h('span', { class: 'tt', text: p.x.title }),
       h('span', { class: 'note', text: [d.title, vidLang(d, p.x)].filter(Boolean).join(' · ') }),
-      p.x.yt ? h('span', { class: 'note vviews', 'data-yt': p.x.yt }) : null
+      // Home row: bold views, then the YouTube upload date (views come in after /api/views answers).
+      p.x.yt ? (home ? h('span', { class: 'note vviews vhome', 'data-yt': p.x.yt, 'data-pub': /^\d{4}-\d{2}-\d{2}$/.test(p.x.pub || '') ? p.x.pub : '', text: /^\d{4}-\d{2}-\d{2}$/.test(p.x.pub || '') ? fmtDate(p.x.pub, true) : '' })
+        : h('span', { class: 'note vviews', 'data-yt': p.x.yt })) : null
     ]);
     return h('div', { class: 'tcard' }, [a, vidRow(m, p.x)]);
   }
@@ -3097,16 +3099,28 @@
     if (!S.views) return;
     Array.prototype.forEach.call(root.querySelectorAll('.vviews[data-yt]'), function (el) {
       var n = S.views[el.getAttribute('data-yt')];
+      if (el.classList.contains('vhome')) {
+        if (typeof n !== 'number' || el.getAttribute('data-done')) return;
+        el.setAttribute('data-done', '1');
+        var pub = el.getAttribute('data-pub') ? fmtDate(el.getAttribute('data-pub'), true) : '';
+        el.textContent = ''; el.appendChild(h('b', { text: fmtViews(n) })); if (pub) el.appendChild(document.createTextNode(' · ' + pub));
+        return;
+      }
       if (typeof n === 'number' && !el.textContent) el.textContent = fmtViews(n);
     });
   }
   function songSection() {
     var picks = songPicks(false).slice(0, 20);
     if (!picks.length) return null;
-    return h('section', { class: 'sect', 'aria-label': 'New songs' }, [
+    var sec = h('section', { class: 'sect', 'aria-label': 'New songs' }, [
       h('div', { class: 'sect-h' }, [h('h2', { text: 'New songs' }), showAll('/songs')]),
       h('div', { class: 'rowx' }, picks.map(function (p, i, a) { return songCard(p, i, a, true); }))
     ]);
+    // YouTube views under each card (the same /api/views the Songs page uses).
+    var ids = picks.map(function (p) { return p.x.yt; });
+    fillViews(sec);
+    loadViews(ids, ids, function () { if (sec.isConnected) fillViews(sec); });
+    return sec;
   }
 
   // ---------- /trailers and /songs: every trailer or video song, newest first, filterable by language ----------
@@ -3341,11 +3355,9 @@
         h('span', { class: 'nwst' }, [h('span', { class: 'nm' }, [tag(p), h('span', { class: 'note', text: newsDate(p) })]), h('span', { class: 'nt', text: p.title })])]);
     }
     function card(p) {
-      var ts = newsTitles(p).slice(0, 3);
       return h('article', { class: 'nwc' }, [
         h('a', { class: 'nwc-a', href: newsUrl(p) }, [img(p, 640, 360),
           h('span', { class: 'nwc-b' }, [h('span', { class: 'nm' }, [tag(p), h('span', { class: 'note', text: newsDate(p) })]), h('span', { class: 'nt', text: p.title }), p.summary ? h('span', { class: 'nwc-s', text: p.summary }) : null])]),
-        ts.length ? h('div', { class: 'nwc-f' }, ts.map(function (m) { return h('a', { class: 'chip', href: movieUrl(m), text: m.data.title }); })) : null,
         newsShare(p, 'story', 'hub')
       ]);
     }
@@ -5293,6 +5305,11 @@
     if (navigator.share) { try { navigator.share({ title: text, text: text, url: full }).catch(function () {}); return; } catch (e) {} }
     copyText(full, 'Link copied');
   }
+  // The copy-link icon on video rows: copies this video's own page (/song, /trailer, /interview), no share sheet.
+  function copyVideoLink(m, url) {
+    trk('share', { content_type: 'video', title_id: m.id, method: 'copy_link' });
+    copyText(location.origin + url, 'Link copied');
+  }
   function drawVideo() {
     var v = $('view-video');
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
@@ -5460,6 +5477,7 @@
     flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
     check: '<path d="M5 12l5 5 9-10"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
     flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
     film: '<rect x="3" y="9" width="18" height="11" rx="2"/><path class="clap" d="M3.5 8.5 19 4.4l.9 3.3L4.4 11.8z"/><path d="M8.5 5.9l2.2 3M13.6 4.6l2.2 3"/>',
@@ -6952,6 +6970,8 @@
       grid.innerHTML = ''; more.innerHTML = '';
       if (!list.length) { grid.appendChild(h('div', { class: 'empty', style: 'grid-column:1/-1', text: 'No one matches. Try another name or clear the filters.' })); return; }
       list.slice(from, from + PER).forEach(function (p) { grid.appendChild(personCard(p, P.now && cin[p.slug] ? cin[p.slug].film : '', 'ppc')); });
+      // The page scrollbar can appear once the cards are in, narrowing the grid by a column; if so, redo with the real count so the last row isn't left part-empty.
+      if (!P.redo) { var rc = 0; try { rc = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(function (x) { return x && x !== 'none'; }).length; } catch (e) {} if (rc && rc !== S.gridCols) { P.redo = true; try { fill(); } finally { P.redo = false; } return; } }
       if (pages > 1) {
         var pager = pagerNav(P.page, pages, function (n) { return '/people' + qs(n); }, function (n) {
           P.page = n; history.pushState(null, '', '/people' + qs(n)); fill(); top.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90);
@@ -8138,9 +8158,12 @@
       seed.movies.forEach(function (m) { if (m && m.id && m.data) base[m.id] = m.data; });
       if (seed.verdicts && !Object.keys(S.verdicts).length) S.verdicts = seed.verdicts;
       apply();
-      // The catalogue waits until the hero picture is in (the page's load event, or 3 s), so the two don't share the line.
+      // The catalogue is already on its way (low-priority preload behind the hero picture). It is asked for once the hero
+      // picture is in (or after 1.2 s, or the page's load), not only at load, so the rows come sooner.
       var started = false, go = function () { if (!started) { started = true; fetchCore(); } };
-      if (document.readyState === 'complete') go(); else { window.addEventListener('load', go); setTimeout(go, 3000); }
+      var himg = document.querySelector('.fh img, .fh .bg, #heroBox img');
+      if (document.readyState === 'complete' || (himg && himg.complete)) go();
+      else { window.addEventListener('load', go); setTimeout(go, 1200); if (himg) himg.addEventListener('load', go, { once: true }); }
     } else if (seed) {
       seeded = true; builtAt = seed.builtAt; S.partial = true; S.seedOnly = true; S.seedKind = 'title';
       seed.movies.forEach(function (m) { if (m && m.id && m.data) base[m.id] = m.data; });

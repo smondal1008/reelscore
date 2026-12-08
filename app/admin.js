@@ -2659,7 +2659,7 @@ window.ReelAdmin = function (env) {
       }).catch(function () { done('Its page reaches Google after the next deploy (the automatic rebuild didn’t start).'); });
     }, 1500);
   }
-  function safeUrl(u) { return (typeof u === 'string' && (/^\/_blob\//.test(u) || /^https:\/\//.test(u))) ? u : ''; }
+  function safeUrl(u) { if (typeof u === 'string' && /^http:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\//.test(u)) u = 'https://' + u.slice(7); return (typeof u === 'string' && (/^\/_blob\//.test(u) || /^https:\/\//.test(u))) ? u : ''; }
   // The article's own link-preview image (og:image), via /api/og. Resolves to '' when there is none or the site can't be reached.
   function ogImage(u) {
     return fetch('/api/og?url=' + encodeURIComponent(u)).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { return safeUrl(j.image) || ''; }).catch(function () { return ''; });
@@ -2723,6 +2723,95 @@ window.ReelAdmin = function (env) {
     var p = String(iso).slice(0, 10).split('-'); var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+p[1] - 1];
     return (+p[2]) + ' ' + m + ' ' + p[0];
   }
+  // ---------- Quick add: paste a YouTube link and/or some text, get a draft new title ----------
+  // /api/quickadd (admin only) reads the link's own details and drafts the fields from the pasted text, using only what the text
+  // states. The draft opens in the normal new-title form (unpublished, nothing saved) so every field is checked before Save.
+  var pendingDraft = null;
+  function openQuickAdd() {
+    var back = h('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px' });
+    var urlIn = h('input', { class: 'in', id: 'qa_url', placeholder: 'YouTube trailer link (optional)', autocomplete: 'off' });
+    var txtIn = h('textarea', { class: 'in', id: 'qa_text', rows: 7, placeholder: 'Paste anything about the title: a press note, the video description, cast names, release date, platform…' });
+    var msg = h('div', { class: 'err', hidden: true }), out = h('div', {});
+    var go = h('button', { type: 'button', class: 'btn primary', text: 'Draft it', on: { click: run } });
+    function close() { back.remove(); document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    function fail(t) { msg.hidden = false; msg.textContent = t; go.disabled = false; go.textContent = 'Draft it'; }
+    function run() {
+      var url = urlIn.value.trim(), text = txtIn.value.trim();
+      if (!url && !text) { fail('Paste a link, some text, or both.'); return; }
+      msg.hidden = true; out.innerHTML = ''; go.disabled = true; go.textContent = 'Reading…';
+      (window.reelIdToken ? window.reelIdToken() : Promise.resolve(null)).then(function (tok) {
+        if (!tok) throw new Error('Sign in again.');
+        return fetch('/api/quickadd', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+          body: JSON.stringify({ url: url, text: text, platforms: OTT_LIST, genres: GENRE_LIST.map(function (g) { return typeof g === 'string' ? g : g.name || g[0]; }), languages: LANG_LIST }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); });
+      }).then(function (x) {
+        if (!x.ok) { fail((x.j && x.j.error) || 'Quick add didn’t work. Try again.'); return; }
+        go.disabled = false; go.textContent = 'Draft again'; showDraft(x.j);
+      }).catch(function (e) { fail(e && e.message ? e.message : 'Quick add didn’t work. Try again.'); });
+    }
+    function showDraft(j) {
+      var d = j.draft || {}, v = j.video, notes = [];
+      out.innerHTML = '';
+      if (!d.title) { out.appendChild(h('div', { class: 'warn', text: 'No title found in that text. Add the title and try again.' })); return; }
+      var dup = movies.filter(function (m) { return personKey(m.data.title) === personKey(d.title) && (!d.year || !m.data.releaseDate || String(m.data.releaseDate).slice(0, 4) === d.year); })[0];
+      // Cast: each name is matched to the people already on the site. A near match is offered, never swapped silently.
+      var rows = (d.cast || []).map(function (c) {
+        var k = personKey(c.name), have = !!(people[k] || allPeople().some(function (p) { return p.key === k; }));
+        return { c: c, have: have, sim: have ? [] : similarPeople(c.name).slice(0, 3), use: c.name };
+      });
+      function line(label, val) { return val ? h('div', { class: 'note', style: 'color:var(--text)' }, [h('b', { text: label + ': ' }), String(val)]) : null; }
+      var castBox = h('div', {});
+      function drawCast() {
+        castBox.innerHTML = '';
+        rows.forEach(function (r) {
+          var tag = r.have ? h('span', { class: 'bostat ok', text: 'on the site' }) : r.use !== r.c.name ? h('span', { class: 'bostat ok', text: 'using “' + r.use + '”' }) : h('span', { class: 'bostat warn', text: 'new person' });
+          var kids = [h('b', { text: r.c.name }), r.c.character ? ' as ' + r.c.character : '', ' ', tag];
+          if (!r.have && r.use === r.c.name) r.sim.forEach(function (p) { kids.push(' ', h('button', { type: 'button', class: 'btn small', style: 'height:26px', text: 'Same as ' + p.name + '?', on: { click: function () { r.use = p.name; drawCast(); } } })); });
+          castBox.appendChild(h('div', { style: 'margin:3px 0' }, kids));
+        });
+        if (!rows.length) castBox.appendChild(h('div', { class: 'note', text: 'No cast found in the text.' }));
+      }
+      drawCast();
+      var open = h('button', { type: 'button', class: 'btn primary', text: 'Open in the editor', on: { click: function () {
+        var nd = blank();
+        nd.title = d.title; nd.languages = (d.languages || []).join(', '); nd.genre = (d.genre || []).join(', ');
+        ['releaseDate', 'runtime', 'certificate', 'director', 'writtenBy', 'producedBy', 'cinematography', 'editedBy', 'musicBy', 'productionCompanies', 'synopsis', 'hook'].forEach(function (k) { if (d[k]) nd[k] = d[k]; });
+        if (d.kind === 'TV show') nd.section = 'TV shows';
+        if (d.platform) nd.platform = d.platform;
+        if (d.release === 'streaming' && d.platform && d.kind !== 'TV show') { nd.nowPlaying = 'direct'; nd.section = npSection(nd); }
+        else if (d.release === 'theatres' && d.kind !== 'TV show') { nd.nowPlaying = 'theatres'; nd.section = npSection(nd); }
+        nd.country = 'India';
+        if (v) nd.videos = [{ kind: v.kind, title: v.title, url: v.url, dur: v.dur || '' }].map(function (x) { if (!x.dur) delete x.dur; return x; });
+        nd.cast = rows.map(function (r) { var e = { name: r.use, role: r.c.role || 'Actor' }; if (r.c.character) e.character = r.c.character; return e; });
+        pendingDraft = nd; close();
+        if (location.pathname === '/admin/titles/new') { currentId = null; }
+        history.pushState(null, '', '/admin/titles/new'); window.dispatchEvent(new PopStateEvent('popstate'));
+        setStatus('Draft loaded for “' + nd.title + '”. Check each field, then Save changes. It saves unpublished.');
+      } } });
+      if (dup) out.appendChild(h('div', { class: 'warn', text: '“' + (dup.data.title || dup.id) + '” is already on the site (' + (dup.data.published === false ? 'unpublished' : 'published') + '). Open it instead of adding a copy?' }, [' ', h('a', { class: 'btn small', href: titleHref(dup), text: 'Open it' })]));
+      out.appendChild(h('div', { class: 'card', style: 'margin:12px 0 0' }, [
+        h('h3', { text: d.title + (d.year ? ' (' + d.year + ')' : '') }),
+        line('Languages', (d.languages || []).join(', ')), line('Genre', (d.genre || []).join(', ')), line('Release', d.releaseDate), line('Platform', d.platform),
+        line('Director', d.director), line('Produced by', d.producedBy), line('Company', d.productionCompanies), line('Music', d.musicBy), line('Runtime', d.runtime), line('Certificate', d.certificate),
+        line('Story', d.synopsis), line('Video', v ? v.kind + ' · ' + v.title + (v.dur ? ' · ' + v.dur : '') : ''),
+        h('div', { style: 'margin-top:8px' }, [h('b', { text: 'Cast' }), castBox])
+      ]));
+      var un = (d.unsure || []).concat(j.usedYoutube || !v ? [] : ['YouTube details couldn’t be read, so the video length is blank.']);
+      if (un.length) out.appendChild(h('div', { class: 'warn', style: 'margin-top:8px', text: 'Check: ' + un.join(' · ') }));
+      out.appendChild(h('div', { class: 'note', style: 'margin-top:8px', text: 'Only what your text states is filled in. Poster, banner and anything missing stay blank for you to add. Nothing is saved until you press Save changes in the editor.' }));
+      out.appendChild(h('div', { style: 'margin-top:10px;display:flex;gap:8px;justify-content:flex-end' }, [open]));
+    }
+    var box = h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'qa_t', class: 'card', style: 'width:min(640px,100%);max-height:90vh;overflow:auto' }, [
+      h('div', { class: 'head' }, [h('h2', { id: 'qa_t', text: 'Quick add a title' }), h('button', { type: 'button', class: 'x', 'aria-label': 'Close', text: '×', on: { click: close } })]),
+      h('div', { class: 'field' }, [h('label', { class: 'l', for: 'qa_url', text: 'Video link' }), urlIn]),
+      h('div', { class: 'field' }, [h('label', { class: 'l', for: 'qa_text', text: 'About the title' }), txtIn]),
+      msg, h('div', { style: 'display:flex;gap:8px;justify-content:flex-end' }, [h('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: close } }), go]), out
+    ]);
+    back.appendChild(box); back.addEventListener('mousedown', function (e) { if (e.target === back) close(); });
+    document.addEventListener('keydown', esc); document.body.appendChild(back); urlIn.focus();
+  }
+
   function blank() {
     return { title: '', subtitle: '', section: 'Coming soon', platform: '', releaseDate: '', releaseNote: '', languages: '', genre: '',
       runtime: '', certificate: '', director: '', hook: '', synopsis: '', cast: [], videos: [], formats: '', posterId: '', posterUrl: '',
@@ -3337,7 +3426,7 @@ window.ReelAdmin = function (env) {
   }
   function resolveTitle() {
     if (page !== 'title' || !wantSlug) return;
-    if (wantSlug === 'new') { if (currentId !== '__new__') { currentId = '__new__'; draft = blank(); setDirty(true); } return; }
+    if (wantSlug === 'new') { if (currentId !== '__new__') { currentId = '__new__'; draft = pendingDraft || blank(); pendingDraft = null; setDirty(true); } return; }
     var m = findBySlug(wantSlug);
     if (m) {
       if (m.id !== currentId) select(m.id);
@@ -5814,6 +5903,7 @@ window.ReelAdmin = function (env) {
   $('seoSel').addEventListener('change', function (e) { loadSeoVotes(); setList(function () { seoF = e.target.value; pageNo = 1; }); });
   $('starSel').addEventListener('change', function (e) { setList(function () { starF = e.target.value; pageNo = 1; }); });
   $('typeSel').addEventListener('change', function (e) { setList(function () { typeF = e.target.value; pageNo = 1; }); });
+  if ($('quickBtn')) $('quickBtn').addEventListener('click', function () { if (canWrite) openQuickAdd(); });
   $('statusSel').addEventListener('change', function (e) { setList(function () { statusF = e.target.value; pageNo = 1; }); });
   $('sortSel').addEventListener('change', function (e) { var v = e.target.value.split(':'); setList(function () { sortKey = v[0]; sortDir = v[1]; pageNo = 1; }); });
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });

@@ -89,7 +89,8 @@ function movieSlug(m) {
   return /^\d{4}$/.test(y) ? base + '-' + y : base;
 }
 const movieUrl = m => (isTv(m.data) ? '/tv/' : '/movie/') + movieSlug(m);
-const safeUrl = u => (typeof u === 'string' && /^https:\/\//.test(u)) ? u : '';
+// A YouTube link saved as http:// is the same video: read it as https:// so the title's video still plays.
+const safeUrl = u => { if (typeof u === 'string' && /^http:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\//.test(u)) u = 'https://' + u.slice(7); return (typeof u === 'string' && /^https:\/\//.test(u)) ? u : ''; };
 const year = d => (d.releaseDate || '').slice(0, 4);
 function tvYears(d) { const a = year(d), b = String(d.endYear || '').trim(); if (!a) return b; return b ? (b === a ? a : a + '–' + b) : a + '–present'; }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -1894,7 +1895,10 @@ async function main() {
     let html = fs.readFileSync(f, 'utf8'), changed = false;
     for (const [from, to] of Object.entries(hashed)) { if (/^\/catalogue/.test(from)) continue; const a = '"' + from + '"'; if (html.includes(a)) { html = html.split(a).join('"' + to + '"'); changed = true; } }
     // Pages without a seed need the core catalogue first, so the browser starts fetching it while it reads the page.
-    const pre = html.includes('id="rs-seed"') ? '' : '\n<link rel="preload" href="' + hashed['/catalogue-core.json'] + '" as="fetch" crossorigin="anonymous">';
+    // The home page's seed only holds the hero titles, so its rows wait for the core too: it is preloaded at low priority,
+    // behind the hero picture, CSS and scripts, and the app picks it up as soon as the hero has drawn.
+    const homeSeed = html.includes('id="rs-seed" data-kind="home"') || /id="rs-seed"[^>]*data-kind="home"/.test(html);
+    const pre = html.includes('id="rs-seed"') && !homeSeed ? '' : '\n<link rel="preload" href="' + hashed['/catalogue-core.json'] + '" as="fetch" crossorigin="anonymous"' + (homeSeed ? ' fetchpriority="low"' : '') + '>';
     if (html.includes('<!--ft-->')) { html = html.split('<!--ft-->').join(footHtml); changed = true; }
     if (html.includes('<!--/seo-->')) { html = html.replace('<!--/seo-->', '<!--/seo-->\n<script defer src="' + catPtr + '"></script>' + pre); changed = true; }
     if (changed) fs.writeFileSync(f, html);
