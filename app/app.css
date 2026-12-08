@@ -2591,7 +2591,7 @@ body.pz-open { overflow: hidden; }
 .rowx > .pc > :last-child { margin-top: auto; }
 
 /* Cast interview page: player and title on the left, who's in it / at a glance / about on the right (stacked on phones). */
-.wrapx.vpage.vpage-iv { max-width: 1180px; }
+.wrapx.vpage.vpage-iv { max-width: 1320px; margin-left: auto; margin-right: auto; }
 .ivgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
 .ivside { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .ivbox { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
@@ -2609,3 +2609,13 @@ body.pz-open { overflow: hidden; }
 .vpage-iv .vacts { align-items: center; }
 @media (max-width: 860px) { .ivgrid { grid-template-columns: minmax(0, 1fr); gap: 22px; } }
 .vpage-iv .vacts .nwshare.nwshare-hub.lse-sh2 { margin: 0; padding: 0; }
+
+/* A long cast: two columns of compact entries, the first 8 shown until "Show all". */
+.ivwho.ivcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+.ivwho.ivcols .ivp .iva { width: 36px; height: 36px; font-size: 12px; }
+.ivwho.ivcols .ivp .ivn b { font-size: 14px; }
+.ivlong:not(.ivopen) .ivwho.ivcols .ivp:nth-child(n+9) { display: none; }
+.ivbox .ivmore { margin-top: 14px; }
+@media (max-width: 860px) { .ivwho.ivcols { grid-template-columns: minmax(0, 1fr); } }
+
+.ivbox.ivabout { margin-top: 20px; }

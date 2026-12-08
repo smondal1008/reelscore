@@ -5689,7 +5689,7 @@ window.ReelAdmin = function (env) {
     if (!body.hidePosters) delete body.hidePosters;
     if (!body.extras.length) delete body.extras;
     var prevStar = (movies.filter(function (m) { return m.id === currentId; })[0] || { data: {} }).data.bannerVideo || '';
-    var vsig = function (d) { return JSON.stringify([(d.videos || []).map(function (v) { return [v.title, v.kind, v.url]; }), (d.interviews || []).map(function (v) { return [v.title, v.url]; })]); }, prevSig = prev ? vsig(prev.data) : '';
+    var vsig = function (d) { return JSON.stringify([(d.videos || []).map(function (v) { return [v.title, v.kind, v.url]; }), (d.interviews || []).map(function (v) { return [v.title, v.url, v.artists, v.talk, v.about, v.dur, v.lang]; })]); }, prevSig = prev ? vsig(prev.data) : '';
     return fillDates(body.videos).then(function () { return fillDates(body.interviews || []); }).then(function () { return fillThumbs(body.videos); }).then(function () { return fillThumbs(body.extras || []); }).then(function () { return fillThumbs(body.interviews || []); }).then(function () { var k = ytKey(false); return k ? fillYt(body.videos, k).then(function () { return fillYt(body.extras || [], k); }).then(function () { return fillYt(body.interviews || [], k); }).catch(function () {}) : null; }).then(function () { return db.doc('movies/' + currentId).set(body); }).then(function () {
       saving = false; remoteChanged = false; draft = clone(body); setDirty(false); setStatus('Saved ' + body.title);
       // Video pages (/trailer, /song, /interview…) are pre-rendered at each build, so a new, removed or renamed video needs one for its
