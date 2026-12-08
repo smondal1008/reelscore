@@ -4965,6 +4965,21 @@ window.ReelAdmin = function (env) {
                 });
             if (el.classList.contains('cname')) lab = null;
             return h('span', { style: 'min-width:0' }, [lab, el]);
+          } else if (c.who) {
+            // Cast interview: pick who is in it from the film's own cast (or type someone else, e.g. a crew member). Kept as the
+            // comma-separated list the site already reads (item.artists).
+            var chosen = String(item.artists || '').split(/\s*,\s*/).map(function (n) { return n.trim(); }).filter(Boolean);
+            var save = function () { item.artists = chosen.join(', '); touch(); draw(); };
+            var castNames = (draft.cast || []).map(function (cc) { return (cc.name || '').trim(); }).filter(function (n, k, a2) { return n && a2.indexOf(n) === k; });
+            var dlId = key + i + 'whol', dl = h('datalist', { id: dlId }, castNames.filter(function (n) { return chosen.map(personKey).indexOf(personKey(n)) === -1; }).map(function (n) { return h('option', { value: n }); }));
+            var inp = h('input', { id: key + i + c.k, class: 'in', placeholder: castNames.length ? 'Pick from the cast, or type a name + Enter' : 'Type a name + Enter', disabled: !canWrite, autocomplete: 'off', list: dlId });
+            var addIt = function () { var nm = inp.value.trim(); if (!nm) return; if (chosen.map(personKey).indexOf(personKey(nm)) === -1) chosen.push(nm); save(); };
+            inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addIt(); } });
+            inp.addEventListener('change', addIt);
+            var chips = h('span', { class: 'whochips' }, chosen.map(function (n, k) {
+              return h('span', { class: 'whochip' }, [n, h('button', { type: 'button', class: 'x', 'aria-label': 'Remove ' + n, disabled: !canWrite, text: '×', on: { click: function () { chosen.splice(k, 1); save(); } } })]);
+            }));
+            return h('span', { style: 'min-width:0' }, [lab, chips, inp, dl]);
           } else if (c.langs) {
             // This video's language: the film's own languages (original, then dubbed); blank means its main one.
             var vl = langsOfDraft(draft), vall = vl[0].concat(vl[1]);
@@ -5380,7 +5395,7 @@ window.ReelAdmin = function (env) {
     ]));
 
     main.appendChild(listEditor('Trailers & songs', 'videos', [{ k: 'kind', label: 'Type', options: VIDEO_KINDS }, { k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Singers / people' }, { k: 'lang', label: 'Language', langs: true }, { k: 'dur', label: 'Length 3:45' }, { k: 'about', label: 'About this video: 2–3 spoiler-free lines (120+ characters puts the page in Google)' }], 'No videos yet. Add the YouTube link for each trailer or song.'));
-    main.appendChild(listEditor('Cast interviews', 'interviews', [{ k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Who’s in it' }, { k: 'lang', label: 'Language', langs: true }, { k: 'dur', label: 'Length 12:30' }], 'No interviews yet. Add the YouTube link for each cast or crew interview.'));
+    main.appendChild(listEditor('Cast interviews', 'interviews', [{ k: 'title', label: 'Title' }, { k: 'url', label: 'YouTube URL' }, { k: 'artists', label: 'Who’s in it', who: true }, { k: 'lang', label: 'Language', langs: true }, { k: 'dur', label: 'Length 12:30' }, { k: 'talk', label: 'What they talk about: one short line', ph: 'What they talk about: one short line, e.g. their first film together' }, { k: 'about', label: 'About this interview (optional). With the line before it, 120+ characters puts the page in Google', ph: 'About this interview (optional): 2–3 spoiler-free lines' }], 'No interviews yet. Add the YouTube link for each cast or crew interview.'));
     main.appendChild(listEditor('Posters', 'posters', [{ k: 'kind', label: 'Type', options: POSTER_KINDS }, { k: 'label', label: 'Label, e.g. Hindi poster' }, { k: 'url', label: 'Image URL' }, { k: 'credit', label: 'Credit, e.g. the studio' }, { k: 'permission', label: 'Permission', options: POSTER_PERMS }, { k: 'date', label: 'Released 2026-10-02' }], 'No posters yet. Upload official posters, or add an image link.'));
     (function () {
       var id = 'hidePostersCb', cb = h('input', { type: 'checkbox', id: id, checked: !!draft.hidePosters, disabled: !canWrite, style: 'width:20px;height:20px;accent-color:var(--accent);cursor:pointer' });
@@ -5674,8 +5689,12 @@ window.ReelAdmin = function (env) {
     if (!body.hidePosters) delete body.hidePosters;
     if (!body.extras.length) delete body.extras;
     var prevStar = (movies.filter(function (m) { return m.id === currentId; })[0] || { data: {} }).data.bannerVideo || '';
+    var vsig = function (d) { return JSON.stringify([(d.videos || []).map(function (v) { return [v.title, v.kind, v.url]; }), (d.interviews || []).map(function (v) { return [v.title, v.url]; })]); }, prevSig = prev ? vsig(prev.data) : '';
     return fillDates(body.videos).then(function () { return fillDates(body.interviews || []); }).then(function () { return fillThumbs(body.videos); }).then(function () { return fillThumbs(body.extras || []); }).then(function () { return fillThumbs(body.interviews || []); }).then(function () { var k = ytKey(false); return k ? fillYt(body.videos, k).then(function () { return fillYt(body.extras || [], k); }).then(function () { return fillYt(body.interviews || [], k); }).catch(function () {}) : null; }).then(function () { return db.doc('movies/' + currentId).set(body); }).then(function () {
       saving = false; remoteChanged = false; draft = clone(body); setDirty(false); setStatus('Saved ' + body.title);
+      // Video pages (/trailer, /song, /interview…) are pre-rendered at each build, so a new, removed or renamed video needs one for its
+      // address to work. Only a published title; changes to other fields wait for the next deploy as before.
+      if (!isNew && prev && body.published !== false && prevSig !== vsig(body)) requestRebuild(function (t) { setStatus('Saved ' + body.title + '. ' + t.replace(/^Its page reaches Google in about 5 minutes \(site rebuild started\)\./, 'Video pages are rebuilding, ready in about 5 minutes.')); });
       if (page === 'title') { wantSlug = slug || currentId; var want = '/admin/titles/' + (slug || currentId); if (location.pathname !== want) history.replaceState(null, '', want); }
       renderEditor();
       // A newly starred video also puts the title on its page banner (Movies or TV Shows), if there is room.

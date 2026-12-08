@@ -992,7 +992,8 @@ async function main() {
     const castTop = actors.slice(0, 3).map(c => c.name);
     for (const v of vpaths) {
       const vurl = url + v.path, song = v.seg === 'song', intv = v.seg === 'interview', kindName = song ? 'Song' : intv ? 'Cast interview' : v.kind, raw = (intv ? (d.interviews || []) : (d.videos || []))[v.i] || {}, intvWho = intv ? nameList(raw.artists) : [];
-      const about = String(raw.about || '').trim();
+      const aboutT = String(raw.about || '').trim(), talkT = intv ? String(raw.talk || '').trim() : '';
+      const about = intv ? [talkT, aboutT].filter(Boolean).join(' ') : aboutT; // an interview's own words: what they talk about + the note, counted together
       const tr = song ? trackFor(st, v.title) : null;
       const singers = tr && nameList(tr.singers).length ? nameList(tr.singers) : song ? nameList(raw.artists) : [];
       const music = tr ? nameList(tr.music) : [], lyrics = tr ? nameList(tr.lyrics) : [], len = (tr && tr.len) || String(raw.dur || '').trim();
@@ -1029,8 +1030,12 @@ async function main() {
           .sort((a, b) => (b.data.releaseDate || '').localeCompare(a.data.releaseDate || '')).slice(0, 6) : [];
         if (moreBy.length) rx += '<section><h2>More music by ' + esc(music[0]) + '</h2><ul>' + moreBy.map(o => '<li>' + tLink(o) + ' <span class="note">' + esc(year(o.data)) + '</span></li>').join('') + '</ul></section>';
       } else {
-        if (about) rx += '<section><h2>About this ' + esc(kindName.toLowerCase()) + '</h2><p>' + esc(about) + '</p></section>';
-        if (intvWho.length) rx += '<section><h2>Who’s in it</h2><p>' + intvWho.map(personLink).join(', ') + '</p></section>';
+        if (intv) {
+          if (about) rx += '<section><h2>About this interview</h2>' + (talkT ? '<p>' + esc(talkT) + '</p>' : '') + (aboutT ? '<p>' + esc(aboutT) + '</p>' : '') + '</section>';
+          if (intvWho.length) rx += '<section><h2>Who’s in it</h2><ul>' + intvWho.map(n => { const c = (d.cast || []).find(c0 => c0 && personSlug(c0.name) === personSlug(n)), ch = c && String(c.character || '').trim(); return '<li>' + personLink(n) + (ch ? ' <span class="note">as ' + esc(ch) + '</span>' : '') + '</li>'; }).join('') + '</ul></section>';
+          const glance = [['Film', '<a href="' + url + '">' + esc(d.title) + '</a>'], [d.releaseDate && d.releaseDate > TODAY ? 'Releases' : 'Released', d.releaseDate ? esc(fmtDate(d.releaseDate)) : ''], ['Directed by', directors.length ? esc(andList(directors)) : ''], ['Language', esc(vlang || '')], ['Length', esc(String(raw.dur || '').trim())], ['Uploaded', v.publishedAt ? esc(fmtDate(v.publishedAt)) : '']].filter(r => r[1]);
+          rx += '<section><h2>At a glance</h2><dl class="vcred">' + glance.map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl></section>';
+        } else if (about) rx += '<section><h2>About this ' + esc(kindName.toLowerCase()) + '</h2><p>' + esc(about) + '</p></section>';
         const dated = byDate.filter(o => o.seg !== 'song');
         if (dated.length > 1) rx += '<section><h2>Every video, in order</h2><ol class="vorder">' + dated.map(o => '<li' + (o === v ? ' class="on" aria-current="true"' : '') + '>' + (o === v ? esc(o.title) : '<a href="' + url + o.path + '">' + esc(o.title) + '</a>') + ' <span class="note">' + esc([o.kind, o.publishedAt ? fmtDate(o.publishedAt) : ''].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ol></section>';
       }

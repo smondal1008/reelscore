@@ -107,6 +107,13 @@
   .row.v.pst { grid-template-columns: 96px 130px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 190px 120px 44px 44px; }
   .vthumb.pthumb { width: 28px; height: 42px; margin: 0 18px; background-size: cover; background-position: center; }
   .row.v.intv { grid-template-columns: 96px minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) 130px 96px 44px; }
+  .row.v.intv > :nth-child(7) { grid-column: 2 / 4; grid-row: 2; }
+  .row.v.intv > :nth-child(8) { grid-column: 4 / 7; grid-row: 2; }
+  .row.v.intv > :nth-child(9) { grid-column: 7; grid-row: 1; }
+  .whochips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .whochip { display: inline-flex; align-items: center; gap: 4px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 14px; padding: 2px 4px 2px 10px; font-size: 13px; }
+  .whochip .x { background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 6px; }
+  .whochip .x:hover { color: var(--accent); }
   .row.v.bod { grid-template-columns: 130px repeat(5, minmax(0, 1fr)) minmax(0, 1.6fr) 44px; }
   .row.bohead { margin-bottom: 2px; } .row.bohead span { font-size: 12px; font-weight: 600; color: var(--dim); line-height: 1.25; padding: 0 4px; min-width: 0; }
   .row.v.xtra { grid-template-columns: 96px 170px minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) 76px 60px 44px; }

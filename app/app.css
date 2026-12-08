@@ -2589,3 +2589,23 @@ body.pz-open { overflow: hidden; }
 .fh{touch-action:pan-y}
 /* Card rows: cards share one height and the last row of each card (buttons / verdict icons) sits at the bottom, so a card with an extra "Watch in theatres" pill doesn't push its buttons out of line with its neighbours */
 .rowx > .pc > :last-child { margin-top: auto; }
+
+/* Cast interview page: player and title on the left, who's in it / at a glance / about on the right (stacked on phones). */
+.wrapx.vpage.vpage-iv { max-width: 1180px; }
+.ivgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.ivside { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.ivbox { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+.ivbox h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+.ivbox p { margin: 0 0 10px; line-height: 1.6; } .ivbox p:last-child { margin-bottom: 0; }
+.ivwho { display: flex; flex-direction: column; gap: 12px; }
+.ivp { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); min-width: 0; }
+.ivp .iva { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #2A2338; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+.ivp .ivn { display: flex; flex-direction: column; min-width: 0; }
+.ivp .ivn b { font-size: 15px; } .ivp .ivn small { color: var(--dim); font-size: 12.5px; }
+.ivp:hover b { color: var(--accent); }
+.ivdl { display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; margin: 0; font-size: 14px; }
+.ivdl dt { color: var(--dim); } .ivdl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.vstage .vlen { position: absolute; right: 14px; bottom: 12px; font-size: 12px; font-weight: 600; background: rgba(11,10,15,.78); color: var(--text); border-radius: 6px; padding: 3px 7px; }
+.vpage-iv .vacts { align-items: center; }
+@media (max-width: 860px) { .ivgrid { grid-template-columns: minmax(0, 1fr); gap: 22px; } }
+.vpage-iv .vacts .nwshare.nwshare-hub.lse-sh2 { margin: 0; padding: 0; }
