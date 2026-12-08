@@ -5390,8 +5390,8 @@
     }).catch(function () {});
     if (iv) {
       var oiAll = interviewPicks(true).filter(function (q) { return q.x.yt !== cur.yt; });
-      // This film's other interviews first, then those of other films.
-      var oi = oiAll.filter(function (q) { return q.m === m; }).concat(oiAll.filter(function (q) { return q.m !== m; })).slice(0, 8);
+      // Only this film's other interviews.
+      var oi = oiAll.filter(function (q) { return q.m === m; }).slice(0, 8);
       if (oi.length) {
         w.appendChild(h('h2', { style: 'margin:32px 0 14px', text: 'More cast interviews' }));
         w.appendChild(h('div', { class: 'vgrid' }, oi.map(function (q) {
