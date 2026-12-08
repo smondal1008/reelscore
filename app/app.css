@@ -2343,10 +2343,13 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .lede.hook .hook-more:hover { text-decoration: underline; }
 .tp .poster.zoomable { padding: 0; cursor: zoom-in; font: inherit; color: inherit; background-size: cover; background-position: center; }
 .tp .poster.zoomable:focus-visible { outline: 2px solid var(--accent, #F5A623); outline-offset: 3px; }
-.pz { position: fixed; inset: 0; z-index: 9999; background: rgba(8,8,12,.92); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
-.pz-img { width: min(92vw, 640px); aspect-ratio: 2/3; max-height: 88vh; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.7); background-size: contain; background-repeat: no-repeat; background-position: center; }
+.pz { position: fixed; inset: 0; z-index: 9999; background: rgba(8,8,12,.92); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; overflow: hidden; touch-action: none; overscroll-behavior: contain; }
+.pz.zoomed { cursor: grab; }
+.pz.zoomed:active { cursor: grabbing; }
+.pz-img { width: min(92vw, 640px); aspect-ratio: 2/3; max-height: 88vh; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.7); background-size: contain; background-repeat: no-repeat; background-position: center; transform-origin: 0 0; will-change: transform; }
+.pz.zoomed .pz-img { border-radius: 0; box-shadow: none; }
 .pz, .pz * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.pz-x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(244,241,234,.25); background: rgba(20,20,26,.8); color: #F4F1EA; font-size: 26px; line-height: 1; cursor: pointer; }
+.pz-x { position: absolute; z-index: 1; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(244,241,234,.25); background: rgba(20,20,26,.8); color: #F4F1EA; font-size: 26px; line-height: 1; cursor: pointer; }
 body.pz-open { overflow: hidden; }
 .pz-img { position: relative; overflow: hidden; }
 .pz-wm { position: absolute; right: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(8,8,12,.55); color: rgba(244,241,234,.85); font: 700 13px/1 Inter, system-ui, sans-serif; letter-spacing: .04em; pointer-events: none; }

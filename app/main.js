@@ -4800,15 +4800,114 @@
   function pinSideSoon() { if (!sidePin.raf) sidePin.raf = requestAnimationFrame(pinSide); }
   if (!sidePin.on) { sidePin.on = true; window.addEventListener('scroll', pinSideSoon, { passive: true }); window.addEventListener('resize', pinSideSoon); }
 
-  // Poster lightbox on the title page: tap the poster for a large view; tap anywhere, ×, or Esc to close.
+  // Poster lightbox on the title page: tap the poster for a large view; tap, ×, or Esc to close.
+  // Zoom works across the whole screen, like X/Twitter's image viewer: pinch or double-tap on phones,
+  // wheel or double-click on desktop, drag to pan while zoomed. Double-tap or double-click again to zoom out. A tap while zoomed does nothing, so
+  // panning never closes the viewer by accident.
   function openPosterZoom(m) {
     var url = artUrl(m, 'poster', 1000); if (!url) return;
-    var prev = document.activeElement, box;
-    function close() { if (!box) return; document.removeEventListener('keydown', onKey); box.remove(); box = null; document.body.classList.remove('pz-open'); if (prev && prev.focus) prev.focus(); }
+    var prev = document.activeElement, box, img;
+    var MAX = 6, s = 1, tx = 0, ty = 0, base = null;
+    var pts = {}, g = null, lastTap = null, tapTimer = 0;
+    function close() {
+      if (!box) return; clearTimeout(tapTimer);
+      document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize);
+      box.remove(); box = null; document.body.classList.remove('pz-open'); if (prev && prev.focus) prev.focus();
+    }
     function onKey(e) { if (e.key === 'Escape') close(); }
-    var x = h('button', { type: 'button', class: 'pz-x', 'aria-label': 'Close', text: '×', on: { click: close } });
-    box = h('div', { class: 'pz', role: 'dialog', 'aria-modal': 'true', 'aria-label': m.data.title + ' poster', on: { click: close, contextmenu: function (e) { e.preventDefault(); } } }, [x, h('div', { class: 'pz-img', role: 'img', 'aria-label': m.data.title + ' poster', style: 'background-image:url("' + url.replace(/"/g, '%22') + '")', on: { contextmenu: function (e) { e.preventDefault(); } } }, [h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })])]);
-    document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); x.focus();
+    function measure() { var t = img.style.transform; img.style.transform = 'none'; var r = img.getBoundingClientRect(); img.style.transform = t; base = { x: r.left, y: r.top, w: r.width, h: r.height }; }
+    function onResize() { measure(); set(s, tx, ty, false); }
+    // Keep at least part of the zoomed poster on screen: its edges may not cross the screen's centre.
+    function clampT() {
+      var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+      tx = Math.min(cx - base.x, Math.max(cx - base.x - base.w * s, tx));
+      ty = Math.min(cy - base.y, Math.max(cy - base.y - base.h * s, ty));
+    }
+    function set(ns, ntx, nty, anim) {
+      s = ns; tx = ntx; ty = nty;
+      if (s <= 1.001) { s = 1; tx = 0; ty = 0; } else clampT();
+      img.style.transition = anim ? 'transform .22s ease' : 'none';
+      img.style.transform = s === 1 ? '' : 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+      box.classList.toggle('zoomed', s > 1);
+    }
+    // Zoom to scale ns, keeping the screen point (px, py) fixed under the finger or cursor.
+    function zoomAt(ns, px, py, anim) {
+      ns = Math.max(1, Math.min(MAX, ns));
+      var lx = (px - base.x - tx) / s, ly = (py - base.y - ty) / s;
+      set(ns, px - base.x - lx * ns, py - base.y - ly * ns, anim);
+    }
+    function two() { var k = Object.keys(pts); return [pts[k[0]], pts[k[1]]]; }
+    function startGesture() {
+      var k = Object.keys(pts);
+      if (k.length >= 2) {
+        var p = two(), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
+        g = { type: 'pinch', s0: s, d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1, lx: (mx - base.x - tx) / s, ly: (my - base.y - ty) / s, moved: true };
+      } else if (k.length === 1) {
+        var q = pts[k[0]];
+        g = { type: 'pan', x0: q.x, y0: q.y, tx0: tx, ty0: ty, t0: Date.now(), moved: g ? g.moved : false };
+      } else g = null;
+    }
+    function down(e) {
+      if (e.target === x) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      box.setPointerCapture && box.setPointerCapture(e.pointerId);
+      var fresh = !Object.keys(pts).length;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (fresh) g = null;
+      startGesture();
+      if (fresh) g.moved = false;
+    }
+    function move(e) {
+      if (!pts[e.pointerId] || !g) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (g.type === 'pinch' && Object.keys(pts).length >= 2) {
+        var p = two(), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
+        var ns = Math.max(0.85, Math.min(MAX, g.s0 * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / g.d0));
+        // Below 1x, show the shrink while the fingers are down; it springs back on release.
+        s = ns; tx = mx - base.x - g.lx * ns; ty = my - base.y - g.ly * ns;
+        if (ns > 1) clampT();
+        img.style.transition = 'none';
+        img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+        box.classList.toggle('zoomed', s > 1);
+      } else if (g.type === 'pan') {
+        var dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) g.moved = true;
+        if (s > 1) set(s, g.tx0 + dx, g.ty0 + dy, false);
+      }
+    }
+    function up(e) {
+      if (!pts[e.pointerId]) return;
+      var wasTap = g && g.type === 'pan' && !g.moved && Date.now() - g.t0 < 350 && Object.keys(pts).length === 1;
+      delete pts[e.pointerId];
+      if (Object.keys(pts).length) { startGesture(); return; }
+      g = null;
+      if (s < 1) set(1, 0, 0, true);
+      if (!wasTap) return;
+      var now = Date.now(), cx = e.clientX, cy = e.clientY;
+      if (lastTap && now - lastTap.t < 300 && Math.hypot(cx - lastTap.x, cy - lastTap.y) < 30) {
+        clearTimeout(tapTimer); lastTap = null;
+        if (s > 1) set(1, 0, 0, true); else zoomAt(2.5, cx, cy, true);
+        return;
+      }
+      lastTap = { t: now, x: cx, y: cy };
+      // Wait briefly to tell a single tap (close) from the first half of a double tap (zoom).
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(function () { lastTap = null; if (s === 1) close(); }, 300);
+    }
+    function cancel(e) { delete pts[e.pointerId]; if (!Object.keys(pts).length) { g = null; if (s < 1) set(1, 0, 0, true); } }
+    function wheel(e) { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0025), e.clientX, e.clientY, false); }
+    var x = h('button', { type: 'button', class: 'pz-x', 'aria-label': 'Close', text: '×', on: { click: function (e) { e.stopPropagation(); close(); } } });
+    img = h('div', { class: 'pz-img', role: 'img', 'aria-label': m.data.title + ' poster', style: 'background-image:url("' + url.replace(/"/g, '%22') + '")' }, [h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })]);
+    box = h('div', { class: 'pz', role: 'dialog', 'aria-modal': 'true', 'aria-label': m.data.title + ' poster', on: { contextmenu: function (e) { e.preventDefault(); } } }, [img, x]);
+    box.addEventListener('pointerdown', down);
+    box.addEventListener('pointermove', move);
+    box.addEventListener('pointerup', up);
+    box.addEventListener('pointercancel', cancel);
+    box.addEventListener('wheel', wheel, { passive: false });
+    // iOS Safari fires its own gesture events for pinches; stop them so the page itself never zooms.
+    ['gesturestart', 'gesturechange'].forEach(function (t) { box.addEventListener(t, function (e) { e.preventDefault(); }); });
+    document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); window.addEventListener('resize', onResize);
+    measure(); x.focus();
   }
   function titleHero(m, tags) {
     var d = m.data, clip = safeUrl(d.trailerFileUrl);
