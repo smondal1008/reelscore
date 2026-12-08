@@ -6916,7 +6916,7 @@
       var line = [yearOf(t), ch.length ? 'as ' + ch.join(' · ') : cr.join(' · '), t.tv && t.eps ? epText(t.eps) : ''].filter(Boolean).join(' · ');
       return h('div', { class: 'pc', 'data-id': t.m.id }, [
         h('div', { class: 'pw' }, [h('a', { class: 'pa art', href: movieUrl(t.m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }, [
-          h('span', { class: 'pfade' }), h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title }),
+          safeUrl(d.posterUrl) ? null : h('span', { class: 'pfade' }), safeUrl(d.posterUrl) ? null : h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title }),
           d.platform && !t.w.up && !t.w.th ? platBadge(d.platform, isTv(t.m)) : null,
           t.w.th ? h('span', { class: 'nppill', text: 'In theatres' }) : null
         ])]),
