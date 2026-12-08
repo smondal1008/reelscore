@@ -6801,14 +6801,7 @@
         h('h1', { class: 'display', style: 'font-size:clamp(36px,5vw,64px);margin-top:6px', text: name }),
         stored && stored.bio ? h('p', { class: 'lede', style: 'margin:10px 0 0;max-width:720px', text: stored.bio }) : null,
         personFacts(stored),
-        followFaceBtn(slug, name),
-        h('div', { class: 'pstats' }, [
-          stat(titles.length, titles.length === 1 ? 'title on MoodnFlix' : 'titles on MoodnFlix'),
-          years.length ? stat(years[0] === years[years.length - 1] ? years[0] : years[0] + '–' + years[years.length - 1], 'years listed') : null,
-          langList.length > 1 ? stat(langList.length, 'languages') : null,
-          upcoming ? stat(upcoming, 'upcoming') : null,
-          watchable.length ? stat(watchable.length, 'to watch now') : null
-        ])
+        followFaceBtn(slug, name)
       ])
     ]);
     v.appendChild(h('nav', { class: 'pcrumb', 'aria-label': 'Breadcrumb' }, [h('a', { href: '/', text: 'Home' }), ' › ', h('a', { href: '/people', text: 'People' }), ' › ', h('span', { 'aria-current': 'page', text: name })]));
