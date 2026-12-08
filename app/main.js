@@ -2415,9 +2415,9 @@
         var sec = opener.closest('.view section[aria-label]'), row = sec && sec.querySelector('.rowx');
         S.homeSpot = sec ? { label: sec.getAttribute('aria-label'), left: row ? row.scrollLeft : 0 } : null;
       }
-      // The video keeps playing while you go to the page: the full player shrinks to the mini player (desktop).
-      // Phones have no mini player, so there the player closes.
-      if (!S.tovMini) { if (S.tov && tovMiniOk()) setTovMini(true, true); else { S.tov && (S.tov.opener = null); closeTrailerOverlay(); } }
+      // The video keeps playing while you go to the page: the full player shrinks to the mini player (on phones, the bar
+      // docked at the bottom).
+      if (!S.tovMini) { if (S.tov && (tovMiniOk() || tovPhone())) setTovMini(true, true); else { S.tov && (S.tov.opener = null); closeTrailerOverlay(); } }
       if (S.route === 'title' && location.pathname === href) return;
       go(href);
     };
@@ -2456,7 +2456,7 @@
       ]),
       h('div', { class: 'tov-v' }, [media])
     ]);
-    box.addEventListener('click', function (e) { if (e.target === box && !S.tovMini) closeTrailerOverlay(); });
+    box.addEventListener('click', function (e) { if (e.target === box && !S.tovMini && !box.classList.contains('tov-m')) closeTrailerOverlay(); });
     // Keys while a video is open (not while typing in a box): Esc closes the big player; Shift+N / Shift+P next / previous;
     // I mini player on / off (wide screens); F full screen on / off. While the YouTube player itself has focus, YouTube's own keys apply.
     S.tov = { node: box, opener: opener, miniB: miniB, key: function (e) {
@@ -2469,11 +2469,12 @@
     } };
     document.addEventListener('keydown', S.tov.key);
     if (isSong) { S.tov.repeatOn = tovRepeat; if (media.tagName !== 'VIDEO') repeatYt(S.tov, media); }
+    if (tovPhone()) tovMobile(box, { m: m, x: x, media: media, queue: queue, opener: opener, toPage: toPage, vu: vu, what: what, auto: auto });
     upNext(box, media, opener, queue);
     document.body.appendChild(box);
-    if (!tovMiniOk()) S.tovMini = false;
+    if (!tovMiniOk() && !tovPhone()) S.tovMini = false;
     setTovMini(!!S.tovMini, true);
-    if (!S.tovMini) close.focus();
+    if (!S.tovMini && !S.tov.phone) close.focus();
   }
   // Mini player helpers. miniOn: a video is playing in the corner. toMini: play this video of the title there, with the
   // title's other videos as previous / next. ytClock: follow an inline YouTube player's position, so moving it to the
@@ -2580,7 +2581,8 @@
     var t = S.tov; if (!t) return;
     S.tovMini = on;
     t.node.classList.toggle('tov-mini', on);
-    if (on) { miniDrag(t); var mp = miniPos(); if (mp) requestAnimationFrame(function () { if (S.tov === t && S.tovMini) placeMini(t.node, mp, false); }); } else placeMini(t.node, null);
+    if (t.phone) { if (t.phoneMini) t.phoneMini(on); }
+    else if (on) { miniDrag(t); var mp = miniPos(); if (mp) requestAnimationFrame(function () { if (S.tov === t && S.tovMini) placeMini(t.node, mp, false); }); } else placeMini(t.node, null);
     t.node.setAttribute('aria-modal', on ? 'false' : 'true');
     document.body.classList.toggle('tov-open', !on);
     if (t.miniB) {
@@ -2590,6 +2592,214 @@
     }
     if (!quiet && !on) { var x = t.node.querySelector('.tov-x'); if (x) x.focus(); }
     if (!quiet && on && t.opener && t.opener.isConnected) t.opener.focus({ preventScroll: true });
+  }
+  // ---------- Phone trailer screen (mobile web) ----------
+  // On phones the trailer player is its own screen: the video under a slim bar (⌄ mini player, position in the row, Full
+  // screen on Android, Share), the title and when it's out, four buttons (Remind me / Book tickets / Watch, Watchlist,
+  // Copy link, Movie page) and one Up next card (the full row in a sheet). Cinema mode: 3 s after the video plays, or after
+  // 3 s without a touch, everything but the video fades; a tap brings it back, and pausing keeps it. Taps on the picture
+  // belong to YouTube's player, so while faded a clear layer over it takes the first tap. Swipe down (or ⌄, or Movie page)
+  // shrinks it to the mini player: the same player, full width and at least 200 px tall (YouTube's minimum for embeds),
+  // docked at the bottom while you browse. Turned sideways, the video fills the screen with the controls over it.
+  // iPhones can't go full screen or lock the rotation from a web page, so they get a one-time "turn sideways" hint
+  // instead of the Full screen button. Desktop keeps the pop-up player above.
+  function tovPhone() { try { return window.matchMedia('(pointer: coarse) and (max-width: 950px), (pointer: coarse) and (max-height: 500px)').matches; } catch (e) { return false; } }
+  function isIOS() { var u = navigator.userAgent || ''; return /iP(hone|od|ad)/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  var TSVG = { down: '<path d="M6 9l6 6 6-6"/>', up: '<path d="M6 15l6-6 6 6"/>', expand: '<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>',
+    shrink: '<path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/>', pause: '<path d="M8 5v14"/><path d="M16 5v14"/>',
+    x: '<path d="M6 6l12 12"/><path d="M18 6L6 18"/>', rotate: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M20 15a8 8 0 0 1-5 6"/><path d="M15 21h3v-3"/>' };
+  function tic(n, sz) { var s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = '<svg width="' + (sz || 20) + '" height="' + (sz || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (TSVG[n] || ICONS[n] || '') + '</svg>'; return s; }
+  function tovMobile(box, c) {
+    var t = S.tov, m = c.m, d = m.data, x = c.x, media = c.media, q = c.queue && c.queue.list ? c.queue : null;
+    t.phone = true; box.classList.add('tov-m');
+    var yt = media.tagName !== 'VIDEO', YT = 'https://www.youtube-nocookie.com';
+    var playing = true, timer = 0, sheetOpen = false, cleanups = [];
+    var stop = function (e) { if (e) e.stopPropagation(); };
+    var cmd = function (f) {
+      if (yt) { try { media.contentWindow.postMessage(JSON.stringify({ event: 'command', func: f, args: [], id: 'rs-tm', channel: 'widget' }), YT); } catch (e) {} }
+      else if (f === 'pauseVideo') media.pause(); else safePlay(media);
+    };
+    var ib = function (lab, ic, on) { return h('button', { type: 'button', class: 'tm-ib', 'aria-label': lab, on: { click: function (e) { stop(e); on(e); } } }, [tic(ic, 22)]); };
+
+    // Top bar
+    var canFs = !isIOS() && !!(document.documentElement.requestFullscreen && window.screen && screen.orientation && screen.orientation.lock);
+    var fsB = canFs ? h('button', { type: 'button', class: 'tm-fs', on: { click: function (e) { stop(e); goFs(); } } }, [tic('expand', 18), h('span', { class: 'tm-fsl', text: 'Full screen' })]) : null;
+    function goFs() {
+      if (fsEl() === box) { try { screen.orientation.unlock(); } catch (e) {} toggleFs(box); return; }
+      var p; try { p = box.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { return; }
+      if (p && p.then) p.then(function () { try { var l = screen.orientation.lock('landscape'); if (l && l.catch) l.catch(function () {}); } catch (e) {} }, function () {});
+    }
+    var onFs = function () {
+      var on = fsEl() === box; box.classList.toggle('tm-isfs', on);
+      if (fsB) { fsB.querySelector('.tm-fsl').textContent = on ? 'Exit' : 'Full screen'; fsB.replaceChild(tic(on ? 'shrink' : 'expand', 18), fsB.firstChild); }
+      if (!on) { try { screen.orientation.unlock(); } catch (e) {} }
+    };
+    document.addEventListener('fullscreenchange', onFs); cleanups.push(function () { document.removeEventListener('fullscreenchange', onFs); });
+    var vp = x.yt ? videoPaths(d).filter(function (p) { return p.yt === x.yt; })[0] : null;
+    var cap = c.what.charAt(0).toUpperCase() + c.what.slice(1);
+    var top = h('div', { class: 'tm-top' }, [
+      ib('Minimise to the mini player', 'down', function () { setTovMini(true); }),
+      h('span', { class: 'tm-cnt', text: q && q.list.length > 1 ? cap + ' ' + (q.i + 1) + ' of ' + q.list.length : '' }),
+      h('span', { class: 'tm-lt' }, [h('b', { text: d.title }), h('span', { text: ' · ' + (x.title || '') })]),
+      fsB,
+      c.vu ? ib('Share', 'share', function () { shareVideo(m, vp, c.vu); }) : null
+    ]);
+
+    // Title, when it's out
+    var up = isUpcoming(m), np = nowPlayingOf(d), rd = String(d.releaseDate || '');
+    var when = up ? (/^\d{4}-\d{2}-\d{2}$/.test(rd) ? (isTv(m) ? 'Premieres ' : 'In cinemas ') + fmtDate(rd, true) : 'Coming soon')
+      : !isTv(m) && np === 'theatres' ? 'In cinemas now' : d.platform ? 'On ' + d.platform : rd.slice(0, 4);
+    var info = h('div', { class: 'tm-info' }, [
+      h('span', { class: 'tm-k', text: String(x.title || x.kind || 'Video').toUpperCase() }),
+      h('a', { class: 'tm-tl', href: movieUrl(m), text: d.title, on: { click: c.toPage } }),
+      h('span', { class: 'tm-meta', text: [when, langOf(d), d.genre].filter(Boolean).join(' · ') })
+    ]);
+
+    // Four buttons: the first depends on the film (reminder before release, tickets in cinemas, the service when streaming)
+    var aBtn = function (cls, ic, label, on) { return h('button', { type: 'button', class: 'tm-a ' + cls, on: { click: function (e) { stop(e); on(e); } } }, [tic(ic, 20), h('span', { class: 'tm-al', text: label })]); };
+    var first = null;
+    if (up) first = aBtn('tm-p', 'bell', '', function () { toggleRemind(m.id); paint(); });
+    else if (!isTv(m) && np === 'theatres' && hasBooking(d)) { first = bookBtn(m, 'tm-a tm-p'); if (first) { var lab = first.textContent; first.textContent = ''; first.appendChild(tic('ticket', 20)); first.appendChild(h('span', { class: 'tm-al', text: lab === 'Book tickets' ? 'Tickets' : lab })); } }
+    else if (safeUrl(d.platformUrl)) first = h('a', { class: 'tm-a tm-p', href: d.platformUrl, target: '_blank', rel: 'noopener', 'aria-label': 'Watch' + (d.platform ? ' on ' + d.platform : '') }, [tic('play', 20), h('span', { class: 'tm-al', text: 'Watch' })]);
+    var listB = aBtn('', 'plus', '', function () { toggleList(m.id); paint(); });
+    var copyB = aBtn('tm-a-copy', 'link', 'Copy link', function () { copyText(location.origin + (c.vu || movieUrl(m)), 'Link copied'); });
+    var pageB = h('a', { class: 'tm-a tm-a-page', href: movieUrl(m), on: { click: c.toPage } }, [tic('film', 20), h('span', { class: 'tm-al', text: isTv(m) ? 'Show page' : 'Movie page' })]);
+    function paint() {
+      if (up && first) { var r = hasReminder(m.id); first.setAttribute('aria-pressed', String(r)); first.querySelector('.tm-al').textContent = r ? 'Reminder set' : 'Remind me'; }
+      var l = inList(m.id); listB.setAttribute('aria-pressed', String(l)); listB.replaceChild(tic(l ? 'check' : 'plus', 20), listB.firstChild);
+      listB.querySelector('.tm-al').textContent = l ? 'On watchlist' : 'Watchlist';
+    }
+    paint();
+    var acts = h('div', { class: 'tm-acts' }, [first, listB, copyB, pageB]);
+
+    // iPhones: a one-time hint to turn sideways (they can't go full screen from a page)
+    var hint = null;
+    var hintSeen = function () { try { return localStorage.getItem('rs_rot_hint') === '1'; } catch (e) { return true; } };
+    var hintDone = function () { try { localStorage.setItem('rs_rot_hint', '1'); } catch (e) {} if (hint && hint.parentNode) hint.parentNode.removeChild(hint); };
+    if (isIOS() && !hintSeen()) hint = h('div', { class: 'tm-hint', role: 'note' }, [tic('rotate', 22), h('span', { text: 'Turn your phone sideways for full screen' }), ib('Dismiss', 'x', hintDone)]);
+    var onRot = function () { if (window.innerWidth > window.innerHeight && hint) hintDone(); };
+    window.addEventListener('resize', onRot); cleanups.push(function () { window.removeEventListener('resize', onRot); });
+
+    // Up next: the next video only; the rest of the row in a sheet
+    var nx = q && q.list[q.i + 1], rest = q ? q.list.slice(q.i + 1) : [];
+    var playAt = function (k) { var it = q.list[k]; if (it && it.m && it.x) openTrailerOverlay(it.m, it.x, c.opener, { list: q.list, i: k }, true); };
+    var thumbOf = function (it) { return it.x.yt ? h('img', { src: 'https://i.ytimg.com/vi/' + it.x.yt + '/mqdefault.jpg', alt: '', width: 320, height: 180, loading: 'lazy' }) : h('span', { class: 'ph', style: artLazy(it.m, 'banner', 320).style }); };
+    var autoSw = nx ? h('button', { type: 'button', class: 'tm-auto', role: 'switch', 'aria-checked': String(tovAutoplay()), on: { click: function (e) {
+      stop(e); var on = !tovAutoplay(); try { localStorage.setItem('rs_autoplay', on ? '1' : '0'); } catch (er) {} autoSw.setAttribute('aria-checked', String(on));
+      if (c.auto) c.auto.setAttribute('aria-checked', String(on)); if (t.autoChanged) t.autoChanged(on); nxSub.textContent = (nx.x.title || '') + (on ? ' · plays next' : '');
+    } } }, [h('span', { text: 'Autoplay' }), h('span', { class: 'tov-sw', 'aria-hidden': 'true' })]) : null;
+    var nxSub = nx ? h('span', { class: 'tm-ns', text: (nx.x.title || '') + (tovAutoplay() ? ' · plays next' : '') }) : null;
+    var sheet = null;
+    function openSheet() {
+      if (sheet) return; sheetOpen = true; clearTimeout(timer);
+      sheet = h('div', { class: 'tm-sheet', role: 'dialog', 'aria-label': 'Up next' }, [
+        h('div', { class: 'tm-sh' }, [h('b', { text: 'Up next' }), ib('Close the list', 'down', closeSheet)]),
+        h('div', { class: 'tm-sl' }, rest.map(function (it, j) {
+          return h('button', { type: 'button', class: 'tm-row', on: { click: function (e) { stop(e); playAt(q.i + 1 + j); } } }, [h('span', { class: 'tm-th' }, [thumbOf(it)]),
+            h('span', { class: 'tm-rb' }, [h('b', { text: it.m.data.title }), h('span', { text: it.x.title || '' })])]);
+        }))
+      ]);
+      box.appendChild(sheet); var f = sheet.querySelector('.tm-row'); if (f) f.focus({ preventScroll: true });
+    }
+    function closeSheet() { if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet); sheet = null; sheetOpen = false; schedule(); }
+    var next = nx ? h('div', { class: 'tm-next' }, [
+      h('span', { class: 'tm-handle', 'aria-hidden': 'true' }),
+      h('div', { class: 'tm-nh' }, [h('span', { class: 'tm-nk', text: 'UP NEXT' }), autoSw]),
+      h('button', { type: 'button', class: 'tm-nrow', 'aria-label': 'Play next: ' + nx.m.data.title + (nx.x.title ? ' · ' + nx.x.title : ''), on: { click: function (e) { stop(e); playAt(q.i + 1); } } },
+        [h('span', { class: 'tm-th' }, [thumbOf(nx)]), h('span', { class: 'tm-rb' }, [h('b', { text: nx.m.data.title }), nxSub])]),
+      rest.length > 1 ? h('button', { type: 'button', class: 'tm-nall', on: { click: function (e) { stop(e); openSheet(); } } }, [tic('up', 18), h('span', { text: 'See all ' + rest.length + ' up next' })]) : null
+    ]) : null;
+
+    // Mini player bar (shown only when docked)
+    var playB = ib('Pause', 'pause', function () { cmd(playing ? 'pauseVideo' : 'playVideo'); });
+    var paintPlay = function () { playB.setAttribute('aria-label', playing ? 'Pause' : 'Play'); playB.replaceChild(tic(playing ? 'pause' : 'play', 22), playB.firstChild); };
+    var dock = h('div', { class: 'tm-dock' }, [
+      h('button', { type: 'button', class: 'tm-dt', 'aria-label': 'Open the trailer full screen', on: { click: function (e) { stop(e); setTovMini(false); } } },
+        [h('b', { text: d.title }), h('span', { text: (x.title || '') + ' · tap to open' })]),
+      playB,
+      ib('Open full screen', 'up', function () { setTovMini(false); }),
+      ib('Stop', 'x', function () { S.tovMini = false; closeTrailerOverlay(); })
+    ]);
+    var bar = h('div', { class: 'tm-prog', 'aria-hidden': 'true' }, [h('i')]);
+
+    // Cinema mode
+    var vbox = box.querySelector('.tov-v');
+    var catcher = h('button', { type: 'button', class: 'tm-catch', 'aria-label': 'Show the controls', on: { click: function (e) { stop(e); wake(); } } });
+    vbox.appendChild(catcher); vbox.appendChild(bar);
+    var tapHint = h('span', { class: 'tm-taph', 'aria-hidden': 'true', text: 'Tap anywhere for controls' });
+    var dimmed = function () { return box.classList.contains('tm-dim'); };
+    function dim(on) {
+      box.classList.toggle('tm-dim', on);
+      // the "tap anywhere" hint shows the first time the controls fade in a visit
+      if (on && !S.tmTapHint) { S.tmTapHint = true; box.classList.add('tm-taphint'); setTimeout(function () { box.classList.remove('tm-taphint'); }, 4000); }
+      else if (!on) box.classList.remove('tm-taphint');
+    }
+    function schedule() {
+      clearTimeout(timer); if (!playing || S.tovMini || sheetOpen) return;
+      timer = setTimeout(function () { if (S.tov === t && playing && !S.tovMini && !sheetOpen) dim(true); }, 3000);
+    }
+    function wake() { dim(false); schedule(); }
+    cleanups.push(function () { clearTimeout(timer); });
+    // A tap on the empty dark area toggles the controls; any touch on them keeps them up a little longer.
+    box.addEventListener('click', function (e) {
+      if (S.tovMini || sheetOpen) return;
+      if (e.target === box || e.target === vbox || e.target.classList.contains('tm-sp')) { if (dimmed()) wake(); else if (playing) { clearTimeout(timer); dim(true); } }
+    });
+    box.addEventListener('pointerdown', function () { if (!S.tovMini && !dimmed()) schedule(); }, true);
+
+    // Swipe down (outside the picture, which is YouTube's) to the mini player
+    var sw = null;
+    box.addEventListener('pointerdown', function (e) { if (S.tovMini || sheetOpen || e.target.closest('.tm-sheet')) { sw = null; return; } sw = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+    box.addEventListener('pointermove', function (e) {
+      if (!sw || e.pointerId !== sw.id) return; var dy = e.clientY - sw.y;
+      if (dy > 0 && dy > Math.abs(e.clientX - sw.x)) { box.style.transform = 'translateY(' + Math.min(dy, 200) * 0.5 + 'px)'; box.style.opacity = String(1 - Math.min(dy, 200) / 600); }
+    });
+    var swEnd = function (e) {
+      if (!sw || e.pointerId !== sw.id) return; var dy = e.clientY - sw.y, dx = e.clientX - sw.x; sw = null;
+      box.style.transform = ''; box.style.opacity = '';
+      if (dy > 70 && dy > Math.abs(dx) * 1.5) { e.preventDefault(); setTovMini(true); }
+    };
+    box.addEventListener('pointerup', swEnd); box.addEventListener('pointercancel', function () { sw = null; box.style.transform = ''; box.style.opacity = ''; });
+
+    // Player state: pause keeps the controls up; playing starts the fade; progress for the line under the video
+    var setState = function (p) { if (p === playing) return; playing = p; paintPlay(); if (p) schedule(); else { clearTimeout(timer); dim(false); } };
+    var setProg = function (cur, dur) { if (dur > 0 && cur >= 0) bar.firstChild.style.width = Math.min(100, cur / dur * 100) + '%'; };
+    if (yt) {
+      var onMsg = function (e) {
+        if (e.origin !== YT || e.source !== media.contentWindow || S.tov !== t) return;
+        var mm; try { mm = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+        var inf = mm && mm.info, ps = mm && mm.event === 'onStateChange' ? inf : inf && typeof inf === 'object' ? inf.playerState : undefined;
+        if (ps === 1 || ps === 3) setState(true); else if (ps === 2 || ps === 0) setState(false);
+        if (inf && typeof inf === 'object') { if (inf.duration) t._dur = inf.duration; if (typeof inf.currentTime === 'number') setProg(inf.currentTime, t._dur || 0); }
+      };
+      var hello = function () {
+        try {
+          media.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'rs-tm', channel: 'widget' }), YT);
+          media.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'], id: 'rs-tm', channel: 'widget' }), YT);
+        } catch (er) {}
+      };
+      window.addEventListener('message', onMsg); media.addEventListener('load', function () { hello(); setTimeout(hello, 1000); });
+      cleanups.push(function () { window.removeEventListener('message', onMsg); });
+    } else {
+      media.addEventListener('play', function () { setState(true); });
+      media.addEventListener('pause', function () { setState(false); });
+      media.addEventListener('timeupdate', function () { setProg(media.currentTime, media.duration); });
+    }
+
+    // Docked or full screen
+    t.phoneMini = function (on) {
+      document.documentElement.classList.toggle('tm-docked', on);
+      if (on) { clearTimeout(timer); dim(false); if (sheet) closeSheet(); if (fsEl() === box) toggleFs(box); }
+      else { schedule(); }
+    };
+    var prevClean = t.cleanup;
+    t.cleanup = function () { cleanups.forEach(function (f) { try { f(); } catch (e) {} }); document.documentElement.classList.remove('tm-docked'); try { screen.orientation.unlock(); } catch (e) {} if (prevClean) prevClean(); };
+
+    box.insertBefore(top, vbox);
+    [dock, hint, info, acts, h('div', { class: 'tm-sp' }), next, tapHint].forEach(function (el) { if (el) box.appendChild(el); });
+    box.insertBefore(dock, top);
+    schedule();
+    setTimeout(function () { var f = top.querySelector('.tm-ib'); if (f && !S.tovMini) f.focus({ preventScroll: true }); }, 0);
   }
   // "Up next": in the last 10 seconds, a card offers the next video from the same row; it plays when this one ends
   // unless the viewer cancels. YouTube reports progress through its embed postMessage protocol (no extra script).
