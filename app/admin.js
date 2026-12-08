@@ -631,7 +631,11 @@ window.ReelAdmin = function (env) {
             ci.addEventListener('input', function () { q.credit = ci.value; peTouch(); });
             grid.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, [
               h('img', { src: q.url, alt: '', style: 'width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px', loading: 'lazy' }), ci,
-              h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { pe.d.photos.splice(i, 1); peTouch(); drawPh(); } } })]));
+              h('div', { style: 'display:flex;gap:6px' }, [
+                h('button', { type: 'button', class: 'btn small', text: '←', title: 'Move earlier', 'aria-label': 'Move photo ' + (i + 1) + ' earlier', disabled: !canWrite || i === 0, on: { click: function () { var t = pe.d.photos[i - 1]; pe.d.photos[i - 1] = pe.d.photos[i]; pe.d.photos[i] = t; peTouch(); drawPh(); } } }),
+                h('button', { type: 'button', class: 'btn small', text: '→', title: 'Move later', 'aria-label': 'Move photo ' + (i + 1) + ' later', disabled: !canWrite || i === pe.d.photos.length - 1, on: { click: function () { var t = pe.d.photos[i + 1]; pe.d.photos[i + 1] = pe.d.photos[i]; pe.d.photos[i] = t; peTouch(); drawPh(); } } }),
+                h('button', { type: 'button', class: 'btn small', text: 'First', title: 'Make this the first photo', disabled: !canWrite || i === 0, on: { click: function () { pe.d.photos.unshift(pe.d.photos.splice(i, 1)[0]); peTouch(); drawPh(); } } }),
+                h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { pe.d.photos.splice(i, 1); peTouch(); drawPh(); } } })])]));
           });
         }
         var add = h('button', { type: 'button', class: 'btn small', text: 'Add photos', disabled: !canWrite || !canUpload, on: { click: function () {
@@ -643,7 +647,7 @@ window.ReelAdmin = function (env) {
             if (jobs.length < files.length) msg.textContent = 'Skipped files that are not PNG, JPEG or WebP, or are over 10 MB.'; else msg.textContent = '';
             if (!jobs.length) return; add.disabled = true; msg.textContent = 'Uploading ' + jobs.length + (jobs.length === 1 ? ' photo…' : ' photos…');
             Promise.all(jobs.map(function (f) { return assets.upload(f).then(function (res) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok({ url: res.url, id: res.id, credit: '', w: im.naturalWidth, h: im.naturalHeight }); }; im.onerror = function () { ok({ url: res.url, id: res.id, credit: '', w: 0, h: 0 }); }; im.src = res.url; }); }); }))
-              .then(function (r) { r.forEach(function (q) { pe.d.photos.push(q); }); peTouch(); drawPh(); msg.textContent = 'Added ' + r.length + '. Add a credit for each, then Save.'; })
+              .then(function (r) { r.forEach(function (q) { pe.d.photos.push(q); }); peTouch(); drawPh(); msg.textContent = 'Added ' + r.length + '. Add a credit for each, use ← → to set the order, then Save.'; })
               .catch(function (e) { msg.textContent = 'Upload failed' + (e && e.message ? ': ' + e.message : '') + '.'; })
               .then(function () { add.disabled = !canWrite || !canUpload; });
           });

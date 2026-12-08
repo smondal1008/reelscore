@@ -6983,14 +6983,23 @@
       return sec;
     }
     function photosSec(teaser) {
-      var list = teaser ? photos.slice(0, 8) : photos;
+      var list = teaser ? photos.slice(0, 30) : photos, more = null, grid = null;
+      // The Overview preview shows as many photos as fit in three rows: the number depends on the screen width, so a wide screen
+      // shows more and a phone fewer. Tiles in the cut-off row are hidden from keyboard and screen readers; "See all" shows only if some are hidden.
+      function fit() {
+        if (!teaser || !grid || !grid.isConnected) return;
+        var gb = grid.getBoundingClientRect(), lim = gb.bottom, hid = 0, tiles = grid.querySelectorAll('.phi');
+        for (var k = 0; k < tiles.length; k++) { var cut = tiles[k].getBoundingClientRect().bottom > lim + 1; if (cut) hid++; tiles[k].tabIndex = cut ? -1 : 0; if (cut) tiles[k].setAttribute('aria-hidden', 'true'); else tiles[k].removeAttribute('aria-hidden'); }
+        if (more) more.style.display = hid > 0 || photos.length > list.length ? '' : 'none';
+      }
+      if (teaser) { var ft = 0; window.addEventListener('resize', function () { clearTimeout(ft); ft = setTimeout(fit, 120); }); setTimeout(fit, 0); setTimeout(fit, 400); }
       return h('section', { class: 'psec', 'aria-labelledby': 'pph' }, [
-        h('div', { class: 'psech' }, [h('h2', { id: 'pph', text: 'Photos' }), teaser && photos.length > 4 ? h('a', { class: 'psecl', href: '#', text: 'See all ' + photos.length + ' →', on: { click: function (e) { e.preventDefault(); setView('photo'); } } }) : null]),
-        h('div', { class: 'phg' + (teaser ? ' tz' : '') }, list.map(function (q, i) {
+        h('div', { class: 'psech' }, [h('h2', { id: 'pph', text: 'Photos' }), teaser ? (more = h('a', { class: 'psecl', href: '#', text: 'See all ' + photos.length + ' →', on: { click: function (e) { e.preventDefault(); setView('photo'); } } })) : null]),
+        (grid = h('div', { class: 'phg' + (teaser ? ' tz' : '') }, list.map(function (q, i) {
           var ar = q.w > 0 && q.h > 0 ? Math.max(.5, Math.min(2, q.w / q.h)) : .75;
           return h('button', { type: 'button', class: 'phi', style: 'flex:' + ar + ' 1 ' + Math.round(ar * 170) + 'px', 'aria-label': 'Open photo ' + (i + 1) + ' of ' + photos.length, on: { click: function () { openPhotoViewer(photos, i, name); } } },
             [h('img', { src: cld(q.url, 480), alt: name + ' photo ' + (i + 1), loading: 'lazy', decoding: 'async' })]);
-        }).concat([h('span', { class: 'phf', 'aria-hidden': 'true' })]))
+        }).concat([h('span', { class: 'phf', 'aria-hidden': 'true' })])))
       ]);
     }
     function drawBody() {
