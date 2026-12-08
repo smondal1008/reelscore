@@ -7065,24 +7065,54 @@
       return sec;
     }
     function photosSec(teaser) {
-      var list = teaser ? photos.slice(0, 30) : photos, more = null, grid = null;
-      // The Overview preview shows as many photos as fit in three rows: the number depends on the screen width, so a wide screen
-      // shows more and a phone fewer. Tiles in the cut-off row are hidden from keyboard and screen readers; "See all" shows only if some are hidden.
-      function fit() {
-        if (!teaser || !grid || !grid.isConnected) return;
-        var gb = grid.getBoundingClientRect(), lim = gb.bottom, hid = 0, tiles = grid.querySelectorAll('.phi');
-        for (var k = 0; k < tiles.length; k++) { var cut = tiles[k].getBoundingClientRect().bottom > lim + 1; if (cut) hid++; tiles[k].tabIndex = cut ? -1 : 0; if (cut) tiles[k].setAttribute('aria-hidden', 'true'); else tiles[k].removeAttribute('aria-hidden'); }
+      var list = teaser ? photos.slice(0, 30) : photos, more = null, grid = null, tiles = [], ars = list.map(function (q) { return q.w > 0 && q.h > 0 ? Math.max(.4, Math.min(2.6, q.w / q.h)) : .75; });
+      // Justified rows (like Google Photos): photos are added to a row until it is full, then the row's height is adjusted so the photos fill the
+      // width exactly, each keeping its own shape. Only the last row keeps the normal height. The Overview preview shows the first three rows,
+      // so the count depends on the screen width; "See all" shows only when some photos are left out.
+      function layout() {
+        if (!grid || !grid.isConnected) return;
+        var W = grid.clientWidth; if (W < 50) return;
+        var G = 8, T = window.matchMedia('(max-width:760px)').matches ? 120 : 170, rows = [], row = [], sum = 0, i;
+        var hOf = function (s, n) { return (W - G * (n - 1)) / s; };
+        for (i = 0; i < ars.length; i++) {
+          var s2 = sum + ars[i], n2 = row.length + 1;
+          if (row.length && hOf(s2, n2) < T) {
+            // adding this photo would shrink the row below the normal height: keep it in this row only if that is closer to normal than leaving it out
+            if (Math.abs(Math.log(hOf(s2, n2) / T)) < Math.abs(Math.log(hOf(sum, row.length) / T))) { row.push(i); rows.push({ idx: row, s: s2 }); row = []; sum = 0; }
+            else { rows.push({ idx: row, s: sum }); row = [i]; sum = ars[i]; }
+          } else { row.push(i); sum = s2; }
+        }
+        if (row.length) rows.push({ idx: row, s: sum, last: true });
+        var shown = teaser ? 3 : rows.length, hid = 0;
+        rows.forEach(function (r, ri) {
+          var full = !r.last || hOf(r.s, r.idx.length) <= T * 1.25, hh = full ? hOf(r.s, r.idx.length) : T;
+          var ws = r.idx.map(function (k2) { return Math.floor(ars[k2] * hh); });
+          // a full row ends exactly at the right edge: the few pixels lost to rounding go to its last photo
+          if (full) ws[ws.length - 1] += Math.max(0, Math.floor(W - G * (r.idx.length - 1) - ws.reduce(function (a, b) { return a + b; }, 0)));
+          r.idx.forEach(function (k2, j) {
+            var t = tiles[k2];
+            if (ri >= shown) { t.style.display = 'none'; hid++; return; }
+            t.style.display = ''; t.style.height = Math.round(hh) + 'px'; t.style.width = ws[j] + 'px';
+          });
+        });
         if (more) more.style.display = hid > 0 || photos.length > list.length ? '' : 'none';
       }
-      if (teaser) { var ft = 0; window.addEventListener('resize', function () { clearTimeout(ft); ft = setTimeout(fit, 120); }); setTimeout(fit, 0); setTimeout(fit, 400); }
-      return h('section', { class: 'psec', 'aria-labelledby': 'pph' }, [
+      var sec = h('section', { class: 'psec', 'aria-labelledby': 'pph' }, [
         h('div', { class: 'psech' }, [h('h2', { id: 'pph', text: 'Photos' }), teaser ? (more = h('a', { class: 'psecl', href: '#', text: 'See all ' + photos.length + ' →', on: { click: function (e) { e.preventDefault(); setView('photo'); } } })) : null]),
-        (grid = h('div', { class: 'phg' + (teaser ? ' tz' : '') }, list.map(function (q, i) {
-          var ar = q.w > 0 && q.h > 0 ? Math.max(.5, Math.min(2, q.w / q.h)) : .75;
-          return h('button', { type: 'button', class: 'phi', style: 'flex:' + ar + ' 1 ' + Math.round(ar * 170) + 'px', 'aria-label': 'Open photo ' + (i + 1) + ' of ' + photos.length, on: { click: function () { openPhotoViewer(photos, i, name, slug); } } },
-            [h('img', { src: cld(q.url, 480), alt: name + ' photo ' + (i + 1), loading: 'lazy', decoding: 'async' })]);
-        }).concat([h('span', { class: 'phf', 'aria-hidden': 'true' })])))
+        (grid = h('div', { class: 'phg' }, list.map(function (q, i) {
+          var im = h('img', { src: cld(q.url, 480), alt: name + ' photo ' + (i + 1), loading: 'lazy', decoding: 'async' });
+          // a photo saved without its size: take the shape from the picture once it loads, then lay the rows out again
+          if (!(q.w > 0 && q.h > 0)) im.addEventListener('load', function () { if (im.naturalWidth && im.naturalHeight) { ars[i] = Math.max(.4, Math.min(2.6, im.naturalWidth / im.naturalHeight)); layout(); } });
+          var t = h('button', { type: 'button', class: 'phi', 'aria-label': 'Open photo ' + (i + 1) + ' of ' + photos.length, on: { click: function () { openPhotoViewer(photos, i, name, slug); } } }, [im]);
+          tiles.push(t); return t;
+        })))
       ]);
+      // lay the rows out once the grid has a width, and again whenever its width changes (rotation, window resize)
+      if (window.ResizeObserver) {
+        var lw = 0, ro = new ResizeObserver(function () { if (!grid.isConnected) { ro.disconnect(); return; } if (grid.clientWidth !== lw) { lw = grid.clientWidth; layout(); } });
+        ro.observe(grid);
+      } else { window.addEventListener('resize', layout); setTimeout(layout, 0); setTimeout(layout, 400); }
+      return sec;
     }
     function drawBody() {
       body.innerHTML = '';
