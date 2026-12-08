@@ -357,10 +357,11 @@ function cleanLayout(d) {
 }
 
 // The home page's featured titles (settings/home, set in the admin panel), so the hero is right before Firestore loads.
+const cleanImages = o => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) if (['auto', 'thumb', 'banner'].includes(o[k])) r[k] = o[k]; return r; };
 const cleanIds = a => Array.isArray(a) ? a.filter(x => typeof x === 'string' && x).slice(0, 50) : [];
 // Returns { movies, people, verdicts, rows, buttons, featured, builtAt, fullAt, source }.
 async function loadData() {
-  if (process.env.FIXTURE) { const f = loadFixture(process.env.FIXTURE); return { ...f, rows: cleanRows(f.rows), layout: cleanLayout(f.layout), buttons: cleanBtns(f.buttons), featured: cleanIds(f.featured), builtAt: new Date().toISOString(), fullAt: new Date().toISOString(), source: 'fixture' }; }
+  if (process.env.FIXTURE) { const f = loadFixture(process.env.FIXTURE); return { ...f, rows: cleanRows(f.rows), layout: cleanLayout(f.layout), buttons: cleanBtns(f.buttons), featured: cleanIds(f.featured), homeImages: cleanImages(f.homeImages), builtAt: new Date().toISOString(), fullAt: new Date().toISOString(), source: 'fixture' }; }
   // scripts/catalogue-seed.json (if present) stands in for the live file on the very first deploy.
   let prev = await previousCatalogue();
   const seedFile = path.join(ROOT, 'scripts', 'catalogue-seed.json');
@@ -380,16 +381,16 @@ async function loadData() {
       };
       const p = fromPrev();
       console.log(`[seo] incremental: ${dm.length} titles and ${dp.length} people changed since ${since}; ${db.reads} reads`);
-      return { movies: merge(p.movies, dm, tomb.movies), people: merge(p.people, dp, tomb.people), verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), soundtracks: (snd && snd.data && snd.data.albums) || {}, buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: prev.fullAt, source: 'incremental' };
+      return { movies: merge(p.movies, dm, tomb.movies), people: merge(p.people, dp, tomb.people), verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), soundtracks: (snd && snd.data && snd.data.albums) || {}, buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), homeImages: cleanImages(home && home.data && home.data.images), builtAt: started, fullAt: prev.fullAt, source: 'incremental' };
     }
     const [movies, people, verdicts, rows, btns, home, lay, snd] = await Promise.all([db.list('movies'), db.list('people'), db.list('verdicts'), db.get('settings/rows').catch(() => null), db.get('settings/buttons').catch(() => null), db.get('settings/home').catch(() => null), db.get('settings/layout').catch(() => null), db.get('settings/soundtracks').catch(() => null)]);
     console.log(`[seo] full read: ${db.reads} reads`);
-    return { movies, people, verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), soundtracks: (snd && snd.data && snd.data.albums) || {}, buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), builtAt: started, fullAt: started, source: 'full' };
+    return { movies, people, verdicts, rows: cleanRows(rows && rows.data), layout: cleanLayout(lay && lay.data), soundtracks: (snd && snd.data && snd.data.albums) || {}, buttons: cleanBtns(btns && btns.data), featured: cleanIds(home && home.data && home.data.featured), homeImages: cleanImages(home && home.data && home.data.images), builtAt: started, fullAt: started, source: 'full' };
   } catch (e) {
     if (!prev) throw e;
     // Keep builtAt from the previous file so the app still asks for every change made since then.
     console.warn('[seo] Firestore unavailable (' + e.message + '); reusing the live catalogue.json from ' + prev.builtAt);
-    return { ...fromPrev(), verdicts: [], rows: cleanRows(prev.rows), layout: cleanLayout(prev.layout), buttons: cleanBtns(prev.buttons), featured: cleanIds(prev.featured), builtAt: prev.builtAt, fullAt: prev.fullAt, source: 'previous' };
+    return { ...fromPrev(), verdicts: [], rows: cleanRows(prev.rows), layout: cleanLayout(prev.layout), buttons: cleanBtns(prev.buttons), featured: cleanIds(prev.featured), homeImages: cleanImages(prev.homeImages), builtAt: prev.builtAt, fullAt: prev.fullAt, source: 'previous' };
   }
 }
 
@@ -412,13 +413,37 @@ function heroLineOf(d) {
   const m = syn.match(/^.{20,}?[.!?](?=\s|$)/), first = m ? m[0] : syn;
   return first.length > 160 ? first.slice(0, 157).replace(/\s+\S*$/, '') + '…' : first;
 }
-function homeHeroMarkup(m, url, n) {
+// The picture the app's home banner shows for a title (app/main.js heroArt + heroNews + freshVid): Admin's home-image choice, else the
+// new trailer's own HD thumbnail while its "New trailer" tag is active, else the movie banner. The page's first picture is
+// preloaded from this, so it has to be the same one the app draws or the app's swap becomes the Largest Contentful Paint.
+function homeHeroBanner(m, images) {
+  const d = m.data, banner = safeUrl(d.bannerUrl), isoDay = x => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
+  const td = new Date().toISOString().slice(0, 10), since = iso => Math.floor((Date.parse(td) - Date.parse(String(iso).slice(0, 10))) / 864e5);
+  const cat = k => { k = String(k || '').toLowerCase(); return /trailer|teaser|promo|glimpse/.test(k) ? 'trailers' : /song|lyric|music|jukebox|audio|soundtrack|score|bgm|\bost\b|theme/.test(k) ? 'songs' : 'other'; };
+  const vids = (d.videos || []).map(x => { const u = safeUrl(x.url), id = ytId(u); const tu = x.thumbUrl || (x.thumbHd && id ? 'https://i.ytimg.com/vi/' + id + '/maxresdefault.jpg' : '');
+    return { yt: id, cat: cat(x.kind), pub: isoDay(String(x.publishedAt || '').slice(0, 10)) ? String(x.publishedAt).slice(0, 10) : '', thumb: id && safeUrl(tu) && tu.indexOf('/vi/' + id + '/') !== -1 ? tu : '', thumbHd: !!x.thumbHd, other: !x.url }; }).filter(v => v.yt || v.other);
+  const newest = c => vids.filter(v => v.yt && v.cat === c).reduce((b, v) => (!b || (v.pub || '') > (b.pub || '')) ? v : b, null);
+  const fresh = c => vids.filter(v => v.yt && v.cat === c && v.pub && v.pub <= td && since(v.pub) < 7).reduce((b, v) => (!b || v.pub > b.pub) ? v : b, null);
+  const note = d.bannerNote;
+  let nw = null;
+  if (note && String(note.text || '').trim() && isoDay(note.until) && note.until >= td) nw = { kind: 'note', vid: note.btn === 'trailer' ? newest('trailers') : note.btn === 'song' ? newest('songs') : null };
+  else if (d.section !== 'TV shows' && isoDay(d.releaseDate) && d.section === 'In theatres' && since(d.releaseDate) >= 0 && since(d.releaseDate) < 7) nw = { kind: 'theatres' };
+  else { const tr = fresh('trailers'); if (tr) nw = { kind: 'trailer', vid: tr }; }
+  const clip = safeUrl(d.trailerFileUrl);
+  const heroV = clip ? null : (vids.filter(v => v.yt && v.cat !== 'extras' && v.cat !== 'interviews').filter(v => v.cat === 'trailers')[0] || vids.filter(v => v.yt)[0] || null);
+  const hp = (images || {})[m.id] || 'auto'; let hv = null;
+  if (hp === 'thumb') hv = (nw && nw.vid && nw.vid.yt ? nw.vid : null) || heroV;
+  else if (hp === 'auto' && nw && nw.kind === 'trailer' && nw.vid && nw.vid.thumb && nw.vid.thumbHd) hv = nw.vid;
+  if (hv && hv.yt) return (hv.thumb || 'https://i.ytimg.com/vi/' + hv.yt + '/hqdefault.jpg');
+  return banner;
+}
+function homeHeroMarkup(m, url, n, images) {
   const d = m.data, tv = d.section === 'TV shows', ott = d.section === 'On OTT';
   const bits = [tv ? 'TV show' + (d.platform ? ' · ' + d.platform : '') : ott ? 'Film · ' + (d.platform || 'OTT') : 'Film',
     String(d.genre || '').split(/,| /)[0] ? String(d.genre).split(',')[0] : null, d.releaseDate ? String(d.releaseDate).slice(0, 4) : null, d.runtime || null].filter(Boolean);
   const meta = bits.map((t, i) => (i ? '<i aria-hidden="true"></i>' : '') + '<span>' + esc(t) + '</span>').join('') + (d.certificate ? '<i aria-hidden="true"></i><span class="cert">' + esc(d.certificate) + '</span>' : '');
   const len = String(d.title || '').length, line = heroLineOf(d);
-  const banner = safeUrl(d.bannerUrl);
+  const banner = homeHeroBanner(m, images);
   return '<div id="heroBox" data-kind="home"' + (banner ? ' data-banner="' + esc(banner) + '"' : '') + '><section class="fh rs-static" aria-label="Featured: ' + esc(d.title) + '"><div class="scrim"></div><div class="fb">' +
     '<div class="logo' + (len > 28 ? ' long' : len > 16 ? ' mid' : '') + '">' + esc(d.title) + '</div><div class="meta">' + meta + '</div>' +
     (line ? '<p class="syn">' + esc(line) + '</p>' : '') +
@@ -1142,7 +1167,7 @@ async function main() {
   }
 
   // compact and slim are defined above the title pages, which use them for each page's seed.
-  const cat = { builtAt: data.builtAt, fullAt: data.fullAt, rows: data.rows, layout: data.layout, buttons: data.buttons, featured: data.featured || [],
+  const cat = { builtAt: data.builtAt, fullAt: data.fullAt, rows: data.rows, layout: data.layout, buttons: data.buttons, featured: data.featured || [], homeImages: data.homeImages || {},
     movies: data.movies.filter(m => m.data).map(m => ({ id: m.id, data: slim(m.data) })),
     people: Object.fromEntries(data.people.filter(p => p.data).map(p => [p.id, compact(p.data)])) };
   write('catalogue.json', JSON.stringify(cat));
@@ -1257,8 +1282,8 @@ async function main() {
   const homeSeed = featured.length ? { builtAt: data.builtAt, movies: featured.map(o => ({ id: o.id, data: slim(o.data) })), people: {}, verdicts: verdictsFor(featured.map(o => o.id)) } : null;
   const homeHtml = page(shell, { title: 'MoodnFlix — Reviews for Indian movies and series', description: 'Verdicts, reviews and trailers for Bollywood and regional Indian films and series, with scores from people you follow.',
     canonical: '/', ogPath: '/', ogType: 'website', image: null, jsonld: homeLd, route: 'home', body: homeBody,
-    seed: homeSeed, hero: homeSeed ? { banner: safeUrl(featured[0].data.bannerUrl) } : null,
-    heroHtml: homeSeed ? homeHeroMarkup(featured[0], movieUrl(featured[0]), featured.length) : '' });
+    seed: homeSeed, hero: homeSeed ? { banner: homeHeroBanner(featured[0], data.homeImages) } : null,
+    heroHtml: homeSeed ? homeHeroMarkup(featured[0], movieUrl(featured[0]), featured.length, data.homeImages) : '' });
   write('index.html', homeHtml);
 
   // Browse: all sections, then one page per section listing every title in it

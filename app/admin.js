@@ -506,10 +506,11 @@ window.ReelAdmin = function (env) {
     });
     return out.sort(function (a, b) { return peWhen(b.m.data, b.c).localeCompare(peWhen(a.m.data, a.c)); });
   }
+  var PE_FACTS = [['born', 'Born', 'e.g. 5 April 1996 · 30 years, Virajpet, Karnataka'], ['occupation', 'Occupation', 'e.g. Actor, Producer'], ['yearsActive', 'Years active', 'e.g. 2016–present'], ['languages', 'Languages', 'e.g. Telugu, Hindi, Kannada, Tamil'], ['knownFor', 'Known for', 'e.g. Pushpa, Animal'], ['spouse', 'Spouse', 'e.g. [Vijay Deverakonda](/person/vijay-deverakonda) (m. 2026)'], ['parents', 'Parents', 'e.g. Madan Mandanna, Suman Mandanna'], ['siblings', 'Siblings', ''], ['education', 'Education', '']];
   function peStart(key) {
     var st = people[key] || {}, any = personCredits(key)[0];
     var name = st.name || (any && any.c.name) || (allPeople().filter(function (p) { return p.key === key; })[0] || {}).name || '';
-    pe = { key: key, d: { name: name, bio: st.bio || '', birthday: st.birthday || '', birthplace: st.birthplace || '', gender: st.gender || '', aka: (st.aka || []).slice(), pop: popState(key), seoTitle: st.seoTitle || '', seoDescription: st.seoDescription || '' },
+    pe = { key: key, d: { name: name, bio: st.bio || '', birthday: st.birthday || '', birthplace: st.birthplace || '', gender: st.gender || '', aka: (st.aka || []).slice(), pop: popState(key), seoTitle: st.seoTitle || '', seoDescription: st.seoDescription || '', facts: Object.assign({}, st.facts || {}), factsHide: Object.assign({}, st.factsHide || {}) },
       cr: {}, ott: {}, dirty: false, saving: false, tab: 'miss', crTab: 'all', q: '', crAll: false };
   }
   function peTouch() { if (pe && !pe.dirty) { pe.dirty = true; peBar(); } }
@@ -621,6 +622,14 @@ window.ReelAdmin = function (env) {
         fld('pe_pop', 'Popular list', popIn, 'Automatic ranks by billing, recent work and verdicts.'),
         h('div', { class: 'field wide' }, [h('label', { class: 'l', for: 'pe_aka', text: 'Also known as' }), akaBox, h('div', { class: 'note', text: 'Search finds them by these names too.' })])
       ]),
+      h('div', { class: 'pe-qf' }, [h('h3', { text: 'Quick facts (About box on the page)' }),
+        h('div', { class: 'note', text: 'Leave a row empty to show the automatic value (Born, Occupation, Years active, Languages and Known for come from the page itself; Spouse, Parents, Siblings and Education only show once filled in). To link a person MoodnFlix has a page for, write [Name](/person/their-slug). Untick Show to hide a row.' })].concat(PE_FACTS.map(function (f) {
+          var inp = h('input', { class: 'in', id: 'pe_f_' + f[0], maxlength: 240, placeholder: f[2], disabled: !canWrite, style: 'flex:1;min-width:0' }); inp.value = d.facts[f[0]] || '';
+          inp.addEventListener('input', function () { pe.d.facts[f[0]] = inp.value; peTouch(); });
+          var cb = h('input', { type: 'checkbox', id: 'pe_fs_' + f[0], checked: !d.factsHide[f[0]], disabled: !canWrite });
+          cb.addEventListener('change', function () { if (cb.checked) delete pe.d.factsHide[f[0]]; else pe.d.factsHide[f[0]] = true; peTouch(); });
+          return h('div', { class: 'field', style: 'display:flex;align-items:center;gap:10px;margin:6px 0' }, [h('label', { class: 'l', for: 'pe_f_' + f[0], style: 'flex:0 0 96px;margin:0', text: f[1] }), inp, h('label', { style: 'display:flex;align-items:center;gap:5px;font-size:13px' }, [cb, 'Show'])]);
+        }))),
       safeUrl(st.photoUrl) ? h('div', {}, [h('button', { type: 'button', class: 'btn small danger', text: 'Remove photo', disabled: !canWrite, on: { click: function () { removePhoto(d.name || key); } } })]) : h('div', { class: 'note', text: 'No photo yet: tap the circle at the top to add a square headshot you have the rights to use.' })
     ]));
 
@@ -825,7 +834,10 @@ window.ReelAdmin = function (env) {
       var body = { name: name, bio: String(d.bio || '').trim().slice(0, 600), updatedAt: new Date().toISOString(),
         birthday: /^\d{4}-\d{2}-\d{2}$/.test(d.birthday || '') ? d.birthday : '', birthplace: String(d.birthplace || '').trim().slice(0, 120), gender: d.gender || '',
         aka: d.aka.map(function (x) { return String(x).trim().slice(0, 80); }).filter(function (x, i, a) { return x && personKey(x) !== k && a.indexOf(x) === i; }).slice(0, 10),
-        seoTitle: String(d.seoTitle || '').replace(/\s+/g, ' ').trim().slice(0, 120), seoDescription: String(d.seoDescription || '').replace(/\s+/g, ' ').trim().slice(0, 320) };
+        seoTitle: String(d.seoTitle || '').replace(/\s+/g, ' ').trim().slice(0, 120), seoDescription: String(d.seoDescription || '').replace(/\s+/g, ' ').trim().slice(0, 320),
+        facts: PE_FACTS.reduce(function (o, f) { var v = String((d.facts || {})[f[0]] || '').replace(/\s+/g, ' ').trim().slice(0, 240); if (v) o[f[0]] = v; return o; }, {}),
+        factsHide: PE_FACTS.reduce(function (o, f) { if ((d.factsHide || {})[f[0]]) o[f[0]] = true; return o; }, {}) };
+      if (Object.keys(body.facts).length) body.factsUpdated = new Date().toISOString();
       // 2. A new name: rename on every title (that moves the people record), then write the profile at the new address.
       var p = k !== oldKey ? renamePerson(oldKey, name) : Promise.resolve();
       return p.then(function () { return db.doc('people/' + k).set(body, { merge: true }); })
