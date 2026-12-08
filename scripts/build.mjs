@@ -1089,6 +1089,28 @@ async function main() {
     }
   }
 
+  // ----- shared photo links: /person/<slug>/photo/<id> -----
+  // The photo viewer's Share button links here, so WhatsApp, X and others show the shared photo as the preview rather
+  // than the profile picture. Each page is the person page with its preview tags pointing at that one photo; the app reads
+  // the address and opens the viewer on it (app/main.js parseRoute and drawPerson). The key is the photo's id, or its
+  // number (1, 2, …) when it has none: the same list and order the app uses. Kept out of Google: canonical is the person
+  // page and the page is noindex. vercel.json sends a photo address without a page here (a photo added since this deploy)
+  // to the plain person page, and turns old ?photo= links into these addresses.
+  function writePhotoPages(slug, name, body) {
+    const photos = (((people[slug] || {}).photos) || []).filter(q => q && safeUrl(q.url)).slice(0, 60);
+    photos.forEach((q, i) => {
+      const key = q.id && /^[A-Za-z0-9_-]{1,64}$/.test(q.id) ? q.id : String(i + 1);
+      const m = safeUrl(q.url).match(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/);
+      // A plain JPEG, not f_auto: some link-preview fetchers can't show WebP or AVIF.
+      const image = m && !/^[a-z]{1,3}_[^/]*\//.test(m[2]) ? m[1] + 'f_jpg,q_auto,c_limit,w_1200/' + m[2] : safeUrl(q.url);
+      const title = name + ' photo ' + (i + 1) + ' of ' + photos.length + ' | MoodnFlix';
+      const description = clip('Photos of ' + name + ' on MoodnFlix' + (q.credit ? '. Photo: ' + q.credit : '') + '.', 158);
+      write('person/' + slug + '/photo/' + key + '.html', page(shell, { title, description, canonical: '/person/' + slug, ogType: 'profile', image, wide: true, jsonld: [], route: 'person', body, robots: 'noindex,follow' }));
+      nPhotoPages++;
+    });
+  }
+  let nPhotoPages = 0;
+
   // ----- person pages -----
   const thinPeople = [];
   const when = c => (isTv(c.m.data) && /\d{4}/.test(String(c.year)) ? String(c.year).match(/\d{4}/g).sort().pop() : (c.m.data.releaseDate || ''));
@@ -1162,6 +1184,7 @@ async function main() {
       birthDate: /^\d{4}-\d{2}-\d{2}$/.test(st.birthday || '') ? st.birthday : undefined,
       gender: /^(Male|Female)$/.test(st.gender || '') ? st.gender : undefined };
     write(url.slice(1) + '.html', page(shell, { title, description, canonical: url, ogType: 'profile', image: photo, wide: false, jsonld: [node, { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', '/'], ['People', '/people'], [name, url]].map(([n, u], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + u })) }], route: 'person', body }));
+    writePhotoPages(slug, name, body);
     sitemap.push({ loc: url, lastmod: pageDate(url, title + '\n' + description + '\n' + body), pri: '0.6' });
     nPeople++;
   }
@@ -1721,6 +1744,7 @@ async function main() {
     const name = personName(slug), titles = [...new Map(credits[slug].map(c => [c.m.id, c.m])).values()];
     const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/people">People</a> › ' + esc(name) + '</nav><h1>' + esc(name) + '</h1><ul>' + titles.map(t => '<li>' + tLink(t) + '</li>').join('') + '</ul>';
     write('person/' + slug + '.html', page(shell, { title: personTitleTag(name), description: clip(name + ' on MoodnFlix: ' + list(titles.slice(0, 3).map(t => t.data.title)) + '.', 158), canonical: '/person/' + slug, ogType: 'profile', image: null, wide: false, jsonld: [], route: 'person', body, robots: 'noindex,follow' }));
+    writePhotoPages(slug, name, body);
   }
   const NF_ART = '<svg class="nf4-art" viewBox="0 0 560 170" aria-hidden="true" focusable="false"><rect x="0" y="22" width="560" height="126" rx="10" fill="#16141D" stroke="#2A2733"/><text x="112" y="124" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="92" fill="#F4F1EA">4</text><g transform="translate(280 85)"><circle r="46" fill="#FFC840"/><circle r="9" fill="#0B0A0F"/><circle cx="0" cy="-26" r="9" fill="#0B0A0F"/><circle cx="22" cy="13" r="9" fill="#0B0A0F"/><circle cx="-22" cy="13" r="9" fill="#0B0A0F"/></g><text x="448" y="124" text-anchor="middle" font-family="Anton,Impact,sans-serif" font-size="92" fill="#F4F1EA">4</text></svg>';
   write('404.html', page(shell, { title: 'Page not found | MoodnFlix', description: 'This page doesn’t exist on MoodnFlix.', canonical: null, ogPath: '/', ogType: 'website', image: null, jsonld: [], route: 'home', robots: 'noindex',
@@ -1930,7 +1954,7 @@ async function main() {
   }
 
   console.log(`[seo] SEO tiers: ${JSON.stringify(tierCount)}`);
-  console.log(`[seo] wrote ${nTitles} title pages and ${nVideoPages} video pages (${nRichVideos} rich enough for Google; ${nThinTitles} kept out of the index until they have more substance; ${nRated} with rating markup, min ${MIN_VERDICTS} verdicts), ${nPeople} person pages (bio, or photo + ${PERSON_PHOTO} titles, or ${PERSON_TITLES} titles), sitemap ${sitemap.length} URLs, site ${SITE}, ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  console.log(`[seo] wrote ${nTitles} title pages and ${nVideoPages} video pages (${nRichVideos} rich enough for Google; ${nThinTitles} kept out of the index until they have more substance; ${nRated} with rating markup, min ${MIN_VERDICTS} verdicts), ${nPeople} person pages (bio, or photo + ${PERSON_PHOTO} titles, or ${PERSON_TITLES} titles), ${nPhotoPages} shared-photo pages, sitemap ${sitemap.length} URLs, site ${SITE}, ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
 
 main().catch(e => { console.error('[seo] build failed:', e && e.stack || e); process.exit(1); });

@@ -109,6 +109,10 @@
       "destination": "/"
     },
     {
+      "source": "/person/:slug/photo/:id",
+      "destination": "/person/:slug"
+    },
+    {
       "source": "/people",
       "destination": "/"
     },
@@ -179,6 +183,18 @@
       "source": "/person/tripti-dimri",
       "destination": "/person/triptii-dimri",
       "permanent": true
+    },
+    {
+      "source": "/person/:slug",
+      "has": [
+        {
+          "type": "query",
+          "key": "photo",
+          "value": "(?<photo>[A-Za-z0-9_-]{1,64})"
+        }
+      ],
+      "destination": "/person/:slug/photo/:photo",
+      "permanent": false
     },
     {
       "source": "/:path*",

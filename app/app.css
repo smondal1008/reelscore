@@ -2343,7 +2343,10 @@ body.nocnt .bn, body.nocnt .bcount, body.nocnt .gc, body.nocnt .cnt, body.nocnt 
 .lede.hook .hook-more:hover { text-decoration: underline; }
 .tp .poster.zoomable { padding: 0; cursor: zoom-in; font: inherit; color: inherit; background-size: cover; background-position: center; }
 .tp .poster.zoomable:focus-visible { outline: 2px solid var(--accent, #F5A623); outline-offset: 3px; }
-.pz { position: fixed; inset: 0; z-index: 9999; background: rgba(8,8,12,.92); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; overflow: hidden; touch-action: none; overscroll-behavior: contain; }
+.pz { position: fixed; inset: 0; z-index: 9999; background: rgba(8,8,12,.92); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
+/* Title-page poster viewer and the people photo viewer handle pinch, pan and double-tap themselves (app/main.js), so the
+   page underneath never zooms and the zoomed picture can fill the screen. */
+.pz.pz-zoom, .pv { overflow: hidden; touch-action: none; overscroll-behavior: contain; }
 .pz.zoomed { cursor: grab; }
 .pz.zoomed:active { cursor: grabbing; }
 .pz-img { width: min(92vw, 640px); aspect-ratio: 2/3; max-height: 88vh; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.7); background-size: contain; background-repeat: no-repeat; background-position: center; transform-origin: 0 0; will-change: transform; }
@@ -2640,6 +2643,9 @@ body.pz-open { overflow: hidden; }
 .pcols > .pside { flex: 0 0 380px; max-width: 100%; }
 @media (min-width: 1000px) { .pcols > .pside { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: thin; } }
 @media (max-width: 999px) { .pcols > .pside { flex: 1 1 100%; } }
+/* Person page on phones and tablets: the side column (About, Quick facts, Works most with, News, By language) stacks under
+   the content, so it shows only on the Overview tab; Filmography, Photos, Videos, Songs and News stand alone. */
+@media (max-width: 999px) { .pcols[data-view]:not([data-view="over"]) > .pside { display: none; } }
 .pnow2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 640px) { .pnow2 { grid-template-columns: 1fr; } }
 .pnc { transition: transform .2s, border-color .2s; }
@@ -2722,7 +2728,8 @@ body.pz-open { overflow: hidden; }
 .pv-toast[hidden] { display: none; }
 .pvcol { position: relative; display: flex; flex-direction: column; align-items: center; max-width: 100%; min-height: 0; }
 .pvf { position: relative; overflow: hidden; border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.7); touch-action: none; cursor: zoom-in; max-width: 100%; }
-.pv.zm .pvf { cursor: grab; }
+.pv.zm .pvf { cursor: grab; overflow: visible; border-radius: 0; box-shadow: none; }
+.pv.zm { cursor: grab; }
 .pvf img { display: block; max-width: min(92vw, 1000px); max-height: calc(100vh - 215px); max-height: calc(100dvh - 215px); transform-origin: 50% 50%; user-select: none; -webkit-user-drag: none; will-change: transform; }
 .pv.tall .pvf img { max-height: calc(100vh - 92px); max-height: calc(100dvh - 92px); }
 .pvf .pz-wm { right: 10px; bottom: 10px; }
