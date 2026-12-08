@@ -6657,6 +6657,19 @@
       h('div', { class: 'pz-img pz-ph' }, [h('img', { src: url, alt: name, draggable: 'false' }), h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })])]);
     document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); x.focus();
   }
+  // Photo viewer for a person's gallery: arrows, swipe-free buttons, Esc, credit line, watermark.
+  function openPhotoViewer(list, i, name) {
+    var prev = document.activeElement, box, idx = i;
+    function close() { if (!box) return; document.removeEventListener('keydown', onKey); box.remove(); box = null; document.body.classList.remove('pz-open'); if (prev && prev.focus) prev.focus(); }
+    function onKey(e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }
+    var img = h('img', { alt: name + ' photo', draggable: 'false' }), cap = h('div', { class: 'pv-cap' });
+    function show() { var q = list[idx]; img.src = cld(q.url, 1400); cap.textContent = (q.credit ? 'Photo: ' + q.credit + ' · ' : '') + (idx + 1) + ' of ' + list.length; }
+    function go(d) { idx = (idx + d + list.length) % list.length; show(); }
+    var x = h('button', { type: 'button', class: 'pz-x', 'aria-label': 'Close', text: '×', on: { click: function (e) { e.stopPropagation(); close(); } } });
+    var nav = list.length > 1 ? [h('button', { type: 'button', class: 'pv-nav l', 'aria-label': 'Previous photo', text: '‹', on: { click: function (e) { e.stopPropagation(); go(-1); } } }), h('button', { type: 'button', class: 'pv-nav r', 'aria-label': 'Next photo', text: '›', on: { click: function (e) { e.stopPropagation(); go(1); } } })] : [];
+    box = h('div', { class: 'pz pv', role: 'dialog', 'aria-modal': 'true', 'aria-label': name + ' photos', on: { click: close, contextmenu: function (e) { e.preventDefault(); } } }, [x].concat(nav, [h('div', { class: 'pz-img pz-ph' }, [img, h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })]), cap]));
+    show(); document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); x.focus();
+  }
   function drawPerson() {
     var v = $('view-person');
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
@@ -6739,6 +6752,7 @@
         if (x.cat === 'songs') songs.push(it); else if (x.cat !== 'episodes' && x.cat !== 'extras') vids.push(it);
       });
     });
+    var photos = ((stored && stored.photos) || []).filter(function (q) { return q && safeUrl(q.url); }).slice(0, 60);
     var byWhen = function (a, b) { return b.when.localeCompare(a.when); };
     vids.sort(byWhen); songs.sort(byWhen);
     var foldN = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }, nameF = foldN(name);
@@ -6801,7 +6815,7 @@
     v.appendChild(hdr);
     if (photo) personTint(personPhotoUrl(name, 160), function (c) { hdr.style.background = 'linear-gradient(135deg,' + c + ' 0%,var(--panel) 72%)'; });
     // ---- Tabs ----
-    var TV = [['over', 'Overview', 0], ['film', 'Filmography', titles.length], ['vid', 'Videos', vids.length], ['song', 'Songs', songs.length], ['news', 'News', news.length]].filter(function (x) { return x[0] === 'over' || x[2]; });
+    var TV = [['over', 'Overview', 0], ['film', 'Filmography', titles.length], ['photo', 'Photos', photos.length], ['vid', 'Videos', vids.length], ['song', 'Songs', songs.length], ['news', 'News', news.length]].filter(function (x) { return x[0] === 'over' || x[2]; });
     if (!TV.some(function (x) { return x[0] === PF.view; })) PF.view = 'over';
     var tabs = h('div', { class: 'pp-tabs', role: 'tablist', 'aria-label': name + ' sections' });
     v.appendChild(h('div', { class: 'wrapx pp-tabwrap' }, [tabs]));
@@ -6975,14 +6989,26 @@
       if (list.length > LIM && shown.length < list.length) sec.appendChild(h('button', { type: 'button', class: 'btn more', id: 'pfmore', text: 'Show all ' + list.length, on: { click: function () { if (full) { PF.fAll = true; redraw(); } else setView('film'); } } }));
       return sec;
     }
+    function photosSec(teaser) {
+      var list = teaser ? photos.slice(0, 8) : photos;
+      return h('section', { class: 'psec', 'aria-labelledby': 'pph' }, [
+        h('div', { class: 'psech' }, [h('h2', { id: 'pph', text: 'Photos' }), teaser && photos.length > 4 ? h('a', { class: 'psecl', href: '#', text: 'See all ' + photos.length + ' →', on: { click: function (e) { e.preventDefault(); setView('photo'); } } }) : null]),
+        h('div', { class: 'phg' + (teaser ? ' tz' : '') }, list.map(function (q, i) {
+          var ar = q.w > 0 && q.h > 0 ? Math.max(.5, Math.min(2, q.w / q.h)) : .75;
+          return h('button', { type: 'button', class: 'phi', style: 'flex:' + ar + ' 1 ' + Math.round(ar * 170) + 'px', 'aria-label': 'Open photo ' + (i + 1) + ' of ' + photos.length, on: { click: function () { openPhotoViewer(photos, i, name); } } },
+            [h('img', { src: cld(q.url, 480), alt: name + ' photo ' + (i + 1), loading: 'lazy', decoding: 'async' })]);
+        }).concat([h('span', { class: 'phf', 'aria-hidden': 'true' })]))
+      ]);
+    }
     function drawBody() {
       body.innerHTML = '';
       if (PF.view === 'over') {
-        [comingSec(), nowSec(), knownSec(), filmSec(false)].forEach(function (x) { if (x) body.appendChild(x); });
+        [comingSec(), nowSec(), knownSec(), photos.length >= 3 ? photosSec(true) : null, filmSec(false)].forEach(function (x) { if (x) body.appendChild(x); });
         if (vids.length >= 3) body.appendChild(vsection('pvh', 'Videos', vids, false, 3, 'vid'));
         if (songs.length >= 3) body.appendChild(vsection('psh', 'Songs', songs, true, 3, 'song'));
         if (news.length) body.appendChild(newsBox('pp-newsm'));
       } else if (PF.view === 'film') body.appendChild(filmSec(true));
+      else if (PF.view === 'photo') body.appendChild(photosSec(false));
       else if (PF.view === 'vid') body.appendChild(vsection('pvh', 'Videos', vids, false, 0));
       else if (PF.view === 'song') body.appendChild(vsection('psh', 'Songs', songs, true, 0));
       else if (PF.view === 'news') body.appendChild(h('section', { class: 'psec' }, [h('h2', { text: 'News about ' + name }), h('div', { class: 'pnl' }, news.map(newsRow))]));

@@ -510,7 +510,7 @@ window.ReelAdmin = function (env) {
   function peStart(key) {
     var st = people[key] || {}, any = personCredits(key)[0];
     var name = st.name || (any && any.c.name) || (allPeople().filter(function (p) { return p.key === key; })[0] || {}).name || '';
-    pe = { key: key, d: { name: name, bio: st.bio || '', birthday: st.birthday || '', birthplace: st.birthplace || '', gender: st.gender || '', aka: (st.aka || []).slice(), pop: popState(key), seoTitle: st.seoTitle || '', seoDescription: st.seoDescription || '', facts: Object.assign({}, st.facts || {}), factsHide: Object.assign({}, st.factsHide || {}) },
+    pe = { key: key, d: { name: name, bio: st.bio || '', birthday: st.birthday || '', birthplace: st.birthplace || '', gender: st.gender || '', aka: (st.aka || []).slice(), pop: popState(key), seoTitle: st.seoTitle || '', seoDescription: st.seoDescription || '', facts: Object.assign({}, st.facts || {}), factsHide: Object.assign({}, st.factsHide || {}), photos: (st.photos || []).map(function (q) { return { url: q.url, id: q.id || '', credit: q.credit || '', w: q.w || 0, h: q.h || 0 }; }) },
       cr: {}, ott: {}, dirty: false, saving: false, tab: 'miss', crTab: 'all', q: '', crAll: false };
   }
   function peTouch() { if (pe && !pe.dirty) { pe.dirty = true; peBar(); } }
@@ -622,6 +622,38 @@ window.ReelAdmin = function (env) {
         fld('pe_pop', 'Popular list', popIn, 'Automatic ranks by billing, recent work and verdicts.'),
         h('div', { class: 'field wide' }, [h('label', { class: 'l', for: 'pe_aka', text: 'Also known as' }), akaBox, h('div', { class: 'note', text: 'Search finds them by these names too.' })])
       ]),
+      (function () {
+        var box = h('div', { class: 'pe-photos' }), grid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px' }), msg = h('div', { class: 'note', role: 'status' });
+        function drawPh() {
+          grid.innerHTML = '';
+          pe.d.photos.forEach(function (q, i) {
+            var ci = h('input', { class: 'in', maxlength: 120, placeholder: 'Credit, e.g. Wikimedia Commons / Name', 'aria-label': 'Credit for photo ' + (i + 1), disabled: !canWrite }); ci.value = q.credit || '';
+            ci.addEventListener('input', function () { q.credit = ci.value; peTouch(); });
+            grid.appendChild(h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, [
+              h('img', { src: q.url, alt: '', style: 'width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px', loading: 'lazy' }), ci,
+              h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { pe.d.photos.splice(i, 1); peTouch(); drawPh(); } } })]));
+          });
+        }
+        var add = h('button', { type: 'button', class: 'btn small', text: 'Add photos', disabled: !canWrite || !canUpload, on: { click: function () {
+          var fi = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, class: 'sr' }); document.body.appendChild(fi);
+          fi.addEventListener('change', function () {
+            var files = Array.prototype.slice.call(fi.files); fi.remove();
+            var jobs = files.filter(function (f) { return /^image\/(png|jpeg|webp)$/.test(f.type) && f.size <= 10 * 1024 * 1024; });
+            if (pe.d.photos.length + jobs.length > 60) { msg.textContent = 'Up to 60 photos per person.'; return; }
+            if (jobs.length < files.length) msg.textContent = 'Skipped files that are not PNG, JPEG or WebP, or are over 10 MB.'; else msg.textContent = '';
+            if (!jobs.length) return; add.disabled = true; msg.textContent = 'Uploading ' + jobs.length + (jobs.length === 1 ? ' photo…' : ' photos…');
+            Promise.all(jobs.map(function (f) { return assets.upload(f).then(function (res) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok({ url: res.url, id: res.id, credit: '', w: im.naturalWidth, h: im.naturalHeight }); }; im.onerror = function () { ok({ url: res.url, id: res.id, credit: '', w: 0, h: 0 }); }; im.src = res.url; }); }); }))
+              .then(function (r) { r.forEach(function (q) { pe.d.photos.push(q); }); peTouch(); drawPh(); msg.textContent = 'Added ' + r.length + '. Add a credit for each, then Save.'; })
+              .catch(function (e) { msg.textContent = 'Upload failed' + (e && e.message ? ': ' + e.message : '') + '.'; })
+              .then(function () { add.disabled = !canWrite || !canUpload; });
+          });
+          fi.click();
+        } } });
+        drawPh();
+        box.appendChild(h('h3', { text: 'Photos (Photos tab on the page)' })); box.appendChild(h('div', { class: 'note', text: 'Only upload photos MoodnFlix may use, and credit the source. They show in the order below on the person page and open full size with their credit and the moodnflix.com watermark.' }));
+        box.appendChild(add); box.appendChild(msg); box.appendChild(grid);
+        return box;
+      })(),
       h('div', { class: 'pe-qf' }, [h('h3', { text: 'Quick facts (About box on the page)' }),
         h('div', { class: 'note', text: 'Leave a row empty to show the automatic value (Born, Occupation, Years active, Languages and Known for come from the page itself; Spouse, Parents, Siblings and Education only show once filled in). To link a person MoodnFlix has a page for, write [Name](/person/their-slug). Untick Show to hide a row.' })].concat(PE_FACTS.map(function (f) {
           var inp = h('input', { class: 'in', id: 'pe_f_' + f[0], maxlength: 240, placeholder: f[2], disabled: !canWrite, style: 'flex:1;min-width:0' }); inp.value = d.facts[f[0]] || '';
@@ -836,7 +868,8 @@ window.ReelAdmin = function (env) {
         aka: d.aka.map(function (x) { return String(x).trim().slice(0, 80); }).filter(function (x, i, a) { return x && personKey(x) !== k && a.indexOf(x) === i; }).slice(0, 10),
         seoTitle: String(d.seoTitle || '').replace(/\s+/g, ' ').trim().slice(0, 120), seoDescription: String(d.seoDescription || '').replace(/\s+/g, ' ').trim().slice(0, 320),
         facts: PE_FACTS.reduce(function (o, f) { var v = String((d.facts || {})[f[0]] || '').replace(/\s+/g, ' ').trim().slice(0, 240); if (v) o[f[0]] = v; return o; }, {}),
-        factsHide: PE_FACTS.reduce(function (o, f) { if ((d.factsHide || {})[f[0]]) o[f[0]] = true; return o; }, {}) };
+        factsHide: PE_FACTS.reduce(function (o, f) { if ((d.factsHide || {})[f[0]]) o[f[0]] = true; return o; }, {}),
+        photos: (d.photos || []).filter(function (q) { return safeUrl(q.url); }).slice(0, 60).map(function (q) { return { url: q.url, id: q.id || '', credit: String(q.credit || '').trim().slice(0, 120), w: q.w || 0, h: q.h || 0 }; }) };
       if (Object.keys(body.facts).length) body.factsUpdated = new Date().toISOString();
       // 2. A new name: rename on every title (that moves the people record), then write the profile at the new address.
       var p = k !== oldKey ? renamePerson(oldKey, name) : Promise.resolve();
