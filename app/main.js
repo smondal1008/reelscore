@@ -1016,7 +1016,7 @@
     else if (S.route === 'tonight') document.title = 'Tonight: what to watch now | MoodnFlix';
     else if (S.route === 'ottdates') document.title = OTTD_TITLE;
     else if (S.route !== 'title' && S.route !== 'person' && S.route !== 'video') document.title = 'MoodnFlix — Reviews for Indian movies and series';
-    if (S.route === 'news' || S.route === 'lists') loadNews();
+    if (S.route === 'news' || S.route === 'lists' || S.route === 'person') loadNews();
     if (S.route === 'admin') startAdmin();
     S.restoreHome = S.route === 'home' && S.prevRoute === 'title' && !!S.homeSpot;
     S.prevRoute = S.route;
@@ -3142,7 +3142,7 @@
       S.newsLive = snap.docs.map(function (x) { var d = x.data() || {}; d.id = x.id; return d; })
         .filter(function (d) { return d.slug && d.title; })
         .sort(function (a, b) { return String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')); });
-      if (S.route === 'news' || S.route === 'lists') render(true);
+      if (S.route === 'news' || S.route === 'lists' || S.route === 'person') render(true);
     }).catch(function () { loadNews.failed = true; if (S.route === 'news' || S.route === 'lists') render(true); });
   }
   function newsUrl(p) { return POSTS[postKind(p)].base + '/' + p.slug; }
@@ -6628,6 +6628,35 @@
     b.addEventListener('click', function () { if (toggleFace(slug)) paint(); }); paint();
     return h('div', { class: 'pfollowrow' }, [b, h('span', { class: 'note', text: 'Their new films show up in your picks.' })]);
   }
+  // Portrait-derived header colour: an average of the photo, darkened; found once per photo and kept (any failure = the plain header).
+  function personTint(url, cb) {
+    S.tints = S.tints || {};
+    if (S.tints[url]) return cb(S.tints[url]);
+    try { var c0 = localStorage.getItem('rs.tint.' + url); if (c0) { S.tints[url] = c0; return cb(c0); } } catch (e) {}
+    var im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = function () {
+      try {
+        var cv = document.createElement('canvas'); cv.width = cv.height = 16; var cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, 16, 16);
+        var d = cx.getImageData(0, 0, 16, 16).data, r = 0, g = 0, b = 0, wt = 0;
+        for (var i = 0; i < d.length; i += 4) { var mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]), w = 1 + (mx - mn) / 32; r += d[i] * w; g += d[i + 1] * w; b += d[i + 2] * w; wt += w; }
+        var k = 0.42, col = 'rgb(' + Math.round(r / wt * k) + ',' + Math.round(g / wt * k) + ',' + Math.round(b / wt * k) + ')';
+        S.tints[url] = col; try { localStorage.setItem('rs.tint.' + url, col); } catch (e) {}
+        cb(col);
+      } catch (e) {}
+    };
+    im.src = url;
+  }
+  // Phone: tap the portrait to see it full size (same look as the poster zoom on title pages).
+  function openPersonZoom(name, url) {
+    if (!url) return;
+    var prev = document.activeElement, box;
+    function close() { if (!box) return; document.removeEventListener('keydown', onKey); box.remove(); box = null; document.body.classList.remove('pz-open'); if (prev && prev.focus) prev.focus(); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    var x = h('button', { type: 'button', class: 'pz-x', 'aria-label': 'Close', text: '×', on: { click: close } });
+    box = h('div', { class: 'pz', role: 'dialog', 'aria-modal': 'true', 'aria-label': name + ' photo', on: { click: close, contextmenu: function (e) { e.preventDefault(); } } }, [x,
+      h('div', { class: 'pz-img pz-ph' }, [h('img', { src: url, alt: name, draggable: 'false' }), h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })])]);
+    document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); x.focus();
+  }
   function drawPerson() {
     var v = $('view-person');
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
@@ -6657,7 +6686,7 @@
     var known = acting.length >= crew.length ? 'Acting' : (crew[0] && /direct/i.test(crew[0].roles.join(' ')) ? 'Directing' : 'Crew');
     var upcoming = titles.filter(function (t) { return !t.tv && isUpcoming(t.m); }).length;
     var years = []; titles.forEach(function (t) { (t.tv && t.yrs.length ? t.yrs : [(t.m.data.releaseDate || '').slice(0, 4)]).forEach(function (y) { if (y) years.push(y); }); }); years.sort();
-    if (!S.pf || S.pf.slug !== slug) S.pf = { slug: slug, tab: 'all', lang: '', svc: '', svcAll: false, asc: false, all: false, about: false };
+    if (!S.pf || S.pf.slug !== slug) S.pf = { slug: slug, tab: '', lang: '', svc: '', year: '', layout: 'grid', view: 'over', svcAll: false, asc: false, all: false, about: false, qfAll: false, fAll: false };
     var PF = S.pf;
     // Where a title can be seen right now: in theatres (with tickets when we have them), or on the services named in
     // "Now streaming on", with or without a link. The built page uses the same rules (scripts/build.mjs, person pages).
@@ -6695,9 +6724,64 @@
     })).slice(0, 4);
     var roleWords = []; if (acting.length) roleWords.push('Actor'); crew.forEach(function (t) { t.roles.forEach(function (r) { if (CREW_RE.test(r)) { var w = r.replace(/^(co-|executive )/i, ''); w = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); if (roleWords.indexOf(w) === -1) roleWords.push(w); } }); });
     function stat(n, l) { return h('div', { class: 'pstat' }, [h('b', { text: String(n) }), h('span', { text: l })]); }
-    v.appendChild(h('nav', { class: 'pcrumb', 'aria-label': 'Breadcrumb' }, [h('a', { href: '/', text: 'Home' }), ' › ', h('a', { href: '/people', text: 'People' }), ' › ', h('span', { 'aria-current': 'page', text: name })]));
-    v.appendChild(h('section', { class: 'ph phx' }, [
-      photo ? h('img', { class: 'pimg', src: photo, alt: name }) : h('span', { class: 'pini', style: 'background:' + PAL[hash(slug) % PAL.length][1], 'aria-hidden': 'true', text: initials(name) }),
+    var inNow = {}; nowList.forEach(function (t) { inNow[t.m.id] = 1; });
+    var kfl = titles.filter(function (t) { return !t.w.up && !t.tv && !inNow[t.m.id] && (t.acting || !acting.length); }).slice().sort(function (a, b) {
+      return (score(b.m.id).tot - score(a.m.id).tot) || ((safeUrl(b.m.data.posterUrl) ? 1 : 0) - (safeUrl(a.m.data.posterUrl) ? 1 : 0)) || b.key.localeCompare(a.key);
+    }).slice(0, 6);
+    // ---- Videos, songs and news about this person (all from data already on the site) ----
+    var tIds = {}; titles.forEach(function (t) { tIds[t.m.id] = 1; });
+    var vids = [], songs = [], seenYt = {};
+    titles.forEach(function (t) {
+      vidItems(t.m).forEach(function (x) {
+        if (!(x.yt || x.clip) || x.spoil || (x.yt && seenYt[x.yt])) return;
+        if (x.yt) seenYt[x.yt] = 1;
+        var it = { m: t.m, x: x, when: x.pub || t.m.data.releaseDate || '' };
+        if (x.cat === 'songs') songs.push(it); else if (x.cat !== 'episodes' && x.cat !== 'extras') vids.push(it);
+      });
+    });
+    var byWhen = function (a, b) { return b.when.localeCompare(a.when); };
+    vids.sort(byWhen); songs.sort(byWhen);
+    var foldN = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }, nameF = foldN(name);
+    var news = S.newsLive || window.RS_NEWS ? newsList('news').filter(function (p) { return foldN([p.title, p.summary, String(p.body || '').slice(0, 3000)].join(' ')).indexOf(nameF) !== -1; }) : [];
+    // ---- Quick facts: automatic rows from the page's own data, an Admin value wins; rows with nothing are left out ----
+    var SF = (stored && stored.facts) || {}, HID = (stored && stored.factsHide) || {}, qf = [];
+    function qadd(k, label, val) { if (HID[k]) return; var o = String(SF[k] || '').trim(); if (o) val = o; if (val && (typeof val === 'string' ? val.trim() : val.length)) qf.push([label, val]); }
+    var bornTxt = '';
+    if (stored && /^\d{4}-\d{2}-\d{2}$/.test(stored.birthday || '')) {
+      var bd = new Date(stored.birthday + 'T00:00:00'), nw = new Date(), ag = nw.getFullYear() - bd.getFullYear() - ((nw.getMonth() < bd.getMonth() || (nw.getMonth() === bd.getMonth() && nw.getDate() < bd.getDate())) ? 1 : 0);
+      bornTxt = bd.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) + (ag >= 0 && ag < 120 ? ' · ' + ag + ' years' : '');
+    }
+    if (stored && stored.birthplace) bornTxt += (bornTxt ? ', ' : '') + stored.birthplace;
+    qadd('born', 'Born', bornTxt);
+    qadd('occupation', 'Occupation', roleWords.join(', '));
+    var lastY = years[years.length - 1], nowY = String(new Date().getFullYear());
+    qadd('yearsActive', 'Years active', years.length ? years[0] + '–' + (lastY >= String(+nowY - 1) ? 'present' : lastY) : '');
+    qadd('languages', 'Languages', langList.slice(0, 5).join(', '));
+    qadd('knownFor', 'Known for', kfl.slice(0, 3).map(function (t) { return t.m.data.title; }).length ? kfl.slice(0, 3) : '');
+    qadd('spouse', 'Spouse', ''); qadd('parents', 'Parents', ''); qadd('siblings', 'Siblings', ''); qadd('education', 'Education', '');
+    // A value may link a person MoodnFlix has a page for: [Name](/person/slug).
+    function factVal(val) {
+      if (Array.isArray(val)) { var o = []; val.forEach(function (t, i) { if (i) o.push(', '); o.push(h('a', { class: 'pqlink', href: movieUrl(t.m), text: t.m.data.title })); }); return o; }
+      var out = [], re = /\[([^\]]+)\]\((\/person\/[a-z0-9-]+)\)/g, last = 0, mm, s = String(val);
+      while ((mm = re.exec(s))) { if (mm.index > last) out.push(s.slice(last, mm.index)); out.push(h('a', { class: 'pqlink', href: mm[2], text: mm[1] })); last = re.lastIndex; }
+      if (last < s.length) out.push(s.slice(last));
+      return out;
+    }
+    function quickFacts() {
+      if (!qf.length) return null;
+      var wiki = Object.keys(SF).some(function (k) { return String(SF[k] || '').trim(); });
+      var rows = qf.map(function (r, i) { return h('div', { class: 'pqr' + (i >= 4 && !PF.qfAll ? ' pq-x' : '') }, [h('dt', { text: r[0] }), h('dd', {}, factVal(r[1]))]); });
+      return h('div', { class: 'pq' }, [
+        h('h3', { class: 'pqh', text: 'Quick facts' }),
+        h('dl', { class: 'pql' }, rows),
+        qf.length > 4 ? h('button', { type: 'button', class: 'linkbtn pq-more', 'aria-expanded': String(!!PF.qfAll), text: PF.qfAll ? 'Show fewer facts' : 'Show all ' + qf.length + ' facts', on: { click: function () { PF.qfAll = !PF.qfAll; drawSide(); } } }) : null,
+        wiki ? h('p', { class: 'pqs', text: 'Source: Wikipedia (CC BY-SA) · reviewed by MoodnFlix' + (stored.factsUpdated ? ' · Updated ' + fmtDate(String(stored.factsUpdated).slice(0, 10), true) : '') }) : null
+      ]);
+    }
+    // ---- Header: portrait-derived gradient (falls back to the plain panel), phone tap-to-zoom on the portrait ----
+    var pimg = photo ? h('img', { class: 'pimg', src: photo, alt: name, on: { click: function () { if (window.matchMedia('(max-width:760px)').matches) openPersonZoom(name, personPhotoUrl(name, 1000)); } } }) : null;
+    var hdr = h('section', { class: 'ph phx pp-hdr' }, [
+      pimg || h('span', { class: 'pini', style: 'background:' + PAL[hash(slug) % PAL.length][1], 'aria-hidden': 'true', text: initials(name) }),
       h('div', { style: 'min-width:0;flex:999 1 420px' }, [
         h('div', { class: 'kicker acc', text: roleWords.slice(0, 3).join(' · ') || 'Known for · ' + known }),
         h('h1', { class: 'display', style: 'font-size:clamp(36px,5vw,64px);margin-top:6px', text: name }),
@@ -6712,150 +6796,226 @@
           watchable.length ? stat(watchable.length, 'to watch now') : null
         ])
       ])
-    ]));
+    ]);
+    v.appendChild(h('nav', { class: 'pcrumb', 'aria-label': 'Breadcrumb' }, [h('a', { href: '/', text: 'Home' }), ' › ', h('a', { href: '/people', text: 'People' }), ' › ', h('span', { 'aria-current': 'page', text: name })]));
+    v.appendChild(hdr);
+    if (photo) personTint(personPhotoUrl(name, 160), function (c) { hdr.style.background = 'linear-gradient(135deg,' + c + ' 0%,var(--panel) 72%)'; });
+    // ---- Tabs ----
+    var TV = [['over', 'Overview', 0], ['film', 'Filmography', titles.length], ['vid', 'Videos', vids.length], ['song', 'Songs', songs.length], ['news', 'News', news.length]].filter(function (x) { return x[0] === 'over' || x[2]; });
+    if (!TV.some(function (x) { return x[0] === PF.view; })) PF.view = 'over';
+    var tabs = h('div', { class: 'pp-tabs', role: 'tablist', 'aria-label': name + ' sections' });
+    v.appendChild(h('div', { class: 'wrapx pp-tabwrap' }, [tabs]));
     var main = h('div', { class: 'wrapx pwrap' }); v.appendChild(main);
-    // Coming up: published coming-soon titles, soonest first; Remind me works as on title pages.
-    if (comingUp.length) main.appendChild(h('section', { class: 'psec', 'aria-labelledby': 'pup' }, [
-      h('h2', { id: 'pup', text: 'Coming up' }),
-      h('div', { class: 'pnow' }, comingUp.slice(0, 4).map(function (t) {
-        var d = t.m.data, pa = artLazy(t.m, 'poster'), on = hasReminder(t.m.id);
-        return h('article', { class: 'pnc' }, [
-          h('a', { class: 'pnp art', href: movieUrl(t.m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }),
-          h('div', { class: 'pnb' }, [
-            h('span', { class: 'pntag th', text: 'Coming soon' }),
-            h('a', { class: 'pnt', href: movieUrl(t.m), text: d.title }),
-            h('span', { class: 'pnm', text: [t.lang, d.genre].filter(Boolean).join(' · ') }),
-            h('span', { class: 'pnd', text: d.releaseDate ? 'Releasing ' + fmtDate(d.releaseDate) : 'Release date not announced' }),
-            h('button', { type: 'button', class: 'btn small cta', 'aria-pressed': String(on), title: on ? 'Tap to cancel the reminder' : 'Get a reminder on release day', on: { click: function () { toggleRemind(t.m.id); } } }, [icon('bell', 15), on ? 'Reminder set' : 'Remind me'])
-          ])
-        ]);
-      }))
-    ]));
-    // Where to watch: in theatres (tickets when we have them) or streaming (a link when we have one, else the service name).
-    if (nowList.length) main.appendChild(h('section', { class: 'psec', 'aria-labelledby': 'pnow' }, [
-      h('div', { class: 'psech' }, [h('h2', { id: 'pnow', text: 'Where to watch' }),
-        svcNames.length && watchable.length > nowList.length ? h('a', { class: 'psecl', href: '#pfsvc', text: 'All ' + streams.length + ' by service ↓', on: { click: function (e) { e.preventDefault(); var g = $('pfsvc'); if (g) { g.scrollIntoView({ behavior: 'smooth', block: 'center' }); var b = g.querySelector('button'); if (b) b.focus({ preventScroll: true }); } } } }) : null]),
-      h('div', { class: 'pnow' }, nowList.map(function (t) {
-        var d = t.m.data, pa = artLazy(t.m, 'poster'), sv = t.svc.join(' / ') || d.platform || 'streaming';
-        var cta = t.w.th ? (t.w.book ? bookBtn(t.m, 'btn small cta book') : h('span', { class: 'btn small cta static', text: 'In theatres now' }))
-          : t.w.url ? h('a', { class: 'btn small cta watch', href: t.w.url, target: '_blank', rel: 'noopener', 'aria-label': 'Watch ' + d.title + ' on ' + sv }, [platLogo(sv), h('span', { text: 'Watch on ' + t.svc[0] })])
-          : h('span', { class: 'btn small cta static' }, [platLogo(sv), h('span', { text: 'On ' + t.svc.join(', ') })]);
-        return h('article', { class: 'pnc' }, [
-          h('a', { class: 'pnp art', href: movieUrl(t.m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }),
-          h('div', { class: 'pnb' }, [
-            h('span', { class: 'pntag' + (t.w.th ? ' th' : ''), text: (t === latest ? 'Latest · ' : '') + (t.w.th ? 'In theatres' : 'Streaming') }),
-            h('a', { class: 'pnt', href: movieUrl(t.m), text: d.title }),
-            h('span', { class: 'pnm', text: [t.lang, d.genre, t.tv ? 'TV' : d.runtime].filter(Boolean).join(' · ') }),
-            cta
-          ])
-        ]);
-      }))
-    ]));
-    // Known for: released titles, most-rated first, then ones with a poster, then newest.
-    var inNow = {}; nowList.forEach(function (t) { inNow[t.m.id] = 1; });
-    var kfl = titles.filter(function (t) { return !t.w.up && !t.tv && !inNow[t.m.id] && (t.acting || !acting.length); }).slice().sort(function (a, b) {
-      return (score(b.m.id).tot - score(a.m.id).tot) || ((safeUrl(b.m.data.posterUrl) ? 1 : 0) - (safeUrl(a.m.data.posterUrl) ? 1 : 0)) || b.key.localeCompare(a.key);
-    }).slice(0, 6);
-    if (titles.length > 6 && kfl.length >= 3) main.appendChild(h('section', { class: 'psec', 'aria-labelledby': 'pkf' }, [
-      h('h2', { id: 'pkf', text: 'Known for' }),
-      h('div', { class: 'pkf' }, kfl.map(function (t) {
-        var pa = artLazy(t.m, 'poster');
-        return h('a', { class: 'pkc', href: movieUrl(t.m) }, [
-          h('span', { class: 'pkp art', style: pa.style, 'data-bg': pa.bg }, [safeUrl(t.m.data.posterUrl) ? null : h('span', { class: 'ptitle', 'aria-hidden': 'true', text: t.m.data.title })]),
-          h('span', { class: 'pkt', text: t.m.data.title }),
-          h('span', { class: 'pkm', text: [t.key.slice(0, 4), t.lang].filter(Boolean).join(' · ') })
-        ]);
-      }))
-    ]));
     var cols = h('div', { class: 'pcols' }); main.appendChild(cols);
-    // Filmography: grouped by year, with credit-type and language filters.
+    var body = h('div', { class: 'pp-body' }), side = h('aside', { class: 'pside' }); cols.appendChild(body); cols.appendChild(side);
+    function setView(k, noScroll) { PF.view = k; drawTabs(); drawBody(); if (!noScroll) { var r = tabs.getBoundingClientRect(); if (r.top < 0) window.scrollTo({ top: window.pageYOffset + r.top - 8 }); } }
+    function drawTabs() {
+      tabs.innerHTML = '';
+      TV.forEach(function (x) {
+        tabs.appendChild(h('button', { type: 'button', class: 'pp-tab', role: 'tab', 'aria-selected': String(PF.view === x[0]), on: { click: function () { setView(x[0]); } } }, [x[1], x[2] && seeN() ? h('span', { class: 'pp-n', text: String(x[2]) }) : null]));
+      });
+    }
+    // A video or song card: same look as the Trailers and Songs pages.
+    function vcardP(it, song) {
+      var m = it.m, x = it.x, d = m.data, vp = x.yt ? videoPaths(d).filter(function (q) { return q.yt === x.yt; })[0] : null, href = vp ? movieUrl(m) + vp.path : movieUrl(m);
+      var th = x.thumb || (x.yt ? 'https://i.ytimg.com/vi/' + x.yt + '/hqdefault.jpg' : '');
+      return h('article', { class: 'pvc' }, [
+        h('a', { class: 'pvt', href: href, 'aria-label': 'Play ' + (x.title || d.title) }, [th ? h('img', { src: th, alt: '', loading: 'lazy', decoding: 'async', width: 480, height: 270 }) : null, h('span', { class: 'pvk', text: song ? 'Song' : String(x.kind || 'Trailer') }), h('span', { class: 'pvp', 'aria-hidden': 'true', text: '▶' })]),
+        h('a', { class: 'pvn', href: href, text: x.title || d.title }),
+        h('span', { class: 'mt', text: [d.title, x.lang || langOf(d)].filter(Boolean).join(' · ') }),
+        x.yt ? h('span', { class: 'note vviews', 'data-yt': x.yt }) : null,
+        vidRow(m, x)
+      ]);
+    }
+    function vsection(id, label, list, song, n, view) {
+      var sec = h('section', { class: 'psec', 'aria-labelledby': id }, [
+        h('div', { class: 'psech' }, [h('h2', { id: id, text: label }), n && list.length > n ? h('a', { class: 'psecl', href: '#', text: 'See all ' + list.length + ' →', on: { click: function (e) { e.preventDefault(); setView(view); } } }) : null]),
+        h('div', { class: 'pvg' }, (n ? list.slice(0, n) : list).map(function (it) { return vcardP(it, song); }))
+      ]);
+      var ids = list.map(function (it) { return it.x.yt; });
+      setTimeout(function () { fillViews(sec); loadViews(ids, (n ? list.slice(0, n) : list).map(function (it) { return it.x.yt; }), function () { if (sec.isConnected) fillViews(sec); }); }, 0);
+      return sec;
+    }
+    function newsRow(p) {
+      var cv = newsCover(p, 240);
+      return h('a', { class: 'pnr', href: newsUrl(p) }, [
+        cv ? h('img', { class: 'pnri', src: cv, alt: '', loading: 'lazy', width: 96, height: 64 }) : h('span', { class: 'pnri' }),
+        h('span', { class: 'pnrb' }, [h('span', { class: 'pnrm' }, [h('span', { class: 'pnrc', text: 'News' }), h('span', { class: 'note', text: newsDate(p) })]), h('span', { class: 'pnrt', text: p.title })])
+      ]);
+    }
+    function newsBox(cls) {
+      return h('section', { class: 'pbox ' + cls, 'aria-label': 'News about ' + name }, [h('h2', { text: 'News' })].concat(news.slice(0, 3).map(newsRow),
+        news.length > 3 ? [h('button', { type: 'button', class: 'linkbtn', text: 'See all ' + news.length + ' →', on: { click: function () { setView('news'); } } })] : []));
+    }
+    // ---- Overview sections ----
+    function comingSec() {
+      if (!comingUp.length) return null;
+      return h('section', { class: 'psec', 'aria-labelledby': 'pup' }, [
+        h('h2', { id: 'pup', text: 'Coming up' }),
+        h('div', { class: 'pnow' }, comingUp.slice(0, 4).map(function (t) {
+          var d = t.m.data, pa = artLazy(t.m, 'poster'), on = hasReminder(t.m.id);
+          return h('article', { class: 'pnc' }, [
+            h('a', { class: 'pnp art', href: movieUrl(t.m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }),
+            h('div', { class: 'pnb' }, [
+              h('span', { class: 'pntag th', text: 'Coming soon' }),
+              h('a', { class: 'pnt', href: movieUrl(t.m), text: d.title }),
+              h('span', { class: 'pnm', text: [t.lang, d.genre].filter(Boolean).join(' · ') }),
+              h('span', { class: 'pnd', text: d.releaseDate ? 'Releasing ' + fmtDate(d.releaseDate) : 'Release date not announced' }),
+              h('button', { type: 'button', class: 'btn small cta', 'aria-pressed': String(on), title: on ? 'Tap to cancel the reminder' : 'Get a reminder on release day', on: { click: function () { toggleRemind(t.m.id); } } }, [icon('bell', 15), on ? 'Reminder set' : 'Remind me'])
+            ])
+          ]);
+        }))
+      ]);
+    }
+    function nowSec() {
+      if (!nowList.length) return null;
+      return h('section', { class: 'psec', 'aria-labelledby': 'pnow' }, [
+        h('div', { class: 'psech' }, [h('h2', { id: 'pnow', text: 'Where to watch' }),
+          svcNames.length && watchable.length > nowList.length ? h('a', { class: 'psecl', href: '#pfsvc', text: 'All ' + streams.length + ' by service ↓', on: { click: function (e) { e.preventDefault(); setView('film'); PF.svcOpen = true; drawBody(); var g = $('pfsvcsel'); if (g) { g.scrollIntoView({ behavior: 'smooth', block: 'center' }); g.focus(); } } } }) : null]),
+        h('div', { class: 'pnow pnow2' }, nowList.map(function (t) {
+          var d = t.m.data, pa = artLazy(t.m, 'poster'), sv = t.svc.join(' / ') || d.platform || 'streaming';
+          var cta = t.w.th ? (t.w.book ? bookBtn(t.m, 'btn small cta book') : h('span', { class: 'btn small cta static', text: 'In theatres now' }))
+            : t.w.url ? h('a', { class: 'btn small cta watch', href: t.w.url, target: '_blank', rel: 'noopener', 'aria-label': 'Watch ' + d.title + ' on ' + sv }, [platLogo(sv), h('span', { text: 'Watch on ' + t.svc[0] })])
+            : h('span', { class: 'btn small cta static' }, [platLogo(sv), h('span', { text: 'On ' + t.svc.join(', ') })]);
+          return h('article', { class: 'pnc' }, [
+            h('a', { class: 'pnp art', href: movieUrl(t.m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }),
+            h('div', { class: 'pnb' }, [
+              h('span', { class: 'pntag' + (t.w.th ? ' th' : ''), text: (t === latest ? 'Latest · ' : '') + (t.w.th ? 'In theatres' : 'Streaming') }),
+              h('a', { class: 'pnt', href: movieUrl(t.m), text: d.title }),
+              h('span', { class: 'pnm', text: [t.lang, d.genre, t.tv ? 'TV' : d.runtime].filter(Boolean).join(' · ') }),
+              cta
+            ])
+          ]);
+        }))
+      ]);
+    }
+    function knownSec() {
+      if (!(titles.length > 6 && kfl.length >= 3)) return null;
+      return h('section', { class: 'psec', 'aria-labelledby': 'pkf' }, [
+        h('h2', { id: 'pkf', text: 'Known for' }),
+        h('div', { class: 'pkf' }, kfl.map(function (t) {
+          var pa = artLazy(t.m, 'poster'), d = t.m.data;
+          return h('a', { class: 'pkc', href: movieUrl(t.m) }, [
+            h('span', { class: 'pkp art', style: pa.style, 'data-bg': pa.bg }, [safeUrl(d.posterUrl) ? null : h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title }), d.platform && !t.w.th ? platBadge(d.platform, false) : null]),
+            h('span', { class: 'pkt', text: d.title }),
+            h('span', { class: 'pkm', text: [t.key.slice(0, 4), t.lang].filter(Boolean).join(' · ') })
+          ]);
+        }))
+      ]);
+    }
+    // ---- Filmography: a poster grid by default; Acting / Year / Language dropdowns; List view keeps the year headers ----
     var TABS = [['all', 'All credits', titles], ['act', 'Acting', titles.filter(function (t) { return t.acting && !t.tv; })], ['tv', 'TV shows', titles.filter(function (t) { return t.tv; })], ['crew', 'Behind the camera', titles.filter(function (t) { return t.crew && !t.tv; })]].filter(function (x) { return x[0] === 'all' || x[2].length; });
+    if (PF.tab === '') PF.tab = TABS.some(function (x) { return x[0] === 'act' && x[2].length >= 1; }) && acting.length >= crew.length ? 'act' : 'all';
     if (!TABS.some(function (x) { return x[0] === PF.tab; })) PF.tab = 'all';
     if (PF.lang && !langCount[PF.lang]) PF.lang = '';
     if (PF.svc && !bySvc[PF.svc]) PF.svc = '';
-    // A service's tile: its logo when we have one, else its first letter on its colour.
-    function svcIcon(x) {
-      var lg = platLogo(x); if (lg) return lg;
-      var hit = PLAT.filter(function (p) { return p[0].test(x); })[0];
-      return h('span', { class: 'ctalogo svcini', 'aria-hidden': 'true', style: 'background:' + (hit ? hit[2] : '#2B2F3D'), text: x.charAt(0).toUpperCase() });
+    var yearOf = function (t) { return t.w.up && !t.m.data.releaseDate ? 'Upcoming' : t.key.slice(0, 4) || 'Year not listed'; };
+    function pcard(t) {
+      var d = t.m.data, pa = artLazy(t.m, 'poster');
+      var ch = t.roles.filter(function (x) { return !CREW_RE.test(x) && !HOST_RE.test(x); }), cr = t.roles.filter(function (x) { return CREW_RE.test(x) || HOST_RE.test(x); });
+      var line = [yearOf(t), ch.length ? 'as ' + ch.join(' · ') : cr.join(' · '), t.tv && t.eps ? epText(t.eps) : ''].filter(Boolean).join(' · ');
+      return h('div', { class: 'pc', 'data-id': t.m.id }, [
+        h('div', { class: 'pw' }, [h('a', { class: 'pa art', href: movieUrl(t.m), style: pa.style, 'data-bg': pa.bg, 'aria-label': d.title }, [
+          h('span', { class: 'pfade' }), h('span', { class: 'ptitle', 'aria-hidden': 'true', text: d.title }),
+          d.platform && !t.w.up && !t.w.th ? platBadge(d.platform, isTv(t.m)) : null,
+          t.w.th ? h('span', { class: 'nppill', text: 'In theatres' }) : null
+        ])]),
+        h('a', { class: 'nm', href: movieUrl(t.m), text: d.title, tabindex: '-1' }),
+        h('span', { class: 'mt', text: line, title: line }),
+        t.w.text && !t.w.th ? h('span', { class: 'pst' + (t.w.up ? ' up' : ''), text: t.w.text }) : null
+      ]);
     }
-    var film = h('section', { class: 'pfilm', 'aria-labelledby': 'pfh' }); cols.appendChild(film);
-    function drawFilm(focusSel) {
-      film.innerHTML = '';
+    function prow(t) {
+      var d = t.m.data, pa = artLazy(t.m, 'poster');
+      var ch = t.roles.filter(function (x) { return !CREW_RE.test(x) && !HOST_RE.test(x); }), cr = t.roles.filter(function (x) { return CREW_RE.test(x) || HOST_RE.test(x); });
+      var role = [ch.length ? 'as ' + ch.join(' · ') : '', cr.join(' · '), t.tv && t.eps ? epText(t.eps) : ''].filter(Boolean).join(' · ');
+      return h('a', { class: 'prow', href: movieUrl(t.m) }, [
+        h('span', { class: 'prt art', style: pa.style, 'data-bg': pa.bg, 'aria-hidden': 'true' }),
+        h('span', { class: 'prb' }, [h('span', { class: 'prn', text: d.title }), h('span', { class: 'prm', text: [t.lang, d.genre, t.tv ? 'TV' : d.runtime, d.certificate].filter(Boolean).join(' · ') }), role ? h('span', { class: 'prr', text: role }) : null]),
+        t.w.text ? h('span', { class: 'prw' + (t.w.up ? ' up' : '') }, [t.svc.length ? platLogo(t.svc.join(' / ')) : null, h('span', { text: t.w.text })]) : null
+      ]);
+    }
+    function filmSec(full) {
+      var sec = h('section', { class: 'pfilm', 'aria-labelledby': 'pfh' });
       var base = TABS.filter(function (x) { return x[0] === PF.tab; })[0][2];
-      var pre = base.filter(function (t) { return !PF.lang || t.lang === PF.lang; });
-      var svcN = {}; pre.forEach(function (t) { t.svc.forEach(function (x) { svcN[x] = (svcN[x] || 0) + 1; }); });
-      var svcShow = svcNames.filter(function (x) { return svcN[x] || x === PF.svc; });
-      var list = pre.filter(function (t) { return !PF.svc || t.svc.indexOf(PF.svc) !== -1; }).slice().sort(function (a, b) { return PF.asc ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key); });
-      var LIM = 14, shown = PF.all ? list : list.slice(0, LIM);
-      function upd(ch, sel) { return function () { Object.keys(ch).forEach(function (k) { PF[k] = ch[k]; }); drawFilm(sel); }; }
-      film.appendChild(h('div', { class: 'pfhd' }, [
-        h('h2', { id: 'pfh' }, ['Filmography ', seeN() ? h('span', { class: 'note', text: '· ' + list.length + (list.length === 1 ? ' title' : ' titles') }) : null]),
-        list.length > 1 ? h('button', { type: 'button', class: 'chip', id: 'pfsort', text: PF.asc ? 'Oldest first' : 'Newest first', 'aria-label': 'Sort: ' + (PF.asc ? 'oldest first' : 'newest first') + '. Tap to change', on: { click: upd({ asc: !PF.asc }, '#pfsort') } }) : null
-      ]));
-      if (TABS.length > 1) film.appendChild(h('div', { class: 'chips', role: 'group', 'aria-label': 'Credit type' }, TABS.map(function (x) {
-        return h('button', { type: 'button', class: 'chip', 'data-k': x[0], 'aria-pressed': String(PF.tab === x[0]), text: x[1] + ' · ' + x[2].length, on: { click: upd({ tab: x[0], all: false }, '[data-k="' + x[0] + '"]') } });
-      })));
-      if (langList.length > 1) film.appendChild(h('div', { class: 'chips', role: 'group', 'aria-label': 'Language' }, [['', 'Any language']].concat(langList.map(function (l) { return [l, l]; })).map(function (x) {
-        return h('button', { type: 'button', class: 'chip', 'data-l': x[0], 'aria-pressed': String(PF.lang === x[0]), text: x[1], on: { click: upd({ lang: x[0], all: false }, '[data-l="' + x[0] + '"]') } });
-      })));
-      if (svcShow.length) {
-        var SV = 6, svs = PF.svcAll ? svcShow : svcShow.slice(0, SV);
-        if (PF.svc && svs.indexOf(PF.svc) === -1) svs = svs.concat([PF.svc]);
-        film.appendChild(h('div', { class: 'chips psvc', id: 'pfsvc', role: 'group', 'aria-label': 'Streaming on' }, [h('span', { class: 'psvcl', text: 'Streaming on' })].concat(svs.map(function (x) {
-          return h('button', { type: 'button', class: 'chip', 'data-s': x, 'aria-pressed': String(PF.svc === x), on: { click: upd({ svc: PF.svc === x ? '' : x, all: false }, '[data-s="' + x.replace(/"/g, '') + '"]') } }, [svcIcon(x), h('span', { text: x }), h('span', { class: 'psvcn', text: String(svcN[x] || 0) })]);
-        }), svcShow.length > SV && !PF.svcAll ? [h('button', { type: 'button', class: 'chip', id: 'pfsvcm', text: '+' + (svcShow.length - SV) + ' more', on: { click: upd({ svcAll: true }, '[data-s="' + svcShow[SV].replace(/"/g, '') + '"]') } })] : [])));
+      function pass(skip) { return base.filter(function (t) { return (skip === 'lang' || !PF.lang || t.lang === PF.lang) && (skip === 'year' || !PF.year || yearOf(t) === PF.year) && (skip === 'svc' || !PF.svc || t.svc.indexOf(PF.svc) !== -1); }); }
+      var list = pass().slice().sort(function (a, b) { return PF.asc ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key); });
+      var yc = {}; pass('year').forEach(function (t) { var y = yearOf(t); yc[y] = (yc[y] || 0) + 1; });
+      if (PF.year && !yc[PF.year]) PF.year = '';
+      var ylist = Object.keys(yc).sort(function (a, b) { return b.localeCompare(a); });
+      var lc = {}; pass('lang').forEach(function (t) { if (t.lang) lc[t.lang] = (lc[t.lang] || 0) + 1; });
+      var sc = {}; pass('svc').forEach(function (t) { t.svc.forEach(function (x) { sc[x] = (sc[x] || 0) + 1; }); });
+      var scl = svcNames.filter(function (x) { return sc[x] || x === PF.svc; });
+      function upd(ch, sel) { return function () { Object.keys(ch).forEach(function (k) { PF[k] = ch[k]; }); redraw(sel); }; }
+      function redraw(sel) { var n = filmSec(full); sec.replaceWith(n); sec = n; if (sel) { var f = n.querySelector(sel); if (f) f.focus(); } }
+      function dd(id, label, val, opts, key) {
+        var sel = h('select', { class: 'pp-sel' + (val ? ' on' : ''), id: id, 'aria-label': label, on: { change: function () { var c = {}; c[key] = sel.value; c.all = false; Object.keys(c).forEach(function (k) { PF[k] = c[k]; }); redraw('#' + id); } } },
+          opts.map(function (o) { var op = h('option', { value: o[0], text: o[1] }); if (o[0] === val) op.selected = true; return op; }));
+        return sel;
       }
-      if (PF.svc) film.appendChild(h('div', { class: 'psvcon', role: 'status' }, [h('span', {}, ['Showing ' + pron + ' ', h('b', { text: String(list.length) }), ' on ', h('b', { text: PF.svc })]),
-        h('button', { type: 'button', class: 'linkbtn', text: 'Show all credits', on: { click: upd({ svc: '', all: false }, '#pfsort') } })]));
-      if (!list.length) film.appendChild(h('div', { class: 'empty', text: 'Nothing matches. Try another language or All credits.' }));
-      var box = h('div', { class: 'pyl' }), cur = null;
-      shown.forEach(function (t) {
-        var y = t.w.up && !t.m.data.releaseDate ? 'Upcoming' : t.key.slice(0, 4) || 'Year not listed';
-        if (y !== cur) { cur = y; box.appendChild(h('div', { class: 'pyr', text: y })); }
-        var d = t.m.data, pa = artLazy(t.m, 'poster');
-        var ch = t.roles.filter(function (x) { return !CREW_RE.test(x) && !HOST_RE.test(x); }), cr = t.roles.filter(function (x) { return CREW_RE.test(x) || HOST_RE.test(x); });
-        var role = [ch.length ? 'as ' + ch.join(' · ') : '', cr.join(' · '), t.tv && t.eps ? epText(t.eps) : ''].filter(Boolean).join(' · ');
-        box.appendChild(h('a', { class: 'prow', href: movieUrl(t.m) }, [
-          h('span', { class: 'prt art', style: pa.style, 'data-bg': pa.bg, 'aria-hidden': 'true' }),
-          h('span', { class: 'prb' }, [
-            h('span', { class: 'prn', text: d.title }),
-            h('span', { class: 'prm', text: [t.lang, d.genre, t.tv ? 'TV' : d.runtime, d.certificate].filter(Boolean).join(' · ') }),
-            role ? h('span', { class: 'prr', text: role }) : null
-          ]),
-          t.w.text ? h('span', { class: 'prw' + (t.w.up ? ' up' : '') }, [t.svc.length ? platLogo(t.svc.join(' / ')) : null, h('span', { text: t.w.text })]) : null
-        ]));
-      });
-      if (shown.length) film.appendChild(box);
-      if (!PF.all && list.length > LIM) film.appendChild(h('button', { type: 'button', class: 'btn more', id: 'pfmore', text: 'Show all ' + list.length, on: { click: upd({ all: true }, '.prow:nth-of-type(' + (LIM + 1) + ')') } }));
-      if (focusSel) { var f = film.querySelector(focusSel); if (f) f.focus(); }
+      var tools = [];
+      if (TABS.length > 1) tools.push(dd('pfcr', 'Credit type', PF.tab, TABS.map(function (x) { return [x[0], x[1] + ' · ' + x[2].length]; }), 'tab'));
+      if (ylist.length > 1 || PF.year) tools.push(dd('pfyr', 'Year', PF.year, [['', 'All years']].concat(ylist.map(function (y) { return [y, y + ' (' + yc[y] + ')']; })), 'year'));
+      if (Object.keys(lc).length > 1 || PF.lang) tools.push(dd('pflg', 'Language', PF.lang, [['', 'All languages']].concat(Object.keys(lc).sort(function (a, b) { return lc[b] - lc[a] || a.localeCompare(b); }).map(function (l) { return [l, l + ' (' + lc[l] + ')']; })), 'lang'));
+      if (svcNames.length > 1 || PF.svc) tools.push(dd('pfsvcsel', 'Streaming on', PF.svc, [['', 'Any service']].concat(scl.map(function (x) { return [x, x + ' (' + (sc[x] || 0) + ')']; })), 'svc'));
+      if (list.length > 1) tools.push(h('button', { type: 'button', class: 'chip', id: 'pfsort', text: PF.asc ? 'Oldest first' : 'Newest first', 'aria-label': 'Sort: ' + (PF.asc ? 'oldest first' : 'newest first') + '. Tap to change', on: { click: upd({ asc: !PF.asc }, '#pfsort') } }));
+      tools.push(h('div', { class: 'pp-vt', role: 'group', 'aria-label': 'Layout' }, [['grid', 'Grid'], ['list', 'List']].map(function (x) {
+        return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(PF.layout === x[0]), text: x[1], on: { click: upd({ layout: x[0] }, '[aria-pressed="true"][class~="chip"]') } });
+      })));
+      var heading = PF.year ? [PF.year, h('span', { class: 'note', text: ' · ' + list.length + (list.length === 1 ? ' title' : ' titles') })] : ['Filmography ', seeN() ? h('span', { class: 'note', text: '· ' + list.length + (list.length === 1 ? ' title' : ' titles') }) : null];
+      sec.appendChild(h('div', { class: 'pfhd' }, [h('h2', { id: 'pfh' }, heading)]));
+      sec.appendChild(h('div', { class: 'pp-tools' }, tools));
+      if (!list.length) sec.appendChild(h('div', { class: 'empty', text: 'Nothing matches. Try another year or language.' }));
+      var LIM = full ? 60 : 8, shown = PF.all || (full && PF.fAll) ? list : list.slice(0, LIM);
+      if (PF.layout === 'list') {
+        var box = h('div', { class: 'pyl' }), cur = null;
+        shown.forEach(function (t) { var y = yearOf(t); if (y !== cur && !PF.year) { cur = y; box.appendChild(h('div', { class: 'pyr', text: y })); } box.appendChild(prow(t)); });
+        if (shown.length) sec.appendChild(box);
+      } else if (shown.length) sec.appendChild(h('div', { class: 'pgrid' }, shown.map(pcard)));
+      if (list.length > LIM && shown.length < list.length) sec.appendChild(h('button', { type: 'button', class: 'btn more', id: 'pfmore', text: 'Show all ' + list.length, on: { click: function () { if (full) { PF.fAll = true; redraw(); } else setView('film'); } } }));
+      return sec;
     }
-    drawFilm();
-    // Side column: About, languages, collaborators.
-    var side = h('aside', { class: 'pside' }); cols.appendChild(side);
-    if (window.RS_ABOUT) {
-      var facts = titles.map(function (t) { return { m: t.m, title: t.m.data.title, year: when(t).slice(0, 4), date: t.m.data.releaseDate || '', languages: t.m.data.languages, genre: t.m.data.genre,
-        tv: t.tv, acting: t.acting, crew: t.crew, roles: t.roles, synopsis: t.m.data.synopsis || '', upcoming: !t.tv && isUpcoming(t.m) }; });
-      var collab = RS_ABOUT.collaborators(slug, titles.map(function (t) { return t.m.data; }), personSlug);
-      var ap = h('p', { class: 'about' + (PF.about ? '' : ' clamp'), id: 'pabout', text: RS_ABOUT.person({ name: name, titles: facts, collab: collab }) });
-      var more = h('button', { type: 'button', class: 'linkbtn', 'aria-expanded': String(!!PF.about), 'aria-controls': 'pabout', text: PF.about ? 'Show less' : 'Read more', on: { click: function () { PF.about = !PF.about; ap.classList.toggle('clamp', !PF.about); more.textContent = PF.about ? 'Show less' : 'Read more'; more.setAttribute('aria-expanded', String(PF.about)); } } });
-      side.appendChild(h('section', { class: 'pbox pabout', 'aria-labelledby': 'pab' }, [h('h2', { id: 'pab', text: 'About ' + name }), ap, more]));
-      var cw = collab.directors.filter(function (x) { return x.n >= 2; }).map(function (x) { return [x, 'Director']; }).concat(collab.costars.filter(function (x) { return x.n >= 2; }).slice(0, 6).map(function (x) { return [x, 'Co-star']; }));
-      if (cw.length) side.appendChild(h('section', { class: 'pbox', 'aria-labelledby': 'pcw' }, [h('h2', { id: 'pcw', text: 'Works most with' }),
-        h('div', { class: 'pcw' }, cw.map(function (p) {
-          var ph = personPhotoUrl(p[0].name, 96);
-          return h('a', { class: 'pcwr', href: personUrl(p[0].name) }, [
-            ph ? h('img', { class: 'pcwi', src: ph, alt: '', loading: 'lazy', width: 40, height: 40 }) : h('span', { class: 'pcwi', 'aria-hidden': 'true', style: 'background:' + PAL[hash(p[0].slug) % PAL.length][1], text: initials(p[0].name) }),
-            h('span', { class: 'pcwn' }, [h('b', { text: p[0].name }), h('span', { text: p[1] })]),
-            seeN() ? h('span', { class: 'pcwk', text: p[0].n + ' titles' }) : null
-          ]);
-        }))]));
+    function drawBody() {
+      body.innerHTML = '';
+      if (PF.view === 'over') {
+        [comingSec(), nowSec(), knownSec(), filmSec(false)].forEach(function (x) { if (x) body.appendChild(x); });
+        if (vids.length >= 3) body.appendChild(vsection('pvh', 'Videos', vids, false, 3, 'vid'));
+        if (songs.length >= 3) body.appendChild(vsection('psh', 'Songs', songs, true, 3, 'song'));
+        if (news.length) body.appendChild(newsBox('pp-newsm'));
+      } else if (PF.view === 'film') body.appendChild(filmSec(true));
+      else if (PF.view === 'vid') body.appendChild(vsection('pvh', 'Videos', vids, false, 0));
+      else if (PF.view === 'song') body.appendChild(vsection('psh', 'Songs', songs, true, 0));
+      else if (PF.view === 'news') body.appendChild(h('section', { class: 'psec' }, [h('h2', { text: 'News about ' + name }), h('div', { class: 'pnl' }, news.map(newsRow))]));
     }
-    side.appendChild(fixRow({ person: name, path: '/person/' + slug }));
-    if (langList.length > 1) side.appendChild(h('section', { class: 'pbox', 'aria-labelledby': 'plg' }, [h('h2', { id: 'plg', text: 'By language' })].concat(langList.slice(0, 6).map(function (l) {
-      return h('div', { class: 'plb' }, [h('div', { class: 'plbt' }, [h('span', { text: l }), h('span', { class: 'note', text: String(langCount[l]) })]),
-        h('div', { class: 'plbb', 'aria-hidden': 'true' }, [h('i', { style: 'width:' + Math.max(2, Math.round(langCount[l] / langCount[langList[0]] * 100)) + '%' })])]);
-    }))));
+    // ---- Side column: About + Quick facts, Works most with, News, Languages ----
+    function drawSide() {
+      side.innerHTML = '';
+      if (window.RS_ABOUT) {
+        var facts = titles.map(function (t) { return { m: t.m, title: t.m.data.title, year: when(t).slice(0, 4), date: t.m.data.releaseDate || '', languages: t.m.data.languages, genre: t.m.data.genre,
+          tv: t.tv, acting: t.acting, crew: t.crew, roles: t.roles, synopsis: t.m.data.synopsis || '', upcoming: !t.tv && isUpcoming(t.m) }; });
+        var collab = RS_ABOUT.collaborators(slug, titles.map(function (t) { return t.m.data; }), personSlug);
+        var ap = h('p', { class: 'about' + (PF.about ? '' : ' clamp'), id: 'pabout', text: RS_ABOUT.person({ name: name, titles: facts, collab: collab }) });
+        var more = h('button', { type: 'button', class: 'linkbtn', 'aria-expanded': String(!!PF.about), 'aria-controls': 'pabout', text: PF.about ? 'Show less' : 'Read more', on: { click: function () { PF.about = !PF.about; ap.classList.toggle('clamp', !PF.about); more.textContent = PF.about ? 'Show less' : 'Read more'; more.setAttribute('aria-expanded', String(PF.about)); } } });
+        side.appendChild(h('section', { class: 'pbox pabout', 'aria-labelledby': 'pab' }, [h('h2', { id: 'pab', text: 'About ' + name }), ap, more, quickFacts()]));
+        var cw = collab.directors.filter(function (x) { return x.n >= 2; }).map(function (x) { return [x, 'Director']; }).concat(collab.costars.filter(function (x) { return x.n >= 2; }).slice(0, 6).map(function (x) { return [x, 'Co-star']; }));
+        if (cw.length) side.appendChild(h('section', { class: 'pbox', 'aria-labelledby': 'pcw' }, [h('h2', { id: 'pcw', text: 'Works most with' }),
+          h('div', { class: 'pcw' }, cw.map(function (p) {
+            var ph = personPhotoUrl(p[0].name, 96);
+            return h('a', { class: 'pcwr', href: personUrl(p[0].name) }, [
+              ph ? h('img', { class: 'pcwi', src: ph, alt: '', loading: 'lazy', width: 40, height: 40 }) : h('span', { class: 'pcwi', 'aria-hidden': 'true', style: 'background:' + PAL[hash(p[0].slug) % PAL.length][1], text: initials(p[0].name) }),
+              h('span', { class: 'pcwn' }, [h('b', { text: p[0].name }), h('span', { text: p[1] })]),
+              seeN() ? h('span', { class: 'pcwk', text: p[0].n + ' titles' }) : null
+            ]);
+          }))]));
+      }
+      if (news.length) side.appendChild(newsBox('pp-newss'));
+      side.appendChild(fixRow({ person: name, path: '/person/' + slug }));
+      if (langList.length > 1) side.appendChild(h('section', { class: 'pbox', 'aria-labelledby': 'plg' }, [h('h2', { id: 'plg', text: 'By language' })].concat(langList.slice(0, 6).map(function (l) {
+        return h('div', { class: 'plb' }, [h('div', { class: 'plbt' }, [h('span', { text: l }), h('span', { class: 'note', text: String(langCount[l]) })]),
+          h('div', { class: 'plbb', 'aria-hidden': 'true' }, [h('i', { style: 'width:' + Math.max(2, Math.round(langCount[l] / langCount[langList[0]] * 100)) + '%' })])]);
+      }))));
+    }
+    drawTabs(); drawBody(); drawSide();
   }
 
   // ---------- people directory (/people) ----------
