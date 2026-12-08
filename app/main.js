@@ -7022,12 +7022,20 @@
       });
     }
     // A video or song card: same look as the Trailers and Songs pages.
-    function vcardP(it, song) {
+    // A plain click plays the video at once in the full-screen player, the next one in the row following (as on the
+    // Trailers and Songs pages); Ctrl/⌘-click, middle-click or "open in new tab" still go to the video's own page.
+    function vcardP(it, song, row) {
       var m = it.m, x = it.x, d = m.data, vp = x.yt ? videoPaths(d).filter(function (q) { return q.yt === x.yt; })[0] : null, href = vp ? movieUrl(m) + vp.path : movieUrl(m);
       var th = x.thumb || (x.yt ? 'https://i.ytimg.com/vi/' + x.yt + '/hqdefault.jpg' : '');
+      var play = x.yt || x.clip ? function (e) {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault(); e.stopPropagation();
+        var q = (row || [it]).filter(function (r) { return r.x.yt || r.x.clip; }), qi = q.indexOf(it);
+        openTrailerOverlay(m, x, e.currentTarget, qi >= 0 && q.length > 1 ? { list: q, i: qi } : null);
+      } : null;
       return h('article', { class: 'pvc' }, [
-        h('a', { class: 'pvt', href: href, 'aria-label': 'Play ' + (x.title || d.title) }, [th ? h('img', { src: th, alt: '', loading: 'lazy', decoding: 'async', width: 480, height: 270 }) : null, h('span', { class: 'pvk', text: song ? 'Song' : String(x.kind || 'Trailer') }), h('span', { class: 'pvp', 'aria-hidden': 'true', text: '▶' })]),
-        h('a', { class: 'pvn', href: href, text: x.title || d.title }),
+        h('a', { class: 'pvt', href: href, 'aria-label': 'Play ' + (x.title || d.title), on: play ? { click: play } : null }, [th ? h('img', { src: th, alt: '', loading: 'lazy', decoding: 'async', width: 480, height: 270 }) : null, h('span', { class: 'pvk', text: song ? 'Song' : String(x.kind || 'Trailer') }), h('span', { class: 'pvp', 'aria-hidden': 'true', text: '▶' })]),
+        h('a', { class: 'pvn', href: href, text: x.title || d.title, on: play ? { click: play } : null }),
         h('span', { class: 'mt', text: [d.title, x.lang || langOf(d)].filter(Boolean).join(' · ') }),
         x.yt ? h('span', { class: 'note vviews', 'data-yt': x.yt }) : null,
         vidRow(m, x)
@@ -7036,7 +7044,7 @@
     function vsection(id, label, list, song, n, view) {
       var sec = h('section', { class: 'psec', 'aria-labelledby': id }, [
         h('div', { class: 'psech' }, [h('h2', { id: id, text: label }), n && list.length > n ? h('a', { class: 'psecl', href: '#', text: 'See all ' + list.length + ' →', on: { click: function (e) { e.preventDefault(); setView(view); } } }) : null]),
-        h('div', { class: 'pvg' }, (n ? list.slice(0, n) : list).map(function (it) { return vcardP(it, song); }))
+        h('div', { class: 'pvg' }, (n ? list.slice(0, n) : list).map(function (it) { return vcardP(it, song, list); }))
       ]);
       var ids = list.map(function (it) { return it.x.yt; });
       setTimeout(function () { fillViews(sec); loadViews(ids, (n ? list.slice(0, n) : list).map(function (it) { return it.x.yt; }), function () { if (sec.isConnected) fillViews(sec); }); }, 0);
