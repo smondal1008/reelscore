@@ -9478,6 +9478,13 @@
       // Our own save coming back unchanged: nothing to redraw (a full home redraw here caused a second flicker).
       if (S.mineLoaded && key(d) === key(S.mine) && (!Array.isArray(d.apps) || JSON.stringify(d.apps) === JSON.stringify(S.mine.apps || []))) return;
       var pending = !S.mineLoaded && S.minePending ? S.mine : null;
+      // A snapshot that lands while a tap is still unsaved (loaded, but the write hasn't gone out or come back) must not
+      // wipe it: keep the titles added here that the saved copy doesn't have yet, and save them again.
+      if (!pending && S.mineLoaded && S.mineSynced) {
+        var un = {}, any = false;
+        MINE_KEYS.forEach(function (k) { var was = Array.isArray(S.mineSynced[k]) ? S.mineSynced[k] : []; un[k] = (Array.isArray(S.mine[k]) ? S.mine[k] : []).filter(function (x) { return was.indexOf(x) === -1; }); if (un[k].length) any = true; });
+        if (any) pending = un;
+      }
       S.mine = mergeMine(d, pending || {});
       S.mineSynced = mergeMine(d, {}); if (Array.isArray(d.apps)) S.mineSynced.apps = d.apps.slice();
       if (Array.isArray(d.apps)) S.mine.apps = d.apps.slice(); else { var la = myApps(); if (la.length) { S.mine.apps = la; } }
