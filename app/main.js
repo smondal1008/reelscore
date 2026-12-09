@@ -3514,7 +3514,7 @@
       w.appendChild(h('article', { class: 'nwart' }, [
         h('h1', { class: 'nwh', text: p.title }),
         p.summary ? h('p', { class: 'nwdek', text: p.summary }) : null,
-        h('div', { class: 'note nwmeta', text: [S.newsKind === 'blog' ? 'By the MoodnFlix team' : 'By MoodnFlix', newsDate(p)].filter(Boolean).join(' · ') }),
+        h('div', { class: 'note nwmeta', text: [S.newsKind === 'blog' ? 'By the MoodnFlix team' : 'By ' + (String(p.author || '').trim().slice(0, 80) || 'Subhadeep Mondal'), newsDate(p)].filter(Boolean).join(' · ') }),
         newsShare(p, K.what, 'top'),
         cover ? h('img', { class: 'nwcover', src: cover, alt: p.coverAlt || '', width: 1280, height: 720 }) : null,
         h('div', { class: 'nwbody' }, newsBody(newsAutoLink(p.body, linked, newsPeopleItems(linked))))

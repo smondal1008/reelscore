@@ -1234,7 +1234,7 @@ async function main() {
   // Home page (also the app shell other routes fall back to): share image and WebSite / Organization data.
   const homeLd = [
     { '@context': 'https://schema.org', '@type': 'WebSite', name: 'MoodnFlix', url: SITE + '/', description: 'Verdicts and reviews for Bollywood and regional Indian movies and series.', inLanguage: 'en-IN' },
-    { '@context': 'https://schema.org', '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/', logo: SITE + '/icon-512.png', image: SITE + OG_DEFAULT }
+    { '@context': 'https://schema.org', '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/', logo: SITE + '/icon-512.png', image: SITE + OG_DEFAULT, description: 'Verdicts and reviews for Bollywood and regional Indian movies and series, plus news and trailers.', publishingPrinciples: SITE + '/about', contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: SITE + '/contact', availableLanguage: ['English', 'Hindi'] } }
   ];
   // ----- hub pages: home, Browse (all + each section), People -----
   // Pre-rendered so every title and person can be reached from the home page through plain links. index.html is also
@@ -1552,6 +1552,7 @@ async function main() {
       const li = p => '<li><a href="' + K.base + '/' + esc(p.slug) + '">' + esc(p.title) + '</a>' + (day(p.publishedAt) ? '<span class="note"> · ' + fmtDate(day(p.publishedAt)) + '</span>' : '') + (p.summary ? '<br><span class="note">' + esc(p.summary) + '</span>' : '') + '</li>';
       for (const p of posts) {
         const url = K.base + '/' + p.slug, cover = coverOf(p, 1280), ts = titlesOf(p), more = posts.filter(x => x !== p).slice(0, 4);
+        const authorName = kind === 'news' ? (String(p.author || '').trim().slice(0, 80) || 'Subhadeep Mondal') : '', by = authorName ? 'By ' + authorName : K.by;
         // People linked in the story text, [name](/person/slug), first 16 in order. Same rule as app/main.js newsPeople.
         const pItems = []; { const seen = new Set(); for (const m of ts) { const names = (m.data.cast || []).slice(0, 12).map(c => c && c.name).concat(String(m.data.director || '').split(/,| and /).map(n => n.trim())); for (const n of names) { const k = n && personSlug(n), st = k && people[k]; if (!k || seen.has(k) || n.split(/\s+/).length < 2 || !st || !(st.bio || safeUrl(st.photoUrl))) continue; seen.add(k); pItems.push({ name: n, url: '/person/' + k }); } } }
         const storyTxt = newsAutoLink(p.body, ts.map(m => ({ name: m.data.title, url: movieUrl(m) })).concat(pItems));
@@ -1563,7 +1564,7 @@ async function main() {
           return '<div class="nwshare nwshare-' + where + ' lse-sh2" role="group" aria-label="Share this ' + K.what + '"><span class="nwshare-l">Share</span>' + a('WhatsApp', 'https://wa.me/?text=' + t + '%20' + u, P.wa) + a('X', 'https://twitter.com/intent/tweet?text=' + t + '&url=' + u, P.x) + a('Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + u, P.fb) + a('LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + u, '', 'in') + a('Telegram', 'https://t.me/share/url?url=' + u + '&text=' + t, P.tg) + '<button type="button" class="lse-shb lse-shc" data-copy="' + esc(SITE + url) + '" aria-label="Copy link">' + SV + P.lk + '</svg>Copy link</button></div>'; };
         const body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + K.base + '">' + K.label + '</a></nav>' +
           '<h1>' + esc(p.title) + '</h1>' + (p.summary ? '<p class="nwdek">' + esc(p.summary) + '</p>' : '') +
-          '<p class="note">' + K.by + (day(p.publishedAt) ? ' · <time datetime="' + day(p.publishedAt) + '">' + fmtDate(day(p.publishedAt)) + '</time>' : '') + '</p>' + shareHtml('top') +
+          '<p class="note">' + esc(by) + (day(p.publishedAt) ? ' · <time datetime="' + day(p.publishedAt) + '">' + fmtDate(day(p.publishedAt)) + '</time>' : '') + '</p>' + shareHtml('top') +
           (cover ? '<img class="nwcover" src="' + esc(cover) + '" alt="' + esc(p.coverAlt || '') + '" width="1280" height="720" fetchpriority="high">' : '') +
           '<div class="nwbody">' + newsHtml(storyTxt) + '</div>' + shareHtml('mid') +
           (ts.length || ppl.length ? '<h2>' + (ts.length === 1 || ppl.length ? 'In this ' : 'Titles in this ') + K.what + '</h2>' : '') +
@@ -1572,9 +1573,9 @@ async function main() {
           (more.length ? '<h2>' + K.more + '</h2><ul class="nwlist">' + more.map(li).join('') + '</ul>' : '');
         const description = clip(p.summary || String(p.body || '').replace(/[#*>\[\]()-]/g, ' '), 158);
         const node = { '@context': 'https://schema.org', '@type': K.ld, headline: clip(p.title, 110), description, url: SITE + url, mainEntityOfPage: SITE + url,
-          datePublished: p.publishedAt || undefined, dateModified: p.updatedAt || p.publishedAt || undefined, image: cover ? [cover] : undefined,
-          author: { '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/' }, publisher: { '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/', logo: { '@type': 'ImageObject', url: SITE + '/icon-512.png' } },
-          about: ts.length ? ts.map(m => ({ '@type': isTv(m.data) ? 'TVSeries' : 'Movie', name: m.data.title, url: SITE + movieUrl(m) })) : undefined };
+          datePublished: p.publishedAt || undefined, dateModified: p.updatedAt || p.publishedAt || undefined, image: [cover || SITE + OG_DEFAULT],
+          author: authorName ? { '@type': 'Person', name: authorName, url: SITE + '/about' } : { '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/' }, publisher: { '@type': 'Organization', name: 'MoodnFlix', url: SITE + '/', logo: { '@type': 'ImageObject', url: SITE + '/icon-512.png' } },
+          about: ts.length ? ts.map(m => { const im = safeUrl(m.data.posterUrl) || safeUrl(m.data.bannerUrl); return im ? { '@type': isTv(m.data) ? 'TVSeries' : 'Movie', name: m.data.title, url: SITE + movieUrl(m), image: cld(im, 600) } : { '@type': 'CreativeWork', name: m.data.title, url: SITE + movieUrl(m) }; }) : undefined };
         write(url.slice(1) + '.html', page(shell, { title: (p.title + ' | MoodnFlix').length <= 60 ? p.title + ' | MoodnFlix' : clip(p.title, 65), description, canonical: url, ogType: 'article', image: cover || null, wide: true, route: 'news', body,
           jsonld: [node, crumbLd(['Home', '/'], [K.label, K.base], [clip(p.title, 60), url])] }));
         sitemap.push({ loc: url, lastmod: day(p.updatedAt) || day(p.publishedAt), pri: kind === 'news' ? '0.7' : '0.5' });

@@ -1867,7 +1867,7 @@ window.ReelAdmin = function (env) {
   function newsSlugTaken(slug, exceptId) { return kindDocs(newsKind).some(function (x) { return x.id !== exceptId && x.data.slug === slug; }); }
   function newsOpen(id) {
     var doc = newsDocs.filter(function (x) { return x.id === id; })[0];
-    newsEd = doc ? { id: doc.id, d: JSON.parse(JSON.stringify(doc.data)), slugEdited: true } : { id: null, d: { kind: newsKind, title: '', slug: '', summary: '', body: '', coverUrl: '', coverId: '', coverAlt: '', titles: [], status: 'draft' }, slugEdited: false };
+    newsEd = doc ? { id: doc.id, d: JSON.parse(JSON.stringify(doc.data)), slugEdited: true } : { id: null, d: { kind: newsKind, title: '', slug: '', summary: '', body: '', coverUrl: '', coverId: '', coverAlt: '', author: 'Subhadeep Mondal', titles: [], status: 'draft' }, slugEdited: false };
     newsDirty = false; newsPreview = false;
   }
   function renderNews() {
@@ -1955,6 +1955,8 @@ window.ReelAdmin = function (env) {
     var topicSel = h('select', { class: 'in', id: 'nw_topic', disabled: !canWrite }, [['', 'No topic'], ['Releases', 'Releases'], ['Box office', 'Box office'], ['Streaming', 'Streaming'], ['Tickets', 'Tickets'], ['Other', 'Other']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
     topicSel.value = d.topic || '';
     topicSel.addEventListener('change', function () { d.topic = topicSel.value; mark(); });
+    var authIn = h('input', { class: 'in', id: 'nw_auth', maxlength: '80', placeholder: 'Subhadeep Mondal', disabled: !canWrite }); authIn.value = d.author != null ? d.author : 'Subhadeep Mondal';
+    authIn.addEventListener('input', function () { d.author = authIn.value; mark(); });
     var altIn = h('input', { class: 'in', id: 'nw_alt', maxlength: '160', placeholder: 'What the picture shows, for screen readers', disabled: !canWrite }); altIn.value = d.coverAlt || '';
     altIn.addEventListener('input', function () { d.coverAlt = altIn.value; mark(); });
     // Titles the story is about: they show under the story, and the story shows on their pages.
@@ -1987,6 +1989,7 @@ window.ReelAdmin = function (env) {
       var old = (newsDocs.filter(function (x) { return x.id === E.id; })[0] || { data: {} }).data;
       var body = { kind: newsKind, title: d.title.trim().slice(0, 140), slug: d.slug, summary: String(d.summary || '').trim().slice(0, 220), body: String(d.body || '').trim().slice(0, 20000),
         coverUrl: safeUrl(d.coverUrl), coverId: d.coverId || '', coverAlt: String(d.coverAlt || '').trim().slice(0, 160), titles: (d.titles || []).slice(0, 12),
+        author: String(d.author != null ? d.author : 'Subhadeep Mondal').trim().slice(0, 80) || 'Subhadeep Mondal',
         status: status, createdAt: old.createdAt || now, updatedAt: now };
       if (newsKind === 'news' && (d.featured === 'lead' || d.featured === 'latest')) body.featured = d.featured;
       if (newsKind === 'news' && ['Releases', 'Box office', 'Streaming', 'Tickets', 'Other'].indexOf(d.topic) !== -1) body.topic = d.topic;
@@ -2025,6 +2028,7 @@ window.ReelAdmin = function (env) {
       newsKind === 'news' ? h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_feat', text: 'Placement on /news' }), featSel,
         h('div', { class: 'note', text: 'Automatic: newest first. Lead story: the big banner (the newest one marked Lead wins). In Latest: kept in the Latest list beside it (up to five; any gap fills with the newest stories).' })]) : null,
       newsKind === 'news' ? h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_topic', text: 'Topic (for the filter chips on /news)' }), topicSel]) : null,
+      newsKind === 'news' ? h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_auth', text: 'Author (shown in the byline and to Google; stories without one use Subhadeep Mondal)' }), authIn]) : null,
       h('div', { class: 'field' }, [h('label', { class: 'l', for: 'nw_body', text: newsKind === 'blog' ? 'Post' : 'Story' }), bodyIn,
         h('div', { class: 'note', text: 'Leave a blank line between paragraphs. ## starts a heading, - starts a list item, > a quote. **bold**. Links: [words](https://…) or [words](/movie/…).' }),
         h('div', { style: 'margin-top:8px' }, [prevBtn])]),
