@@ -4679,12 +4679,23 @@
   }
   // The picture behind the banner. Movies and TV Shows banners can show the playing video's own YouTube thumbnail:
   // Admin's choice per title (settings/<page>banner images: thumb / banner), else the thumbnail when YouTube has it in HD.
-  // The banner picture: on phones the 4:5 crop around the subject, elsewhere the wide banner.
+  // Phone banner focus set in Admin (Home banner › Phone crop): the point of the picture to keep in view, as
+  // percentages { x, y }. Empty means automatic. Same reading in scripts/build.mjs (heroFocus) and app/admin.js.
+  function heroFocus(m) {
+    var f = m && m.data && m.data.bannerFocus;
+    if (!f || typeof f !== 'object' || !isFinite(f.x) || !isFinite(f.y)) return null;
+    return { x: Math.max(0, Math.min(100, Math.round(+f.x))), y: Math.max(0, Math.min(100, Math.round(+f.y))) };
+  }
+  // The banner picture: on phones the 4:5 crop around the subject (or around the focus set in Admin), elsewhere the wide banner.
+  // With a focus the whole picture is loaded (wide enough to fill the card's height) and slid to that point.
   function heroBg(m) {
-    var u = safeUrl(m.data.bannerUrl || '');
+    var u = safeUrl(m.data.bannerUrl || ''), f = PHONE ? heroFocus(m) : null;
+    if (f) return (u ? 'background-image:url("' + cld(u, 1600).replace(/"/g, '%22') + '")' : art(m, 'banner', 1920)) + ';background-position:' + f.x + '% ' + f.y + '%';
     if (!PHONE || !u || cld(u, 800) === u) return art(m, 'banner', 1920);
     return 'background-image:url("' + cld(u, bannerW(1920), true).replace(/"/g, '%22') + '");background-position:center';
   }
+  // A video thumbnail behind the banner: centred, or at the Admin focus on phones.
+  function heroThumbPos(m) { var f = PHONE ? heroFocus(m) : null; return 'background-position:' + (f ? f.x + '% ' + f.y + '%' : 'center'); }
   function heroArt(m, v) {
     var ctx = S.heroCtx, imgs = (ctx === 'movies' ? S.movImages : ctx === 'tvshows' ? S.tvImages : null) || {};
     if (!ctx || ctx === 'home') {
@@ -4693,13 +4704,13 @@
       var hp = (S.homeImages || {})[m.id] || 'auto', nw = heroNews(m), hv = null;
       if (hp === 'thumb') hv = (nw && nw.vid && nw.vid.yt ? nw.vid : null) || v;
       else if (hp === 'auto' && nw && nw.kind === 'trailer' && nw.vid && nw.vid.thumb && nw.vid.thumbHd) hv = nw.vid;
-      if (hv && hv.yt) return 'background-image:url("' + (hv.thumb || 'https://i.ytimg.com/vi/' + hv.yt + '/hqdefault.jpg').replace(/"/g, '%22') + '");background-position:center';
+      if (hv && hv.yt) return 'background-image:url("' + (hv.thumb || 'https://i.ytimg.com/vi/' + hv.yt + '/hqdefault.jpg').replace(/"/g, '%22') + '");' + heroThumbPos(m);
       return heroBg(m);
     }
     if (ctx && ctx !== 'home' && v && v.yt) {
       var pick = imgs[m.id] || 'auto', th = v.thumb || 'https://i.ytimg.com/vi/' + v.yt + '/hqdefault.jpg', hasBanner = !!safeUrl(m.data.bannerUrl);
       if (pick === 'thumb' || (pick === 'auto' && ((v.thumb && v.thumbHd) || !hasBanner)))
-        return 'background-image:url("' + th.replace(/"/g, '%22') + '");background-position:center';
+        return 'background-image:url("' + th.replace(/"/g, '%22') + '");' + heroThumbPos(m);
     }
     return heroBg(m);
   }

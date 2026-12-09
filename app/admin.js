@@ -2239,7 +2239,93 @@ window.ReelAdmin = function (env) {
     });
     main.appendChild(h('section', { class: 'card' }, [mkActs(false)]));
   }
-  var MAX_FEAT = 8, featNoteOpen = '';
+  var MAX_FEAT = 8, featNoteOpen = '', cropOpen = '';
+  // ---------- Phone crop (banner focus on phones) ----------
+  // Phones show the banner as a 4:5 card. With no focus, Cloudinary crops around the subject (g_auto; a video thumbnail or a
+  // picture hosted elsewhere is centred). A focus ({ x, y } percentages, saved as bannerFocus on the title) slides the picture to
+  // that point instead. app/main.js (heroFocus, heroBg) and scripts/build.mjs (heroFocus, hero preload) read it the same way.
+  // The preview here draws exactly as the phone does: a 4:5 box, background-size cover, background-position x% y%.
+  function focusOf(d) { var f = d && d.bannerFocus; return f && typeof f === 'object' && isFinite(f.x) && isFinite(f.y) ? { x: Math.max(0, Math.min(100, Math.round(+f.x))), y: Math.max(0, Math.min(100, Math.round(+f.y))) } : null; }
+  function cldUrl(u, tr) { var mm = String(u || '').match(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/); return mm && !/^[a-z]{1,3}_[^/]*\//.test(mm[2]) ? mm[1] + tr + '/' + mm[2] : ''; }
+  // The pictures a banner slide can show: the banner image, and the newest YouTube video's thumbnail.
+  function cropPics(d) {
+    var out = [], b = safeUrl(d.bannerUrl);
+    if (b) out.push({ k: 'banner', label: 'Banner image', url: b });
+    var v = (d.videos || []).filter(function (x) { return ytIdOf(x && x.url); }).sort(function (a, b) { return String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')); })[0];
+    if (v) { var id = ytIdOf(v.url); out.push({ k: 'thumb', label: 'Video thumbnail', url: safeUrl(v.thumbUrl) || 'https://i.ytimg.com/vi/' + id + (v.thumbHd ? '/maxresdefault.jpg' : '/hqdefault.jpg') }); }
+    return out;
+  }
+  function cropPicFor(d, choice) { var ps = cropPics(d); return ps.filter(function (p) { return p.k === (choice === 'thumb' ? 'thumb' : 'banner'); })[0] || ps[0] || null; }
+  // The phone card as it will look: w wide, 4:5.
+  function phonePreview(pic, f, w) {
+    var hgt = Math.round(w * 1.25), st = 'width:' + w + 'px;height:' + hgt + 'px;border-radius:' + Math.round(w / 14) + 'px;background-color:#1a1418;background-size:cover;background-repeat:no-repeat;flex:none;';
+    if (!pic) return h('span', { style: st + 'display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)', text: 'No picture' });
+    var auto = !f && pic.k === 'banner' && cldUrl(pic.url, 'x');
+    var u = auto ? cldUrl(pic.url, 'f_auto,q_auto,c_fill,g_auto,ar_4:5,w_' + w * 2) : (cldUrl(pic.url, 'f_auto,q_auto,c_limit,w_1200') || pic.url);
+    return h('span', { style: st + 'background-image:url("' + u.replace(/"/g, '%22') + '");background-position:' + (f ? f.x + '% ' + f.y + '%' : 'center'), 'aria-hidden': 'true' });
+  }
+  // Every slide of a banner as a phone card, to check them at a glance; a tap opens that slide's Phone crop.
+  function cropStrip(items, pick, open) {
+    if (!items.length) return null;
+    return h('div', { style: 'margin:14px 0 4px' }, [
+      h('div', { class: 'l', style: 'margin-bottom:8px', text: 'Phone crops · how each slide looks on a phone (tap one to adjust)' }),
+      h('div', { style: 'display:flex;gap:10px;overflow-x:auto;padding-bottom:6px' }, items.map(function (m) {
+        var f = focusOf(m.data);
+        return h('button', { type: 'button', title: m.data.title, style: 'display:flex;flex-direction:column;gap:4px;align-items:center;background:none;border:0;padding:0;cursor:pointer;color:inherit', on: { click: function () { open(m.id); } } }, [
+          phonePreview(cropPicFor(m.data, pick(m)), f, 88),
+          h('span', { style: 'font-size:11px;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', text: m.data.title }),
+          h('span', { style: 'font-size:10px;color:' + (f ? 'var(--accent)' : 'var(--muted)'), text: f ? 'Manual' : 'Automatic' })
+        ]);
+      }))
+    ]);
+  }
+  // The editor: the whole picture with the phone's frame over it; tap to set the point to keep. Saved on the title.
+  function cropEditor(m, choice, done) {
+    var d = m.data, pics = cropPics(d), pic = cropPicFor(d, choice), saved = focusOf(d), f = saved;
+    var wrap = h('div', { style: 'flex-basis:100%;padding:12px;border-radius:10px;background:var(--panel,#15131B);border:1px solid var(--line)' });
+    var draw = function () {
+      wrap.innerHTML = '';
+      if (!pic) { wrap.appendChild(h('div', { class: 'note', text: 'This title has no banner image or video yet, so there is nothing to crop.' })); return; }
+      var img = h('img', { alt: 'Banner picture of ' + d.title + '. Click to choose what stays in view on phones.', src: cldUrl(pic.url, 'f_auto,q_auto,c_limit,w_1200') || pic.url, style: 'display:block;width:100%;height:auto;border-radius:8px;cursor:crosshair;user-select:none' });
+      var shade = h('span', { style: 'position:absolute;inset:0;pointer-events:none;border-radius:8px' }), frame = h('span', { style: 'position:absolute;border:2px solid #fff;border-radius:6px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.5)' });
+      var dot = h('span', { style: 'position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid var(--accent);background:rgba(255,200,64,.25);box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none' });
+      var stage = h('div', { style: 'position:relative;flex:1 1 420px;max-width:620px;overflow:hidden;border-radius:8px' }, [img, shade, frame, dot]);
+      // The frame: the part of the picture a 4:5 card shows at this focus (cover, then slid to x% y%). Automatic: centred guess.
+      var place = function () {
+        var W = img.naturalWidth, H = img.naturalHeight; if (!W || !H) return;
+        var A = W / H, fx = f ? f.x : 50, fy = f ? f.y : 50, vw = A > 0.8 ? 0.8 / A : 1, vh = A > 0.8 ? 1 : A / 0.8;
+        frame.style.left = (1 - vw) * fx + '%'; frame.style.width = vw * 100 + '%'; frame.style.top = (1 - vh) * fy + '%'; frame.style.height = vh * 100 + '%';
+        frame.style.borderStyle = f ? 'solid' : 'dashed';
+        dot.style.display = f ? 'block' : 'none'; if (f) { dot.style.left = f.x + '%'; dot.style.top = f.y + '%'; }
+      };
+      img.addEventListener('load', place);
+      img.addEventListener('click', function (e) {
+        if (!canWrite) return;
+        var r = img.getBoundingClientRect(); f = { x: Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 100), y: Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 100) };
+        draw();
+      });
+      var save = function (val, msg) {
+        db.doc('movies/' + m.id).update({ bannerFocus: val, updatedAt: new Date().toISOString() }).then(function () { m.data.bannerFocus = val; setStatus(msg); done(); })
+          .catch(function () { setStatus('Couldn’t save the phone crop. Try again.'); });
+      };
+      var changed = JSON.stringify(f) !== JSON.stringify(saved);
+      wrap.appendChild(h('div', { style: 'display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start' }, [
+        stage,
+        h('div', { style: 'display:flex;flex-direction:column;gap:6px;align-items:center' }, [h('div', { class: 'l', text: 'On phones' }), phonePreview(pic, f, 176), h('div', { style: 'font-size:11px;color:var(--muted)', text: 'Desktop: unchanged' })])
+      ]));
+      wrap.appendChild(h('div', { class: 'note', style: 'margin-top:10px', text: f ? 'Manual: phones keep the yellow point in view. Click the picture again to move it.'
+        : (pic.k === 'banner' && cldUrl(pic.url, 'x') ? 'Automatic: Cloudinary keeps what it finds most important (the preview shows its crop; the dashed frame is only a guide). Click the picture to choose a point yourself.' : 'Automatic: this picture is centred on phones. Click it to choose what stays in view.') }));
+      wrap.appendChild(h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px' }, [
+        pics.length > 1 ? h('span', { style: 'display:inline-flex;gap:4px;margin-right:6px' }, pics.map(function (p) { return h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(p === pic), style: p === pic ? 'background:var(--accent);color:#0B0A0F' : '', text: 'Check on: ' + p.label, on: { click: function () { pic = p; draw(); } } }); })) : null,
+        h('button', { type: 'button', class: 'btn primary small', text: 'Save phone crop', disabled: !canWrite || !changed || !f, on: { click: function () { save(f, 'Phone crop saved for ' + d.title); } } }),
+        saved || f ? h('button', { type: 'button', class: 'btn small', text: 'Reset to automatic', disabled: !canWrite, on: { click: function () { if (saved) save(null, 'Phone crop for ' + d.title + ' is automatic again'); else { f = null; draw(); } } } }) : null,
+        h('button', { type: 'button', class: 'btn small', text: 'Close', on: { click: function () { done(); } } })
+      ]));
+      if (pics.length > 1) wrap.appendChild(h('div', { class: 'note', style: 'margin-top:6px', text: 'One point is used for whichever picture the slide shows (Picture: auto, banner or thumbnail), so check it on both.' }));
+    };
+    draw();
+    return wrap;
+  }
   // Banner note: a short line of your own on a title's banner slide, until a date, in place of the automatic tag
   // (Out today, New trailer, New song, Streaming now; app/main.js heroNews). Stored on the title as bannerNote.
   var NOTE_BTNS = [['', 'Usual button'], ['book', 'Book tickets'], ['trailer', 'Play the newest trailer'], ['song', 'Play the newest song']];
@@ -2299,6 +2385,8 @@ window.ReelAdmin = function (env) {
       ]),
       h('div', { class: 'note', text: 'These titles rotate in the banner carousel, in this order. Use a 16:9 banner image on each for the best look; titles without one show placeholder art. With nothing chosen, the home page falls back to titles in theatres.' })
     ]);
+    var strip = cropStrip(items, function (m) { return featImages[m.id]; }, function (id) { cropOpen = 'home:' + id; renderFeatured(); });
+    if (strip) card.appendChild(strip);
     var list = h('div', { class: 'rows' });
     if (!items.length) list.appendChild(h('div', { class: 'empty', style: 'padding:24px', text: 'No titles chosen yet. Add one below.' }));
     items.forEach(function (m, i) {
@@ -2321,11 +2409,13 @@ window.ReelAdmin = function (env) {
             ps.addEventListener('change', function () { var im = Object.assign({}, featImages); if (ps.value === 'auto') delete im[m.id]; else im[m.id] = ps.value; writeFeatured(featured.slice(), 'Picture saved', im); });
             return h('span', {}, [h('label', { class: 'sr', for: pid, text: 'Picture for ' + d.title }), ps]);
           })(),
+          h('button', { type: 'button', class: 'btn small', 'aria-expanded': String(cropOpen === 'home:' + m.id), text: focusOf(d) ? 'Phone crop · manual' : 'Phone crop', on: { click: function () { cropOpen = cropOpen === 'home:' + m.id ? '' : 'home:' + m.id; renderFeatured(); } } }),
           h('button', { type: 'button', class: 'btn small', 'aria-expanded': String(featNoteOpen === m.id), text: d.bannerNote ? 'Edit note' : 'Add note', disabled: !canWrite, on: { click: function () { featNoteOpen = featNoteOpen === m.id ? '' : m.id; renderFeatured(); var f = $('bnText'); if (f) f.focus(); } } }),
           h('a', { class: 'btn small', href: titleHref(m), text: 'Edit title' }),
           h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { toggleFeatured(m.id); } } })
         ]),
-        featNoteOpen === m.id ? bannerNoteForm(m) : null
+        featNoteOpen === m.id ? bannerNoteForm(m) : null,
+        cropOpen === 'home:' + m.id ? cropEditor(m, featImages[m.id], function () { cropOpen = ''; renderFeatured(); }) : null
       ]));
     });
     card.appendChild(list);
@@ -2639,6 +2729,8 @@ window.ReelAdmin = function (env) {
       ]),
       h('div', { class: 'note', text: c.note })
     ]);
+    var pstrip = cropStrip(items, function (m) { return (c.images || {})[m.id]; }, function (id) { cropOpen = k + ':' + id; renderPageBanner(k); });
+    if (pstrip) card.appendChild(pstrip);
     var list = h('div', { class: 'rows' });
     if (!items.length) list.appendChild(h('div', { class: 'empty', style: 'padding:24px', text: 'No ' + c.nouns + ' chosen yet, so the page picks them itself. Add one below.' }));
     items.forEach(function (m, i) {
@@ -2661,9 +2753,11 @@ window.ReelAdmin = function (env) {
             ps.addEventListener('change', function () { var im = Object.assign({}, c.images || {}); if (ps.value === 'auto') delete im[m.id]; else im[m.id] = ps.value; pbWrite(k, c.items.slice(), 'Picture saved', im); });
             return h('span', {}, [h('label', { class: 'sr', for: pid, text: 'Picture for ' + d.title }), ps]);
           })(),
+          h('button', { type: 'button', class: 'btn small', 'aria-expanded': String(cropOpen === k + ':' + m.id), text: focusOf(d) ? 'Phone crop · manual' : 'Phone crop', on: { click: function () { cropOpen = cropOpen === k + ':' + m.id ? '' : k + ':' + m.id; renderPageBanner(k); } } }),
           h('a', { class: 'btn small', href: titleHref(m), text: 'Edit ' + c.noun }),
           h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { pbToggle(k, m.id); } } })
-        ])
+        ]),
+        cropOpen === k + ':' + m.id ? cropEditor(m, (c.images || {})[m.id], function () { cropOpen = ''; renderPageBanner(k); }) : null
       ]));
     });
     card.appendChild(list);

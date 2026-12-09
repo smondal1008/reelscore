@@ -416,6 +416,12 @@ function heroLineOf(d) {
 // The picture the app's home banner shows for a title (app/main.js heroArt + heroNews + freshVid): Admin's home-image choice, else the
 // new trailer's own HD thumbnail while its "New trailer" tag is active, else the movie banner. The page's first picture is
 // preloaded from this, so it has to be the same one the app draws or the app's swap becomes the Largest Contentful Paint.
+// Phone banner focus set in Admin ({ x, y } percentages; empty = automatic). Same reading as heroFocus in app/main.js.
+function heroFocus(d) {
+  const f = d && d.bannerFocus;
+  if (!f || typeof f !== 'object' || !isFinite(f.x) || !isFinite(f.y)) return '';
+  return Math.max(0, Math.min(100, Math.round(+f.x))) + ',' + Math.max(0, Math.min(100, Math.round(+f.y)));
+}
 function homeHeroBanner(m, images) {
   const d = m.data, banner = safeUrl(d.bannerUrl), isoDay = x => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
   const td = new Date().toISOString().slice(0, 10), since = iso => Math.floor((Date.parse(td) - Date.parse(String(iso).slice(0, 10))) / 864e5);
@@ -444,7 +450,8 @@ function homeHeroMarkup(m, url, n, images) {
   const meta = bits.map((t, i) => (i ? '<i aria-hidden="true"></i>' : '') + '<span>' + esc(t) + '</span>').join('') + (d.certificate ? '<i aria-hidden="true"></i><span class="cert">' + esc(d.certificate) + '</span>' : '');
   const len = String(d.title || '').length, line = heroLineOf(d);
   const banner = homeHeroBanner(m, images);
-  return '<div id="heroBox" data-kind="home"' + (banner ? ' data-banner="' + esc(banner) + '"' : '') + '><section class="fh rs-static" aria-label="Featured: ' + esc(d.title) + '"><div class="scrim"></div><div class="fb">' +
+  const focus = heroFocus(d);
+  return '<div id="heroBox" data-kind="home"' + (banner ? ' data-banner="' + esc(banner) + '"' : '') + (focus ? ' data-focus="' + focus + '"' : '') + '><section class="fh rs-static" aria-label="Featured: ' + esc(d.title) + '"><div class="scrim"></div><div class="fb">' +
     '<div class="logo' + (len > 28 ? ' long' : len > 16 ? ' mid' : '') + '">' + esc(d.title) + '</div><div class="meta">' + meta + '</div>' +
     (line ? '<p class="syn">' + esc(line) + '</p>' : '') +
     '<div class="btns"><a class="pill play" href="' + esc(url) + '"><span aria-hidden="true">▶</span>Trailer</a><a class="pill info" href="' + esc(url) + '" aria-label="View details of ' + esc(d.title) + '"><span class="mob"><span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span></span><span class="lbl">View details</span></a>' +
@@ -481,7 +488,7 @@ const INLINE_HERO_JS = "(function(){try{var w=document.currentScript.previousEle
   "var p=function(u,hi){var l=document.createElement('link');l.rel='preload';l.as='image';l.href=u;if(hi)l.setAttribute('fetchpriority','high');document.head.appendChild(l);};" +
   "var s=function(el,u){if(el)el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
   "var b=w.getAttribute('data-banner'),q=w.getAttribute('data-poster');" +
-  "if(/^https:\\/\\//.test(b||'')){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320),k==='home'&&V<=600);p(bu,1);s(w.querySelector('.rs-static'),bu);}" +
+  "if(/^https:\\/\\//.test(b||'')){var fo=k==='home'&&V<=600?(w.getAttribute('data-focus')||'').split(','):[];var bu=fo.length===2?c(b,1600):c(b,Math.min(1920,Math.ceil(V*D/320)*320),k==='home'&&V<=600);p(bu,1);var se=w.querySelector('.rs-static');s(se,bu);if(se&&fo.length===2)se.style.backgroundPosition=(+fo[0])+'% '+(+fo[1])+'%';}" +
   "if(/^https:\\/\\//.test(q||'')){var qu=c(q,480);p(qu,!b);s(w.querySelector('.poster'),qu);}}catch(e){}})();";
 const INLINE_HERO_HASH = "'sha256-" + createHash('sha256').update(INLINE_HERO_JS).digest('base64') + "'";
 let INLINE_HERO_OK = null;
@@ -504,7 +511,7 @@ const HERO_JS = "(function(){try{var e=document.getElementById('rs-seed');if(!e)
   "var p=function(u,hi){if(!/^https:\\/\\//.test(u||''))return;var l=document.createElement('link');l.rel='preload';l.as='image';l.href=u;if(hi)l.setAttribute('fetchpriority','high');document.head.appendChild(l);};" +
   "var b=e.getAttribute('data-banner'),q=e.getAttribute('data-poster');" +
   "var bg=function(sel,u){var el=document.querySelector(sel);if(el&&/^https:\\/\\//.test(u||''))el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
-  "if(b){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320),k==='home'&&V<=600);p(bu,true);bg(k==='home'?'.fh.rs-static':'.tp.rs-static',bu);}" +
+  "if(b){var fo=k==='home'&&V<=600?(e.getAttribute('data-focus')||'').split(','):[];var bu=fo.length===2?c(b,1600):c(b,Math.min(1920,Math.ceil(V*D/320)*320),k==='home'&&V<=600);p(bu,true);bg(k==='home'?'.fh.rs-static':'.tp.rs-static',bu);if(fo.length===2){var fe=document.querySelector('.fh.rs-static');if(fe)fe.style.backgroundPosition=(+fo[0])+'% '+(+fo[1])+'%';}}" +
   "if(q&&k==='title'){var qu=c(q,480);p(qu,!b);bg('.tp.rs-static .poster',qu);}}catch(x){}})();";
 // js/languages.js: one reader of a title's languages, shared with app/main.js and app/admin.js.
 const LG = (() => { const ctx = { module: { exports: {} } }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/languages.js'), 'utf8'), ctx); return ctx.module.exports; })();
@@ -568,7 +575,7 @@ function page(shell, { title, description, canonical, ogPath, ogType, image, wid
   if (!html.includes(slot)) throw new Error('index.html is missing ' + slot);
   // A seed is data for the app, not markup: a JSON block the browser never runs ("<" escaped so it can't close the tag).
   // data-banner / data-poster name the page's first big pictures, which the small catalogue script preloads (see HERO_JS).
-  const heroAttrs = hero ? (hero.banner ? ' data-banner="' + esc(hero.banner) + '"' : '') + (hero.poster ? ' data-poster="' + esc(hero.poster) + '"' : '') : '';
+  const heroAttrs = hero ? (hero.banner ? ' data-banner="' + esc(hero.banner) + '"' : '') + (hero.focus ? ' data-focus="' + esc(hero.focus) + '"' : '') + (hero.poster ? ' data-poster="' + esc(hero.poster) + '"' : '') : '';
   const seedTag = seed ? '<script type="application/json" id="rs-seed" data-kind="' + route + '"' + heroAttrs + '>' + JSON.stringify(seed).replace(/</g, '\\u003c') + '</script>' : '';
   // heroHtml: the page's first screen as the app draws it (see homeHeroMarkup / titleHeroMarkup), shown before any script
   // runs. With it on top, the search-engine block's poster is below the first screen, so it loads lazily.
@@ -1335,7 +1342,7 @@ async function main() {
   const homeSeed = featured.length ? { builtAt: data.builtAt, movies: featured.map(o => ({ id: o.id, data: slim(o.data) })), people: {}, verdicts: verdictsFor(featured.map(o => o.id)) } : null;
   const homeHtml = page(shell, { title: 'MoodnFlix — Reviews for Indian movies and series', description: 'Verdicts, reviews and trailers for Bollywood and regional Indian films and series, with scores from people you follow.',
     canonical: '/', ogPath: '/', ogType: 'website', image: null, jsonld: homeLd, route: 'home', body: homeBody,
-    seed: homeSeed, hero: homeSeed ? { banner: homeHeroBanner(featured[0], data.homeImages) } : null,
+    seed: homeSeed, hero: homeSeed ? { banner: homeHeroBanner(featured[0], data.homeImages), focus: heroFocus(featured[0].data) } : null,
     heroHtml: homeSeed ? homeHeroMarkup(featured[0], movieUrl(featured[0]), featured.length, data.homeImages) : '' });
   write('index.html', homeHtml);
 
