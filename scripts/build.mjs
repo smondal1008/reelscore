@@ -1516,6 +1516,33 @@ async function main() {
       if (series.length >= 5) add(l, { path: '/' + s + '-web-series', list: series.slice().sort(newest), h1: l + ' web series and TV shows', title: l + ' Web Series & TV Shows – Reviews & Where to Watch',
         intro: series.length + ' ' + l + ' web series and TV shows, newest first, with where to watch them and audience verdicts.' });
     });
+    // Combination pages, the ones chosen in the landing-page plan (Sheet "MoodnFlix: proposed new landing pages"):
+    // language + genre (/hindi-drama-movies), language + decade (/hindi-movies-2010s) and Netflix + language (/netflix-tamil-movies).
+    // Each needs COMBO_MIN films; the usual rule then keeps it out of Google until 3 of its titles have substance.
+    {
+      const COMBO_MIN = 12;
+      const GENRE_PLAN = { Hindi: ['Drama', 'Action', 'Comedy', 'Romance', 'Thriller', 'Horror'], Tamil: ['Drama', 'Action', 'Comedy', 'Thriller', 'Romance'], Telugu: ['Drama', 'Action', 'Comedy', 'Romance', 'Thriller'], Malayalam: ['Drama', 'Thriller', 'Comedy', 'Action'], Kannada: ['Drama'], English: ['Comedy'] };
+      const DECADE_PLAN = { Hindi: [2010, 2000, 1990, 2020, 1980, 1970], Tamil: [2010, 2000, 1980, 2020, 1970, 1990], Telugu: [2010, 2000, 2020], Malayalam: [2020, 2010] };
+      const NETFLIX_PLAN = ['Telugu', 'Tamil'];
+      const onNetflix = m => { const p = String(m.data.platform || ''); return p ? /netflix/i.test(p) : (m.data.watch || []).some(w => w && /netflix/i.test(String(w.platform || '')) && (!w.kind || /^(subscription|free)/i.test(String(w.kind)))); };
+      const filmsOf = l => (byLang[l] || []).filter(m => !isTv(m.data));
+      Object.keys(GENRE_PLAN).forEach(l => GENRE_PLAN[l].forEach(g => {
+        const list = filmsOf(l).filter(m => GEN.tops(m.data.genre).includes(g)).sort(newest); if (list.length < COMBO_MIN) return;
+        const gl = g.toLowerCase();
+        add(l, { path: '/' + lslug(l) + '-' + gl + '-movies', list, combo: 'genre', h1: l + ' ' + gl + ' movies', title: l + ' ' + g + ' Movies – Reviews, Verdicts & Where to Watch',
+          intro: list.length + ' ' + l + ' ' + gl + ' films on MoodnFlix, newest first, with where to watch them and a verdict on whether each is worth your time.' });
+      }));
+      Object.keys(DECADE_PLAN).forEach(l => DECADE_PLAN[l].forEach(dc => {
+        const list = filmsOf(l).filter(m => { const y = +String(m.data.releaseDate || '').slice(0, 4); return y >= dc && y <= dc + 9; }).sort(newest); if (list.length < COMBO_MIN) return;
+        add(l, { path: '/' + lslug(l) + '-movies-' + dc + 's', list, combo: 'decade', h1: l + ' movies of the ' + dc + 's', title: l + ' Movies of the ' + dc + 's – Best Films, Reviews & Verdicts',
+          intro: list.length + ' ' + l + ' films from the ' + dc + 's, newest first, with cast, where to watch them and audience verdicts.' });
+      }));
+      NETFLIX_PLAN.forEach(l => {
+        const list = filmsOf(l).filter(onNetflix).sort(newest); if (list.length < COMBO_MIN) return;
+        add(l, { path: '/netflix-' + lslug(l) + '-movies', list, combo: 'ott', h1: l + ' movies on Netflix', title: l + ' Movies on Netflix – Reviews & Verdicts',
+          intro: list.length + ' ' + l + ' films streaming on Netflix, newest first, with a verdict on whether each is worth watching.' });
+      });
+    }
     // Dubbed pages: films dubbed into a language (not made in it), for a language with DUB_MIN+ of them.
     {
       const dubBy = {};
@@ -1531,7 +1558,7 @@ async function main() {
     allPages.forEach(o => { o.lang = Object.keys(pagesFor).find(k => pagesFor[k].includes(o)); o.indexed = o.list.filter(m => !thinT(Object.assign({ __id: m.id }, m.data))).length >= 3; });
     for (const o of allPages) {
       const lang = o.lang, mine = pagesFor[lang].filter(x => x !== o && x.indexed);
-      const sibs = mine.filter(x => !x.year), years = mine.filter(x => x.year).slice(0, 12);
+      const sibs = mine.filter(x => !x.year && !x.combo), years = mine.filter(x => x.year).slice(0, 12), byGen = mine.filter(x => x.combo === 'genre'), byDec = mine.filter(x => x.combo === 'decade'), byOtt = mine.filter(x => x.combo === 'ott');
       const same = allPages.filter(x => x !== o && x.indexed && x.path.replace(lslug(x.lang), '') === o.path.replace(lslug(lang), ''));
       const desc = clip(o.intro, 158), robots = o.indexed ? '' : 'noindex,follow';
       pageWhy.set(o.path, o.indexed ? 'Links to 3+ titles with substance' : 'Links to fewer than 3 titles with substance');
@@ -1540,6 +1567,9 @@ async function main() {
       body += o.list.length ? '<ul>' + o.list.map(titleLi).join('') + '</ul>' : '';
       if (sibs.length) body += '<h2>More ' + esc(lang) + '</h2><ul>' + sibs.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a></li>').join('') + '</ul>';
       if (years.length) body += '<h2>' + esc(lang) + ' movies by year</h2><ul>' + years.map(x => '<li><a href="' + x.path + '">' + x.year + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
+      if (byGen.length) body += '<h2>' + esc(lang) + ' movies by genre</h2><ul>' + byGen.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
+      if (byDec.length) body += '<h2>' + esc(lang) + ' movies by decade</h2><ul>' + byDec.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
+      if (byOtt.length) body += '<h2>' + esc(lang) + ' movies on streaming</h2><ul>' + byOtt.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
       if (same.length) body += '<h2>Other languages</h2><ul>' + same.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a></li>').join('') + '</ul>';
       const title = o.title.length <= 60 && (o.title + ' | MoodnFlix').length > 60 ? o.title : o.title.length <= 48 ? o.title + ' | MoodnFlix' : o.title;
       writeHub(o.path.slice(1) + '.html', { title, description: desc, canonical: o.path, ogPath: o.path, route: 'browse', body, robots,

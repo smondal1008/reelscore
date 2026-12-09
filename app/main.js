@@ -829,6 +829,13 @@
   function parseLanding(path) {
     var dm = path.match(/^\/([a-z]+)-dubbed-movies$/);
     if (dm) { var DL = dm[1].charAt(0).toUpperCase() + dm[1].slice(1); return { path: path, lang: DL, dub: true, status: 'All', kind: 'movies', h1: DL + ' dubbed movies', title: DL + ' Dubbed Movies – Reviews, Verdicts & Where to Watch' }; }
+    // Combination pages: /hindi-drama-movies (language + genre), /hindi-movies-2010s (language + decade), /netflix-tamil-movies (service + language).
+    var cm = path.match(/^\/([a-z]+)-(drama|action|comedy|romance|thriller|horror|family|war|biopic|animated|mythological|sci-fi)-movies$/);
+    if (cm) { var CL = cm[1].charAt(0).toUpperCase() + cm[1].slice(1), CG = cm[2].charAt(0).toUpperCase() + cm[2].slice(1); return { path: path, lang: CL, genre: CG, status: 'All', kind: 'movies', h1: CL + ' ' + cm[2] + ' movies', title: CL + ' ' + CG + ' Movies – Reviews, Verdicts & Where to Watch' }; }
+    cm = path.match(/^\/([a-z]+)-movies-(\d{3})0s$/);
+    if (cm) { var DL2 = cm[1].charAt(0).toUpperCase() + cm[1].slice(1), d0 = cm[2] + '0'; return { path: path, lang: DL2, year: d0 + '-' + cm[2] + '9', status: 'All', kind: 'movies', h1: DL2 + ' movies of the ' + d0 + 's', title: DL2 + ' Movies of the ' + d0 + 's – Best Films, Reviews & Verdicts' }; }
+    cm = path.match(/^\/netflix-([a-z]+)-movies$/);
+    if (cm) { var NL = cm[1].charAt(0).toUpperCase() + cm[1].slice(1); return { path: path, lang: NL, ott: 'netflix', status: 'All', kind: 'movies', h1: NL + ' movies on Netflix', title: NL + ' Movies on Netflix – Reviews & Verdicts' }; }
     var m = path.match(/^\/(?:(upcoming|new)-)?([a-z]+)-(movies|web-series)(?:-(\d{4}|in-theatres|on-ott))?$/);
     if (!m) return null;
     var pre = m[1] || '', ls = m[2], kind = m[3], suf = m[4] || '';
@@ -975,7 +982,7 @@
     }
     else if ((mm = parseLanding(path)) && !(window.RS_404 || document.querySelector('meta[name="rs-404"]'))) {
       S.route = 'browse'; S.param = null;
-      S.browse = { status: mm.status, lang: mm.lang, genre: '', year: mm.year || '', ott: '', q: '', sort: (S.browse && S.browse.sort) || 'new', page: qPage(), landing: mm };
+      S.browse = { status: mm.status, lang: mm.lang, genre: mm.genre || '', year: mm.year || '', ott: mm.ott || '', q: '', sort: (S.browse && S.browse.sort) || 'new', page: qPage(), landing: mm };
     }
     else if ((mm = path.match(/^\/browse(?:\/([a-z-]+))?$/))) {
       S.route = 'browse'; S.param = null; S.browse.status = (mm[1] && BROWSE_SECTIONS[mm[1]]) || 'All';
