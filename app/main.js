@@ -500,7 +500,8 @@
   // so a save can never replace the whole list.
   function saveMine(msg) {
     if (!needUser()) return;
-    if (!S.mineLoaded) { S.minePending = true; if (msg) toast(msg); return; }
+    // Your list hasn't loaded yet: the tap is kept and saved the moment it does. Don't say "Added" before it is.
+    if (!S.mineLoaded) { S.minePending = true; S.pendingMsg = msg || S.pendingMsg; if (!S.pendTimer) S.pendTimer = setTimeout(function () { S.pendTimer = null; if (!S.mineLoaded) toast('Still loading your list. Your change will save once it loads.'); }, 6000); return; }
     if (writing.m) { writing.mAgain = msg || true; if (S.waitBox) showSaveWait(waitIds(mineDiff()).concat(S.waitIds || [])); return; }
     var ch = mineDiff();
     backupMine();
@@ -9489,7 +9490,7 @@
       S.mineSynced = mergeMine(d, {}); if (Array.isArray(d.apps)) S.mineSynced.apps = d.apps.slice();
       if (Array.isArray(d.apps)) S.mine.apps = d.apps.slice(); else { var la = myApps(); if (la.length) { S.mine.apps = la; } }
       S.mineLoaded = true; S.minePending = false; render(); maybeAutoTaste(); setTimeout(maybeAutoTaste, 1500); setTimeout(maybeAutoTaste, 4000);
-      if (pending) saveMine(null);
+      if (pending) { var pm = S.pendingMsg; S.pendingMsg = null; saveMine(pm || null); }
       checkMineBackup();
     }, function () { if (S.minePending) toast('Couldn’t load your list, so your last change wasn’t saved. Reload to try again.'); });
   }).catch(function () { clearTimeout(timer); S.loadMsg = 'The catalogue is unavailable in this view.'; render(true); });
