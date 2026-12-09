@@ -1276,6 +1276,32 @@ async function main() {
   // Top genres and how a title's genre text maps onto them: js/genres.js (shared with app/main.js and app/admin.js).
   const GEN = (() => { const ctx = { module: { exports: {} } }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/genres.js'), 'utf8'), ctx); return ctx.module.exports; })();
   const GENRE_RULES = GEN.TOP.map(g => [g, { test: t => GEN.tops(t).includes(g) }]);
+  // Count report for planning new landing pages (printed in the build log only; changes nothing). Each number is
+  // "all titles/titles with substance". A title counts under each original language, as the language pages do.
+  {
+    const plat = p => { p = String(p || '').trim(); return /prime/i.test(p) ? 'Amazon Prime Video' : /sony/i.test(p) ? 'Sony LIV' : p; };
+    const rep = {};
+    const add = (grp, key, good) => { const o = (rep[grp] = rep[grp] || {})[key] = (rep[grp][key] || [0, 0]); o[0]++; if (good) o[1]++; };
+    movies.forEach(m => {
+      const d = m.data, tv = isTv(d), good = !thinT(Object.assign({ __id: m.id }, d)), kind = tv ? 'tv' : 'film', yr = String(d.releaseDate || '').slice(0, 4), dec = /^\d{4}$/.test(yr) ? yr.slice(0, 3) + '0s' : '';
+      const ls = LG.orig(d).filter(l => /^[A-Za-z]+$/.test(l)), ps = plat(d.platform), gs = GEN.tops(d.genre);
+      add(kind + ' total', 'all', good);
+      if (ps) add(kind + ' platform', ps, good);
+      if (d.section === 'Coming soon' || d.section === 'In theatres' || d.section === 'On OTT') add(kind + ' section', d.section, good);
+      ls.forEach(l => {
+        add(kind + ' language', l, good);
+        gs.forEach(g => add(kind + ' language+genre', l + '|' + g, good));
+        if (ps) add(kind + ' platform+language', ps + '|' + l, good);
+        if (dec) add(kind + ' language+decade', l + '|' + dec, good);
+        if (d.section === 'Coming soon' || d.section === 'In theatres' || d.section === 'On OTT') add(kind + ' language+section', l + '|' + d.section, good);
+      });
+    });
+    Object.keys(rep).sort().forEach(grp => {
+      const min = /total|section|^\w+ platform$|language$/.test(grp) ? 0 : 8;
+      const items = Object.entries(rep[grp]).filter(([, v]) => v[0] >= min).sort((x, y) => y[1][0] - x[1][0]).map(([k, v]) => k + '=' + v[0] + '/' + v[1]);
+      console.log('[counts] ' + grp + ': ' + items.join(', '));
+    });
+  }
   const genreSlug = g => g.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const byGenre = {}; GENRE_RULES.forEach(([g]) => { byGenre[g] = []; });
   movies.forEach(m => { const t = String(m.data.genre || '').toLowerCase(); GENRE_RULES.forEach(([g, re]) => { if (re.test(t)) byGenre[g].push(m); }); });
