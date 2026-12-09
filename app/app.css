@@ -2853,3 +2853,27 @@ body.pz-open { overflow: hidden; }
   .tov-m .tm-taph { bottom: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .tov.tov-m, .tm-top, .tm-info, .tm-acts, .tm-hint, .tm-next, .tm-prog i { transition: none; } .tm-sheet { animation: none; } }
+
+/* Home / Movies / TV Shows banner on phones (Option A, Dec 2026): a shorter card; language and rank chips under the title
+   instead of across the picture; the one-line summary left out (it is on the title page); every action in one row, the main
+   one as a wide pill and the rest as round icons. The picture is a 4:5 crop around the subject (heroBg in app/main.js). */
+.fh .pill .mob, .fh .chipsr.inb { display: none; }
+@media (max-width: 600px) {
+  .fh { min-height: 440px; margin: 8px 12px 0; border-radius: 20px; background-position: center; }
+  .fh .fb { padding: 0 16px 42px; gap: 10px; }
+  .fh .logo { font-size: 40px; } .fh .logo.mid { font-size: 34px; } .fh .logo.long { font-size: 28px; }
+  .fh .meta { font-size: 13px; gap: 4px 8px; }
+  .fh .syn { display: none; }
+  .fh .ftag { margin-bottom: -2px; }
+  .fh .chipsr:not(.inb) { display: none; }
+  .fh .chipsr.inb { display: flex; position: static; flex-wrap: wrap; justify-content: flex-start; gap: 6px; max-width: none; }
+  .fh.playing .chipsr.inb { display: none; }
+  .fh .btns { flex-wrap: nowrap; gap: 8px; width: 100%; margin-top: 2px; }
+  .fh .btns .pill { height: 44px; font-size: 15px; }
+  .fh .btns .pill.play { flex: 1 1 auto; min-width: 0; padding: 0 14px; justify-content: center; gap: 8px; white-space: nowrap; overflow: hidden; }
+  .fh .btns .pill.info { flex: 0 0 44px; width: 44px; padding: 0; gap: 0; justify-content: center; border-radius: 50%; }
+  .fh .btns .pill.info .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .fh .btns .pill.info .mob { display: inline-flex; }
+  .fh .btns .roundadd { flex: 0 0 44px; width: 44px; height: 44px; font-size: 20px; }
+  .fh .fdots { left: 16px; bottom: 16px; }
+}

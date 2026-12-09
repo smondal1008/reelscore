@@ -447,7 +447,7 @@ function homeHeroMarkup(m, url, n, images) {
   return '<div id="heroBox" data-kind="home"' + (banner ? ' data-banner="' + esc(banner) + '"' : '') + '><section class="fh rs-static" aria-label="Featured: ' + esc(d.title) + '"><div class="scrim"></div><div class="fb">' +
     '<div class="logo' + (len > 28 ? ' long' : len > 16 ? ' mid' : '') + '">' + esc(d.title) + '</div><div class="meta">' + meta + '</div>' +
     (line ? '<p class="syn">' + esc(line) + '</p>' : '') +
-    '<div class="btns"><a class="pill play" href="' + esc(url) + '"><span aria-hidden="true">▶</span>Trailer</a><a class="pill info" href="' + esc(url) + '">View details</a>' +
+    '<div class="btns"><a class="pill play" href="' + esc(url) + '"><span aria-hidden="true">▶</span>Trailer</a><a class="pill info" href="' + esc(url) + '" aria-label="View details of ' + esc(d.title) + '"><span class="mob"><span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></span></span><span class="lbl">View details</span></a>' +
     '<span class="roundadd" aria-hidden="true">+</span></div></div>' +
     (n > 1 ? '<div class="fdots" aria-hidden="true">' + Array.from({ length: n }, (_, i) => '<button type="button" tabindex="-1" aria-current="' + (i === 0) + '"><span></span></button>').join('') + '</div>' : '') +
     '</section></div>' + inlineHeroTag();
@@ -477,11 +477,11 @@ function titleHeroMarkup(m, url, yearText, trailerPath) {
 const INLINE_HERO_JS = "(function(){try{var w=document.currentScript.previousElementSibling,k=w.getAttribute('data-kind');" +
   "if(k==='home'&&location.pathname!=='/')return;" +
   "var D=Math.min(window.devicePixelRatio||1,2),V=Math.max(320,Math.min(window.innerWidth||1280,2560));" +
-  "var c=function(u,x){var m=u.match(/^(https:\\/\\/res\\.cloudinary\\.com\\/[^/]+\\/image\\/upload\\/)(.*)$/);if(!m||/^[a-z]{1,3}_[^/]*\\//.test(m[2]))return u;return m[1]+'f_auto,q_auto,c_limit,w_'+x+'/'+m[2];};" +
+  "var c=function(u,x,f){var m=u.match(/^(https:\\/\\/res\\.cloudinary\\.com\\/[^/]+\\/image\\/upload\\/)(.*)$/);if(!m||/^[a-z]{1,3}_[^/]*\\//.test(m[2]))return u;return m[1]+'f_auto,q_auto,'+(f?'c_fill,g_auto,ar_4:5':'c_limit')+',w_'+x+'/'+m[2];};" +
   "var p=function(u,hi){var l=document.createElement('link');l.rel='preload';l.as='image';l.href=u;if(hi)l.setAttribute('fetchpriority','high');document.head.appendChild(l);};" +
   "var s=function(el,u){if(el)el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
   "var b=w.getAttribute('data-banner'),q=w.getAttribute('data-poster');" +
-  "if(/^https:\\/\\//.test(b||'')){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320));p(bu,1);s(w.querySelector('.rs-static'),bu);}" +
+  "if(/^https:\\/\\//.test(b||'')){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320),k==='home'&&V<=600);p(bu,1);s(w.querySelector('.rs-static'),bu);}" +
   "if(/^https:\\/\\//.test(q||'')){var qu=c(q,480);p(qu,!b);s(w.querySelector('.poster'),qu);}}catch(e){}})();";
 const INLINE_HERO_HASH = "'sha256-" + createHash('sha256').update(INLINE_HERO_JS).digest('base64') + "'";
 let INLINE_HERO_OK = null;
@@ -500,11 +500,11 @@ function inlineHeroTag() {
 const HERO_JS = "(function(){try{var e=document.getElementById('rs-seed');if(!e)return;var k=e.getAttribute('data-kind');" +
   "if(k==='home'&&location.pathname!=='/'){if(window.RS_CAT_CORE){var f=document.createElement('link');f.rel='preload';f.as='fetch';f.crossOrigin='anonymous';f.href=window.RS_CAT_CORE;document.head.appendChild(f);}return;}" +
   "var D=Math.min(window.devicePixelRatio||1,2),V=Math.max(320,Math.min(window.innerWidth||1280,2560));" +
-  "var c=function(u,w){var m=u.match(/^(https:\\/\\/res\\.cloudinary\\.com\\/[^/]+\\/image\\/upload\\/)(.*)$/);if(!m||/^[a-z]{1,3}_[^/]*\\//.test(m[2]))return u;return m[1]+'f_auto,q_auto,c_limit,w_'+w+'/'+m[2];};" +
+  "var c=function(u,w,f){var m=u.match(/^(https:\\/\\/res\\.cloudinary\\.com\\/[^/]+\\/image\\/upload\\/)(.*)$/);if(!m||/^[a-z]{1,3}_[^/]*\\//.test(m[2]))return u;return m[1]+'f_auto,q_auto,'+(f?'c_fill,g_auto,ar_4:5':'c_limit')+',w_'+w+'/'+m[2];};" +
   "var p=function(u,hi){if(!/^https:\\/\\//.test(u||''))return;var l=document.createElement('link');l.rel='preload';l.as='image';l.href=u;if(hi)l.setAttribute('fetchpriority','high');document.head.appendChild(l);};" +
   "var b=e.getAttribute('data-banner'),q=e.getAttribute('data-poster');" +
   "var bg=function(sel,u){var el=document.querySelector(sel);if(el&&/^https:\\/\\//.test(u||''))el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
-  "if(b){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320));p(bu,true);bg(k==='home'?'.fh.rs-static':'.tp.rs-static',bu);}" +
+  "if(b){var bu=c(b,Math.min(1920,Math.ceil(V*D/320)*320),k==='home'&&V<=600);p(bu,true);bg(k==='home'?'.fh.rs-static':'.tp.rs-static',bu);}" +
   "if(q&&k==='title'){var qu=c(q,480);p(qu,!b);bg('.tp.rs-static .poster',qu);}}catch(x){}})();";
 // js/languages.js: one reader of a title's languages, shared with app/main.js and app/admin.js.
 const LG = (() => { const ctx = { module: { exports: {} } }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/languages.js'), 'utf8'), ctx); return ctx.module.exports; })();

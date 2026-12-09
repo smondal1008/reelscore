@@ -175,15 +175,18 @@
   function hash(s) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; }
   // Cloudinary serves the uploaded original unless the URL asks for a size. Ask for a modern format, automatic quality and
   // at most the width the slot needs (2x for sharp screens); never upscale. Other hosts are left alone.
-  function cld(u, w) {
+  // fill: the phone banner's 4:5 crop, centred on what matters in the picture (Cloudinary's automatic gravity), so faces
+  // aren't cut off the way a centre crop of a wide banner cuts them. Same rule in scripts/build.mjs (hero preload).
+  function cld(u, w, fill) {
     var m = typeof u === 'string' && u.match(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/);
     if (!m || /^[a-z]{1,3}_[^/]*\//.test(m[2])) return u;
-    return m[1] + 'f_auto,q_auto,c_limit,w_' + (w || 800) + '/' + m[2];
+    return m[1] + 'f_auto,q_auto,' + (fill ? 'c_fill,g_auto,ar_4:5' : 'c_limit') + ',w_' + (w || 800) + '/' + m[2];
   }
   // Widths that fit this screen: posters at card size, banners at screen width (both times pixel density), in steps
   // so neighbouring sizes share Cloudinary's cache.
   var DPR = Math.min(window.devicePixelRatio || 1, 2), VW = Math.max(320, Math.min(window.innerWidth || 1280, 2560));
   var POSTER_W = Math.min(400, Math.ceil((VW < 600 ? 150 : 200) * DPR / 50) * 50);
+  var PHONE = VW <= 600; // phones get the compact banner (app.css, max-width: 600px)
   function bannerW(max) { return Math.min(max || 1920, Math.ceil(VW * DPR / 320) * 320); }
   function artUrl(m, kind, w) {
     var url = safeUrl(kind === 'banner' ? (m.data.bannerUrl || '') : (m.data.posterUrl || ''));
@@ -4526,6 +4529,8 @@
     var first = m ? m[0] : syn;
     return first.length > 160 ? first.slice(0, 157).replace(/\s+\S*$/, '') + '…' : first;
   }
+  // View details on the banner: a pill with words on wider screens, a round (i) button on phones.
+  function heroDetails(m) { return h('a', { class: 'pill info', href: movieUrl(m), 'aria-label': 'View details of ' + m.data.title }, [h('span', { class: 'mob' }, [icon('info', 20)]), h('span', { class: 'lbl', text: 'View details' })]); }
   function drawHero() {
     var box = $(S.heroBoxId || 'heroBox'); if (!box || !S.feat || !S.feat.length) return;
     var feat = S.feat; if (S.slide >= feat.length) S.slide = 0;
@@ -4570,9 +4575,9 @@
       var nMain = news.btn === 'book' && btnOn(btnPlace(), 'book') ? bookBtn(m, 'pill play') : news.vid ? h('button', { type: 'button', class: 'pill play', on: { click: function () { startTrailer(m.id, news.vid.url); } } }, [icon(news.vid.cat === 'songs' ? 'music' : 'play', 18), news.btnText]) : null;
       if (nMain) {
         var tv = heroYt(m), second = news.kind !== 'trailer' && tv && tv.yt && (!news.vid || tv.url !== news.vid.url)
-          ? h('button', { type: 'button', class: 'pill info', on: { click: function () { startTrailer(m.id, tv.url); } } }, [h('span', { 'aria-hidden': 'true', text: '▶ ' }), vidWord(tv) === 'video' ? 'Video' : heroVidLabel(tv)])
-          : h('a', { class: 'pill info', href: movieUrl(m), text: 'View details' });
-        newsBtns = [nMain, second, second && second.tagName !== 'A' ? h('a', { class: 'pill info', href: movieUrl(m), text: 'View details' }) : null, h('button', { type: 'button', class: 'roundadd', 'data-list': m.id, 'aria-pressed': String(on), 'aria-label': on ? 'Remove ' + d.title + ' from my watchlist' : 'Add ' + d.title + ' to my watchlist', title: on ? 'In my watchlist' : 'Add to my watchlist', text: on ? '✓' : '+',
+          ? h('button', { type: 'button', class: 'pill info', on: { click: function () { startTrailer(m.id, tv.url); } } }, [h('span', { 'aria-hidden': 'true', text: '▶ ' }), h('span', { class: 'lbl', text: vidWord(tv) === 'video' ? 'Video' : heroVidLabel(tv) })])
+          : heroDetails(m);
+        newsBtns = [nMain, second, second && second.tagName !== 'A' ? heroDetails(m) : null, h('button', { type: 'button', class: 'roundadd', 'data-list': m.id, 'aria-pressed': String(on), 'aria-label': on ? 'Remove ' + d.title + ' from my watchlist' : 'Add ' + d.title + ' to my watchlist', title: on ? 'In my watchlist' : 'Add to my watchlist', text: on ? '✓' : '+',
           on: { click: function () { toggleList(m.id); } } })];
       }
     }
@@ -4586,6 +4591,7 @@
         news && !playing ? h('div', { class: 'ftag' }, [h('span', { class: 'ftag-p' }, [icon(news.icon, 15), news.label]), news.sub ? h('span', { class: 'ftag-s', text: news.sub }) : null]) : null,
         h(S.heroCtx && S.heroCtx !== 'home' ? 'h2' : 'h1', { class: 'logo' + (String(d.title || '').length > 28 ? ' long' : String(d.title || '').length > 16 ? ' mid' : '') }, [newsBtns ? h('a', { href: movieUrl(m), text: d.title }) : d.title]),
         meta,
+        chips.length && !playing ? h('div', { class: 'chipsr inb' }, chips.map(function (c) { return c.cloneNode(true); })) : null,
         songs && yt && yt.cat === 'songs' && !/^(official )?(video )?song$/i.test(String(yt.title || '').trim()) ? h('div', { class: 'songl' }, [h('span', { 'aria-hidden': 'true', text: '♪ ' }), yt.title]) : null,
         heroLine(d) ? h('p', { class: 'syn', text: heroLine(d) }) : null,
         newsBtns ? h('div', { class: 'btns' }, newsBtns) : h('div', { class: 'btns' }, [
@@ -4593,7 +4599,7 @@
             : clip ? h('button', { type: 'button', class: 'pill play', on: { click: function () { startTrailer(m.id); } } }, [h('span', { 'aria-hidden': 'true', text: '▶' }), 'Trailer'])
             : yt ? h('button', { type: 'button', class: 'pill play', on: { click: function () { startTrailer(m.id); } } }, [h('span', { 'aria-hidden': 'true', text: '▶' }), S.heroCtx && S.heroCtx !== 'home' ? heroVidLabel(yt) : 'Trailer'])
             : h('a', { class: 'pill play', href: movieUrl(m) }, [h('span', { 'aria-hidden': 'true', text: '▶' }), 'Trailer']),
-          h('a', { class: 'pill info', href: movieUrl(m), text: 'View details' }),
+          heroDetails(m),
           playing && !yt ? h('button', { type: 'button', class: 'roundadd', id: 'vMute', 'aria-label': S.play.muted ? 'Unmute' : 'Mute', text: S.play.muted ? '🔇' : '🔊', on: { click: toggleMute } }) : null,
           playing ? null : h('button', { type: 'button', class: 'roundadd', 'data-list': m.id, 'aria-pressed': String(on), 'aria-label': on ? 'Remove ' + d.title + ' from my watchlist' : 'Add ' + d.title + ' to my watchlist', title: on ? 'In my watchlist' : 'Add to my watchlist', text: on ? '✓' : '+',
             on: { click: function () { toggleList(m.id); } } })
@@ -4673,6 +4679,12 @@
   }
   // The picture behind the banner. Movies and TV Shows banners can show the playing video's own YouTube thumbnail:
   // Admin's choice per title (settings/<page>banner images: thumb / banner), else the thumbnail when YouTube has it in HD.
+  // The banner picture: on phones the 4:5 crop around the subject, elsewhere the wide banner.
+  function heroBg(m) {
+    var u = safeUrl(m.data.bannerUrl || '');
+    if (!PHONE || !u || cld(u, 800) === u) return art(m, 'banner', 1920);
+    return 'background-image:url("' + cld(u, bannerW(1920), true).replace(/"/g, '%22') + '");background-position:center';
+  }
   function heroArt(m, v) {
     var ctx = S.heroCtx, imgs = (ctx === 'movies' ? S.movImages : ctx === 'tvshows' ? S.tvImages : null) || {};
     if (!ctx || ctx === 'home') {
@@ -4682,14 +4694,14 @@
       if (hp === 'thumb') hv = (nw && nw.vid && nw.vid.yt ? nw.vid : null) || v;
       else if (hp === 'auto' && nw && nw.kind === 'trailer' && nw.vid && nw.vid.thumb && nw.vid.thumbHd) hv = nw.vid;
       if (hv && hv.yt) return 'background-image:url("' + (hv.thumb || 'https://i.ytimg.com/vi/' + hv.yt + '/hqdefault.jpg').replace(/"/g, '%22') + '");background-position:center';
-      return art(m, 'banner', 1920);
+      return heroBg(m);
     }
     if (ctx && ctx !== 'home' && v && v.yt) {
       var pick = imgs[m.id] || 'auto', th = v.thumb || 'https://i.ytimg.com/vi/' + v.yt + '/hqdefault.jpg', hasBanner = !!safeUrl(m.data.bannerUrl);
       if (pick === 'thumb' || (pick === 'auto' && ((v.thumb && v.thumbHd) || !hasBanner)))
         return 'background-image:url("' + th.replace(/"/g, '%22') + '");background-position:center';
     }
-    return art(m, 'banner', 1920);
+    return heroBg(m);
   }
   // Movies banner: the movie's newest YouTube song (by publish date, else the one saved last).
   function heroPicked(m) {
@@ -5818,7 +5830,7 @@
   }
   // ---------- title page blocks (2026 redesign) ----------
   // Small inline icons; static markup only.
-  var ICONS = { sliders: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  var ICONS = { info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>', sliders: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     pip: '<rect x="2.5" y="4.5" width="19" height="15" rx="2"/><rect x="11.5" y="11.5" width="8" height="6" rx="1" fill="currentColor"/>',
     home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',
     ticket: '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5V14a2 2 0 0 0 0-4z"/><path d="M14 6v2.5M14 11v2M14 15.5V18"/>',
