@@ -227,8 +227,7 @@ async function start() {
     };
     // Google: the account chooser appears on this page (Google Identity Services). If the browser or Google won't show it
     // (blocked script, an unsupported browser, one-tap paused after a few dismissals), the Google popup below is used.
-    // Local preview (localhost): the chooser's Google client only allows moodnflix.com (Error 400: origin_mismatch), so go straight to the popup.
-    if (provider !== 'apple' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    if (provider !== 'apple') {
       let cred = null;
       try { cred = await gisCredential(); }
       catch (e) { if (e && e.gisCancelled) { const c = new Error('closed'); c.code = 'auth/popup-closed-by-user'; throw c; } console.info('Google account chooser not shown, using the popup:', e && e.message); }
