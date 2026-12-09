@@ -660,7 +660,7 @@
     if (i === -1) S.mine.watchlist.push(id); else S.mine.watchlist.splice(i, 1);
     trk(i === -1 ? 'watchlist_add' : 'watchlist_remove', { title_id: id, source: S.route });
     // On home, flip the + / ✓ buttons in place rather than redrawing every row (which made the page flicker).
-    if (S.route === 'home' && S.lastDrawn === 'home:') { patchListButtons(); if (i !== -1) myListSwap(id); } else render();
+    if (S.route === 'home' && S.lastDrawn === 'home:') { patchListButtons(); if (i !== -1) myListSwap(id); } else if (S.route === 'vids' && S.lastDrawn === 'vids:' + S.param) patchVidRows(); /* /songs, /interviews, /trailers: flip the + / ✓ in place, no redraw */ else render();
     saveMine(i === -1 ? 'Added to your watchlist' : 'Removed from your watchlist');
   }
   // Home "My List" row: the whole watchlist, newest addition first. It is the visitor's own list, so the language
@@ -1167,7 +1167,7 @@
         if (sec && pc) focusKey = [sec.getAttribute('aria-label'), Array.prototype.indexOf.call(pc.parentNode.children, pc)];
       }
     }
-    S.lastDrawn = here;
+    S.sameDraw = S.lastDrawn === here; S.lastDrawn = here;
     if (S.route === 'home') { drawHome(); if (S.restoreHome) { S.restoreHome = false; restoreHomeSpot(); } }
     else if (S.route === 'title') drawTitle();
     else if (S.route === 'list') drawList();
@@ -4138,14 +4138,22 @@
   function drawVids() {
     var v = $('view-vids'), P = VID_PAGES[S.param];
     if (!S.loaded && v.querySelector('[data-prerendered]')) return;
-    v.innerHTML = '';
+    // Data keeps arriving after the first scroll or tap (sign-in, My List, reviews), and each arrival redraws the page. Rebuilding
+    // the list threw the reader back to the top, so: the same list as already shown is only re-painted (+ / ✓, Fire), and a real
+    // change is rebuilt with the scroll position kept.
+    var all = S.loaded ? P.picks(true) : [], langs = {};
+    var vkey = S.loaded ? [S.param, seeN() ? 1 : 0, all.length, all.length ? (all[0].x.yt || all[0].x.title || '') : '', all.length ? (all[all.length - 1].x.yt || all[all.length - 1].x.title || '') : ''].join('|') : '';
+    if (S.sameDraw && vkey && v._vk === vkey && v.querySelector('.vgrid')) { patchVidRows(); return; }
+    var y0 = S.sameDraw && v.querySelector('.vgrid') ? window.pageYOffset : -1;
+    if (y0 >= 0) v.style.minHeight = v.offsetHeight + 'px';
+    v.innerHTML = ''; v._vk = '';
+    var keepY = function () { if (y0 >= 0) { window.scrollTo(0, y0); v.style.minHeight = ''; } };
     var w = h('section', { class: 'wrapx', style: 'padding-top:28px', 'aria-label': P.h }); v.appendChild(w);
     w.appendChild(h('nav', { class: 'gcrumbs', 'aria-label': 'Breadcrumb', style: 'margin-bottom:10px' }, [h('a', { href: '/', text: 'Home' }), ' › ', P.h]));
     var head = h('div', {}, [h('h1', { class: 'display', style: 'margin:0 0 6px', text: P.h })]);
     var bar = h('div', { style: 'display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:18px' }, [head]);
     w.appendChild(bar);
-    if (!S.loaded) { head.appendChild(h('p', { class: 'note', style: 'margin:0', text: 'Loading…' })); return; }
-    var all = P.picks(true), langs = {};
+    if (!S.loaded) { head.appendChild(h('p', { class: 'note', style: 'margin:0', text: 'Loading…' })); v.style.minHeight = ''; return; }
     all.forEach(function (p) { var l = vidLang(p.m.data, p.x); if (l) langs[l] = 1; });
     // Search: by song or video name, the film, singers and the film's cast and director; every word has to match.
     var fold = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
@@ -4225,6 +4233,7 @@
     }
     w.appendChild(res); drawRes();
     if (S.vids.sort === 'views') wantAllViews();
+    v._vk = vkey; keepY();
   }
 
   // ---------- New TV promotionals: trailers, teasers, promos and full episodes of TV shows, played in the overlay ----------
