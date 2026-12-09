@@ -2790,7 +2790,12 @@ body.pz-open { overflow: hidden; }
 .tm-hint .tm-ib { color: var(--muted); }
 .tm-sp { flex: 1 1 auto; min-height: 12px; }
 .tm-next { flex: none; margin: 0 8px max(8px, env(safe-area-inset-bottom)); padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
-.tm-handle { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--line2); }
+.tm-handle { align-self: stretch; flex: none; position: relative; height: 24px; margin: -8px 0 -10px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tm-handle::after { content: ""; position: absolute; left: 50%; top: 10px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line2); }
+.tm-handle:hover::after, .tm-handle:focus-visible::after { background: var(--muted); }
+.tm-swipe { touch-action: none; }
+.tm-shw { touch-action: none; display: flex; flex-direction: column; }
+.tm-grab { align-self: center; width: 40px; height: 4px; margin: 8px 0 2px; border-radius: 2px; background: var(--line2); }
 .tm-nh { display: flex; align-items: center; justify-content: space-between; }
 .tm-nk { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
 .tm-auto { height: 36px; padding: 0; border: 0; background: transparent; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -2837,7 +2842,7 @@ body.pz-open { overflow: hidden; }
   .tov-m:not(.tov-mini) .tm-cnt { display: none; }
   .tov-m:not(.tov-mini) .tm-lt { display: block; flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tm-lt span { color: var(--muted); }
-  .tov-m:not(.tov-mini) .tm-info, .tov-m:not(.tov-mini) .tm-hint, .tov-m:not(.tov-mini) .tm-sp, .tov-m .tm-a-copy, .tov-m .tm-a-page, .tov-m .tm-nall, .tov-m .tm-handle, .tov-m .tm-nh { display: none; }
+  .tov-m:not(.tov-mini) .tm-info, .tov-m:not(.tov-mini) .tm-hint, .tov-m:not(.tov-mini) .tm-sp, .tov-m .tm-a-copy, .tov-m .tm-a-page, .tov-m .tm-nall, .tov-m .tm-handle, .tov-m .tm-grab, .tov-m .tm-nh { display: none; }
   .tov-m:not(.tov-mini) .tm-acts { position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: 14px; z-index: 2; padding: 0; }
   .tov-m:not(.tov-mini) .tm-a { flex: none; flex-direction: row; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; background: rgba(28,26,35,.85); font-size: 13px; }
   .tov-m:not(.tov-mini) .tm-a.tm-p { background: var(--accent); }

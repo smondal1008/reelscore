@@ -2693,22 +2693,40 @@
     function openSheet() {
       if (sheet) return; sheetOpen = true; clearTimeout(timer);
       sheet = h('div', { class: 'tm-sheet', role: 'dialog', 'aria-label': 'Up next' }, [
-        h('div', { class: 'tm-sh' }, [h('b', { text: 'Up next' }), ib('Close the list', 'down', closeSheet)]),
+        h('div', { class: 'tm-shw' }, [h('span', { class: 'tm-grab', 'aria-hidden': 'true' }),
+          h('div', { class: 'tm-sh' }, [h('b', { text: 'Up next' }), ib('Close the list', 'down', closeSheet)])]),
         h('div', { class: 'tm-sl' }, rest.map(function (it, j) {
           return h('button', { type: 'button', class: 'tm-row', on: { click: function (e) { stop(e); playAt(q.i + 1 + j); } } }, [h('span', { class: 'tm-th' }, [thumbOf(it)]),
             h('span', { class: 'tm-rb' }, [h('b', { text: it.m.data.title }), h('span', { text: it.x.title || '' })])]);
         }))
       ]);
       box.appendChild(sheet); var f = sheet.querySelector('.tm-row'); if (f) f.focus({ preventScroll: true });
+      // Drag the top of the sheet down to close it
+      var shw = sheet.querySelector('.tm-shw'), ds = null, shEl = sheet;
+      shw.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; ds = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { shw.setPointerCapture(e.pointerId); } catch (er) {} });
+      shw.addEventListener('pointermove', function (e) { if (!ds || e.pointerId !== ds.id) return; var dy = e.clientY - ds.y; if (dy > 0) shEl.style.transform = 'translateY(' + dy + 'px)'; });
+      shw.addEventListener('pointerup', function (e) { if (!ds || e.pointerId !== ds.id) return; var dy = e.clientY - ds.y, dx = e.clientX - ds.x; ds = null; if (dy > 60 && dy > Math.abs(dx)) closeSheet(); else shEl.style.transform = ''; });
+      shw.addEventListener('pointercancel', function () { ds = null; shEl.style.transform = ''; });
     }
     function closeSheet() { if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet); sheet = null; sheetOpen = false; schedule(); }
-    var next = nx ? h('div', { class: 'tm-next' }, [
-      h('span', { class: 'tm-handle', 'aria-hidden': 'true' }),
+    var next = nx ? h('div', { class: 'tm-next' + (rest.length > 1 ? ' tm-swipe' : '') }, [
+      rest.length > 1 ? h('button', { type: 'button', class: 'tm-handle', 'aria-label': 'Show all up next', on: { click: function (e) { stop(e); openSheet(); } } }) : null,
       h('div', { class: 'tm-nh' }, [h('span', { class: 'tm-nk', text: 'UP NEXT' }), autoSw]),
       h('button', { type: 'button', class: 'tm-nrow', 'aria-label': 'Play next: ' + nx.m.data.title + (nx.x.title ? ' · ' + nx.x.title : ''), on: { click: function (e) { stop(e); playAt(q.i + 1); } } },
         [h('span', { class: 'tm-th' }, [thumbOf(nx)]), h('span', { class: 'tm-rb' }, [h('b', { text: nx.m.data.title }), nxSub])]),
       rest.length > 1 ? h('button', { type: 'button', class: 'tm-nall', on: { click: function (e) { stop(e); openSheet(); } } }, [tic('up', 18), h('span', { text: 'See all ' + rest.length + ' up next' })]) : null
     ]) : null;
+    // Swipe up on the Up next card (or tap its handle) opens the full list
+    if (next && rest.length > 1) {
+      var us = null, swallow = false;
+      next.addEventListener('pointerdown', function (e) { us = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+      next.addEventListener('pointerup', function (e) {
+        if (!us || e.pointerId !== us.id) return; var dy = e.clientY - us.y, dx = e.clientX - us.x; us = null;
+        if (dy < -40 && -dy > Math.abs(dx) * 1.5) { swallow = true; setTimeout(function () { swallow = false; }, 80); openSheet(); }
+      });
+      next.addEventListener('pointercancel', function () { us = null; });
+      next.addEventListener('click', function (e) { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    }
 
     // Mini player bar (shown only when docked)
     var playB = ib('Pause', 'pause', function () { cmd(playing ? 'pauseVideo' : 'playVideo'); });
