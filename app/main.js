@@ -834,6 +834,9 @@
     if (cm) { var CL = cm[1].charAt(0).toUpperCase() + cm[1].slice(1), CG = cm[2].charAt(0).toUpperCase() + cm[2].slice(1); return { path: path, lang: CL, genre: CG, status: 'All', kind: 'movies', h1: CL + ' ' + cm[2] + ' movies', title: CL + ' ' + CG + ' Movies – Reviews, Verdicts & Where to Watch' }; }
     cm = path.match(/^\/([a-z]+)-movies-(\d{3})0s$/);
     if (cm) { var DL2 = cm[1].charAt(0).toUpperCase() + cm[1].slice(1), d0 = cm[2] + '0'; return { path: path, lang: DL2, year: d0 + '-' + cm[2] + '9', status: 'All', kind: 'movies', h1: DL2 + ' movies of the ' + d0 + 's', title: DL2 + ' Movies of the ' + d0 + 's – Best Films, Reviews & Verdicts' }; }
+    // Every language on one service: /netflix-movies, /prime-video-movies, /jiohotstar-movies, /zee5-movies.
+    cm = path.match(/^\/(netflix|prime-video|jiohotstar|zee5)-movies$/);
+    if (cm) { var PN = ottName(cm[1]) === 'Prime Video' ? 'Amazon Prime Video' : ottName(cm[1]); return { path: path, ott: cm[1], status: 'All', kind: 'movies', h1: 'Indian movies on ' + PN, title: 'Indian Movies on ' + PN + ' – Reviews & Verdicts' }; }
     cm = path.match(/^\/netflix-([a-z]+)-movies$/);
     if (cm) { var NL = cm[1].charAt(0).toUpperCase() + cm[1].slice(1); return { path: path, lang: NL, ott: 'netflix', status: 'All', kind: 'movies', h1: NL + ' movies on Netflix', title: NL + ' Movies on Netflix – Reviews & Verdicts' }; }
     var m = path.match(/^\/(?:(upcoming|new)-)?([a-z]+)-(movies|web-series)(?:-(\d{4}|in-theatres|on-ott))?$/);

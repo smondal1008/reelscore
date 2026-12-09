@@ -1543,6 +1543,17 @@ async function main() {
           intro: list.length + ' ' + l + ' films streaming on Netflix, newest first, with a verdict on whether each is worth watching.' });
       });
     }
+    // One page per streaming service across every language (the Sheet's "OTT platform" rows chosen to build): /netflix-movies and so on.
+    // Same matching as the app's Streaming-on filter: the title's platform, or a subscription / free Where-to-watch entry.
+    {
+      const PLAT_PLAN = [['netflix', 'Netflix', /netflix/i], ['prime-video', 'Amazon Prime Video', /prime video|amazon prime/i], ['jiohotstar', 'JioHotstar', /hotstar|jiocinema|voot|star ?plus|star bharat|star vijay|colors|\bmtv\b|disney|asianet|nickelodeon/i], ['zee5', 'ZEE5', /zee|&\s*tv/i]];
+      const onPlat = (re, d) => re.test(String(d.platform || '')) || (d.watch || []).some(w => w && re.test(String(w.platform || '')) && (!w.kind || /^(subscription|free)/i.test(String(w.kind))));
+      PLAT_PLAN.forEach(([slug, name, re]) => {
+        const list = movies.filter(m => !isTv(m.data) && onPlat(re, m.data)).sort(newest); if (list.length < 12) return;
+        add('All', { path: '/' + slug + '-movies', list, combo: 'ott', h1: 'Indian movies on ' + name, title: 'Indian Movies on ' + name + ' – Reviews & Verdicts',
+          intro: list.length + ' Indian films streaming on ' + name + ', newest first, with a verdict on whether each is worth watching.' });
+      });
+    }
     // Dubbed pages: films dubbed into a language (not made in it), for a language with DUB_MIN+ of them.
     {
       const dubBy = {};
@@ -1555,13 +1566,15 @@ async function main() {
     }
     // A page is kept out of Google while it links to fewer than 3 titles with substance (the rest are listed as plain
     // text); pages only link to language pages that are in Google.
-    allPages.forEach(o => { o.lang = Object.keys(pagesFor).find(k => pagesFor[k].includes(o)); o.indexed = o.list.filter(m => !thinT(Object.assign({ __id: m.id }, m.data))).length >= 3; });
+    // Held back from Google on purpose, for now (small old-decade pages): still reachable, noindex,follow, not in the sitemap.
+    const HELD_BACK = new Set(['/hindi-movies-1970s', '/hindi-movies-1980s', '/hindi-movies-1990s']);
+    allPages.forEach(o => { o.lang = Object.keys(pagesFor).find(k => pagesFor[k].includes(o)); o.indexed = !HELD_BACK.has(o.path) && o.list.filter(m => !thinT(Object.assign({ __id: m.id }, m.data))).length >= 3; });
     for (const o of allPages) {
       const lang = o.lang, mine = pagesFor[lang].filter(x => x !== o && x.indexed);
       const sibs = mine.filter(x => !x.year && !x.combo), years = mine.filter(x => x.year).slice(0, 12), byGen = mine.filter(x => x.combo === 'genre'), byDec = mine.filter(x => x.combo === 'decade'), byOtt = mine.filter(x => x.combo === 'ott');
       const same = allPages.filter(x => x !== o && x.indexed && x.path.replace(lslug(x.lang), '') === o.path.replace(lslug(lang), ''));
       const desc = clip(o.intro, 158), robots = o.indexed ? '' : 'noindex,follow';
-      pageWhy.set(o.path, o.indexed ? 'Links to 3+ titles with substance' : 'Links to fewer than 3 titles with substance');
+      pageWhy.set(o.path, o.indexed ? 'Links to 3+ titles with substance' : HELD_BACK.has(o.path) ? 'Held back for now' : 'Links to fewer than 3 titles with substance');
       if (robots) nLangNoindex++;
       let body = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/browse">Browse</a> › ' + esc(o.h1.charAt(0).toUpperCase() + o.h1.slice(1)) + '</nav><h1>' + esc(o.h1.charAt(0).toUpperCase() + o.h1.slice(1)) + '</h1><p>' + esc(o.intro) + '</p>';
       body += o.list.length ? '<ul>' + o.list.map(titleLi).join('') + '</ul>' : '';
@@ -1569,7 +1582,7 @@ async function main() {
       if (years.length) body += '<h2>' + esc(lang) + ' movies by year</h2><ul>' + years.map(x => '<li><a href="' + x.path + '">' + x.year + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
       if (byGen.length) body += '<h2>' + esc(lang) + ' movies by genre</h2><ul>' + byGen.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
       if (byDec.length) body += '<h2>' + esc(lang) + ' movies by decade</h2><ul>' + byDec.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
-      if (byOtt.length) body += '<h2>' + esc(lang) + ' movies on streaming</h2><ul>' + byOtt.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
+      if (byOtt.length) body += '<h2>' + (lang === 'All' ? 'Indian' : esc(lang)) + ' movies on streaming</h2><ul>' + byOtt.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a> <span class="note">' + x.list.length + '</span></li>').join('') + '</ul>';
       if (same.length) body += '<h2>Other languages</h2><ul>' + same.map(x => '<li><a href="' + x.path + '">' + esc(x.h1.charAt(0).toUpperCase() + x.h1.slice(1)) + '</a></li>').join('') + '</ul>';
       const title = o.title.length <= 60 && (o.title + ' | MoodnFlix').length > 60 ? o.title : o.title.length <= 48 ? o.title + ' | MoodnFlix' : o.title;
       writeHub(o.path.slice(1) + '.html', { title, description: desc, canonical: o.path, ogPath: o.path, route: 'browse', body, robots,
