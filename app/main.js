@@ -5714,7 +5714,17 @@
       }
     }
     var others = all.filter(function (p) { return p !== cur && !(iv && p.seg === 'interview'); }); // an interview page lists the film's other interviews in its own row above
-    if (others.length) {
+    if (others.length && cur.seg === 'song') {
+      // A song page stays a watch page for Google: a short text list under the player, not a wall of video cards.
+      var vmRank = function (p) { return p.seg === 'song' ? 1 : p.seg === 'interview' ? 2 : 0; };
+      var vmTop = others.slice().sort(function (a, b) { return vmRank(a) - vmRank(b); }).slice(0, 4);
+      w.appendChild(h('h2', { style: 'margin:32px 0 14px', text: 'More from ' + d.title }));
+      w.appendChild(h('div', { class: 'vml' }, vmTop.map(function (p) {
+        return h('a', { href: movieUrl(m) + p.path }, [
+          h('span', { class: 'vml-k', text: p.seg === 'song' ? (/soundtrack/i.test(p.x.kind || '') ? 'Soundtrack' : 'Song') : p.seg === 'interview' ? 'Interview' : (p.x.kind || 'Video') }),
+          h('span', { class: 'vml-t', text: p.x.title || p.x.kind })]);
+      }).concat(others.length > vmTop.length ? [h('a', { class: 'vml-all', href: movieUrl(m), text: 'See all ' + others.length + ' videos from ' + d.title + ' →' })] : [])));
+    } else if (others.length) {
       w.appendChild(h('h2', { style: 'margin:32px 0 14px', text: 'More from ' + d.title }));
       w.appendChild(h('div', { class: 'vgrid' }, others.map(function (p) {
         return h('a', { class: 'tcard', href: movieUrl(m) + p.path }, [

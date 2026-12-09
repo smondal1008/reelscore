@@ -403,6 +403,15 @@
   .vhead .note { margin: 0; }
   /* A video page's own substance (song credits, the album, an editor's note, the film), from the pre-rendered page. */
   .vrich:empty { display: none; }
+  /* Song pages: "More from" as a short text list so the page stays mainly one video. */
+  .vml { max-width: 720px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 8px; }
+  .vml a { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+  .vml a:first-child { border-top: 0; }
+  .vml a:hover, .vml a:focus-visible { background: var(--panel2); }
+  .vml-k { flex: 0 0 92px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .vml-t { font-weight: 600; min-width: 0; }
+  .vml .vml-all { display: block; color: var(--accent); font-weight: 700; font-size: 14px; }
+  @media (max-width: 520px) { .vml a { gap: 10px; padding: 13px 14px; } .vml-k { flex-basis: 78px; } }
   .vrich { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 28px; }
   .vrich section { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
   .vrich h2 { margin: 0 0 12px; font-size: 18px; }

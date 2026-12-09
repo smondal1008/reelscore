@@ -1063,7 +1063,7 @@ async function main() {
           rx += '<section><h2>At a glance</h2><dl class="vcred">' + glance.map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl></section>';
         } else if (about) rx += '<section><h2>About this ' + esc(kindName.toLowerCase()) + '</h2><p>' + esc(about) + '</p></section>';
         const dated = byDate.filter(o => o.seg !== 'song');
-        if (dated.length > 1) rx += '<section><h2>Every video, in order</h2><ol class="vorder">' + dated.map(o => '<li' + (o === v ? ' class="on" aria-current="true"' : '') + '>' + (o === v ? esc(o.title) : '<a href="' + url + o.path + '">' + esc(o.title) + '</a>') + ' <span class="note">' + esc([o.kind, o.publishedAt ? fmtDate(o.publishedAt) : ''].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ol></section>';
+        if (!song && dated.length > 1) rx += '<section><h2>Every video, in order</h2><ol class="vorder">' + dated.map(o => '<li' + (o === v ? ' class="on" aria-current="true"' : '') + '>' + (o === v ? esc(o.title) : '<a href="' + url + o.path + '">' + esc(o.title) + '</a>') + ' <span class="note">' + esc([o.kind, o.publishedAt ? fmtDate(o.publishedAt) : ''].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ol></section>';
       }
       // The film, in a line or two, for every video page.
       const rel = tv ? (d.platform ? 'On ' + d.platform : '') : d.releaseDate && d.releaseDate > TODAY ? 'In theatres from ' + fmtDate(d.releaseDate) : d.section === 'In theatres' ? 'In theatres now' : d.platform ? 'Streaming on ' + d.platform : '';
@@ -1071,14 +1071,18 @@ async function main() {
         (castTop.length ? '<p>Starring ' + castTop.map(personLink).join(', ') + '</p>' : '') + (rel ? '<p>' + esc(rel) + '</p>' : '') + '</section>';
       vb += '<div class="vrich">' + rx + '</div>';
 
-      if (others.length) vb += '<h2>More from ' + esc(d.title) + '</h2><ul class="pr-vids">' + others.map(o => '<li><a href="' + url + o.path + '"><img src="' + ytThumb(o.yt) + '" alt="' + esc(d.title + ' · ' + o.title) + '" width="160" height="90" loading="lazy"> ' + esc(o.title) + '</a> <span class="note">' + esc(o.seg === 'song' ? 'Song' : o.seg === 'interview' ? 'Cast interview' : o.kind) + '</span></li>').join('') + '</ul>';
+      if (others.length && song) {
+        const vmRank = o => o.seg === 'song' ? 1 : o.seg === 'interview' ? 2 : 0, vmTop = others.slice().sort((x, y) => vmRank(x) - vmRank(y)).slice(0, 4);
+        vb += '<h2>More from ' + esc(d.title) + '</h2><div class="vml">' + vmTop.map(o => '<a href="' + url + o.path + '"><span class="vml-k">' + esc(o.seg === 'song' ? 'Song' : o.seg === 'interview' ? 'Interview' : o.kind) + '</span><span class="vml-t">' + esc(o.title) + '</span></a>').join('') +
+          (others.length > vmTop.length ? '<a class="vml-all" href="' + url + '">See all ' + others.length + ' videos from ' + esc(d.title) + ' →</a>' : '') + '</div>';
+      } else if (others.length) vb += '<h2>More from ' + esc(d.title) + '</h2><ul class="pr-vids">' + others.map(o => '<li><a href="' + url + o.path + '"><img src="' + ytThumb(o.yt) + '" alt="' + esc(d.title + ' · ' + o.title) + '" width="160" height="90" loading="lazy"> ' + esc(o.title) + '</a> <span class="note">' + esc(o.seg === 'song' ? 'Song' : o.seg === 'interview' ? 'Cast interview' : o.kind) + '</span></li>').join('') + '</ul>';
       const vld = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' },
         { '@type': 'ListItem', position: 2, name: section[0], item: SITE + section[1] },
         { '@type': 'ListItem', position: 3, name: d.title, item: SITE + url },
         { '@type': 'ListItem', position: 4, name: clip(vname, 100), item: SITE + vurl }] }];
       if (v.publishedAt) vld.push({ '@context': 'https://schema.org', '@type': 'VideoObject', name: clip(vname, 100), description: vdesc,
-        thumbnailUrl: ytThumb(v.yt), uploadDate: v.publishedAt, embedUrl: 'https://www.youtube.com/embed/' + v.yt, url: SITE + vurl, inLanguage: vlang || undefined });
+        thumbnailUrl: ytThumb(v.yt), uploadDate: v.publishedAt + 'T00:00:00+00:00', embedUrl: 'https://www.youtube.com/embed/' + v.yt, url: SITE + vurl, inLanguage: vlang || undefined });
       const pp = n => ({ '@type': 'Person', name: n, url: indexedPerson(personSlug(n)) ? SITE + '/person/' + personSlug(n) : undefined });
       if (song && singers.length) vld.push({ '@context': 'https://schema.org', '@type': 'MusicRecording', name: v.title, url: SITE + vurl, byArtist: singers.map(pp), duration: lenIso(len),
         inAlbum: albumOk ? { '@type': 'MusicAlbum', name: st.album || d.title, datePublished: st.released || undefined, numTracks: st.tracks.length } : undefined,
