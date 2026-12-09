@@ -3506,8 +3506,11 @@
     if (S.param) {
       if (!p || !p.body && !S.newsLive) {
         if (!S.newsLive && !loadNews.failed) { w.appendChild(h('div', { class: 'empty', text: 'Loading…' })); return; }
-        document.title = 'Not found | MoodnFlix'; setNoindex(true); setCanonical(null);
-        w.appendChild(h('div', { class: 'empty' }, ['We couldn’t find this ' + K.what + '. ', h('a', { href: K.base, text: K.all })])); w.appendChild(footer()); return;
+        // Only a story the database has answered for and doesn't hold is "not found" (noindex). When the database couldn't be reached
+        // (a crawler render, a bad connection) the page is not marked noindex, so a real story is never dropped from Google for that.
+        if (S.newsLive) { document.title = 'Not found | MoodnFlix'; setNoindex(true); setCanonical(null); }
+        else { document.title = K.title; setNoindex(false); setCanonical(null); }
+        w.appendChild(h('div', { class: 'empty' }, [S.newsLive ? 'We couldn’t find this ' + K.what + '. ' : 'We couldn’t load this ' + K.what + ' just now. Please try again. ', h('a', { href: K.base, text: K.all })])); w.appendChild(footer()); return;
       }
       setNoindex(false); setCanonical(newsUrl(p)); document.title = (p.title + ' | MoodnFlix').length <= 60 ? p.title + ' | MoodnFlix' : p.title.length <= 65 ? p.title : p.title.slice(0, 64).replace(/\s+\S*$/, '') + '…'; // same as scripts/build.mjs
       var cover = newsCover(p, 1280), linked = newsTitles(p), more = list.filter(function (x) { return x.slug !== p.slug; }).slice(0, 4);
