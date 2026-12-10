@@ -463,16 +463,17 @@ function titleHeroMarkup(m, url, yearText, trailerPath) {
   const d = m.data, line = heroLineOf(d);
   const bits = [yearText, LG.orig(d).join(', '), d.genre, d.runtime].filter(Boolean);
   const banner = safeUrl(d.bannerUrl), poster = safeUrl(d.posterUrl);
-  return '<div class="tpage rs-statwrap" data-kind="title"' + (banner ? ' data-banner="' + esc(banner) + '"' : '') + (poster ? ' data-poster="' + esc(poster) + '"' : '') + '><section class="tp art rs-static"><div class="shade"></div><div class="in">' +
+  const focus = heroFocus(d);
+  return '<div class="tpage rs-statwrap" data-kind="title"' + (banner ? ' data-banner="' + esc(banner) + '"' : '') + (focus ? ' data-focus="' + focus + '"' : '') + (poster ? ' data-poster="' + esc(poster) + '"' : '') + '><section class="tp art rs-static"><div class="shade"></div><a class="tpback" href="/" aria-label="Back to home">←</a><div class="in">' +
     '<div class="poster art" role="img" aria-label="' + esc(d.title) + ' poster"></div><div class="txt">' +
-    '<a href="/" style="color:var(--muted);font-weight:600;font-size:14px;text-decoration:none">← Back to home</a>' +
+    '<a class="tback" href="/" style="color:var(--muted);font-weight:600;font-size:14px;text-decoration:none">← Back to home</a>' +
     '<div class="display ttl" style="font-size:clamp(44px,6vw,84px)">' + esc(d.title) + '</div>' +
     (d.subtitle ? '<div class="display sbt" style="font-size:clamp(24px,3vw,36px);color:#D9D5DF">' + esc(d.subtitle) + '</div>' : '') +
     (bits.length || d.certificate ? '<p class="tmeta">' + esc(bits.join(' · ')) + (d.certificate ? '<span class="cert">' + esc(d.certificate) + '</span>' : '') + '</p>' : '') +
     (line ? '<p class="lede hook">' + esc(line) + '</p>' : '') +
     // Watchlist and Share need the app: shown as they will look, not yet usable (the app replaces them in a moment).
     '<div class="acts2">' + (trailerPath ? '<a class="btn lg primary" style="text-decoration:none" href="' + esc(url + trailerPath) + '">▶  Watch trailer</a>' : '') +
-    '<span class="btn lg glass" aria-hidden="true">+  Watchlist</span><span class="btn lg glass" aria-hidden="true">Share</span></div>' +
+    '<span class="btn lg glass listbtn" aria-hidden="true"><span class="mob">+</span><span class="lbl">+  Watchlist</span></span><span class="btn lg glass sharebtn" aria-hidden="true"><span class="mob"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></span><span class="lbl">Share</span></span></div>' +
     '</div></div></section></div>' + inlineHeroTag();
 }
 
@@ -484,11 +485,11 @@ function titleHeroMarkup(m, url, yearText, trailerPath) {
 const INLINE_HERO_JS = "(function(){try{var w=document.currentScript.previousElementSibling,k=w.getAttribute('data-kind');" +
   "if(k==='home'&&location.pathname!=='/')return;" +
   "var D=Math.min(window.devicePixelRatio||1,2),V=Math.max(320,Math.min(window.innerWidth||1280,2560));" +
-  "var c=function(u,x,f){var m=u.match(/^(https:\\/\\/res\\.cloudinary\\.com\\/[^/]+\\/image\\/upload\\/)(.*)$/);if(!m||/^[a-z]{1,3}_[^/]*\\//.test(m[2]))return u;return m[1]+'f_auto,q_auto,'+(f?'c_fill,g_auto,ar_4:5':'c_limit')+',w_'+x+'/'+m[2];};" +
+  "var c=function(u,x,f){var m=u.match(/^(https:\\/\\/res\\.cloudinary\\.com\\/[^/]+\\/image\\/upload\\/)(.*)$/);if(!m||/^[a-z]{1,3}_[^/]*\\//.test(m[2]))return u;return m[1]+'f_auto,q_auto,'+(f?'c_fill,g_auto,'+(f===2?'ar_2:3':'ar_4:5'):'c_limit')+',w_'+x+'/'+m[2];};" +
   "var p=function(u,hi){var l=document.createElement('link');l.rel='preload';l.as='image';l.href=u;if(hi)l.setAttribute('fetchpriority','high');document.head.appendChild(l);};" +
   "var s=function(el,u){if(el)el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
   "var b=w.getAttribute('data-banner'),q=w.getAttribute('data-poster');" +
-  "if(/^https:\\/\\//.test(b||'')){var fo=k==='home'&&V<=600?(w.getAttribute('data-focus')||'').split(','):[];var bu=fo.length===2?c(b,1600):c(b,Math.min(1920,Math.ceil(V*D/320)*320),k==='home'&&V<=600);p(bu,1);var se=w.querySelector('.rs-static');s(se,bu);if(se&&fo.length===2)se.style.backgroundPosition=(+fo[0])+'% '+(+fo[1])+'%';}" +
+  "if(/^https:\\/\\//.test(b||'')){var fo=V<=600?(w.getAttribute('data-focus')||'').split(','):[];var bu=fo.length===2?c(b,1600):c(b,Math.min(1920,Math.ceil(V*D/320)*320),V<=600?(k==='home'?1:2):0);p(bu,1);var se=w.querySelector('.rs-static');s(se,bu);if(se&&fo.length===2)se.style.backgroundPosition=(+fo[0])+'% '+(+fo[1])+'%';}" +
   "if(/^https:\\/\\//.test(q||'')){var qu=c(q,480);p(qu,!b);s(w.querySelector('.poster'),qu);}}catch(e){}})();";
 const INLINE_HERO_HASH = "'sha256-" + createHash('sha256').update(INLINE_HERO_JS).digest('base64') + "'";
 let INLINE_HERO_OK = null;
@@ -507,11 +508,11 @@ function inlineHeroTag() {
 const HERO_JS = "(function(){try{var e=document.getElementById('rs-seed');if(!e)return;var k=e.getAttribute('data-kind');" +
   "if(k==='home'&&location.pathname!=='/'){if(window.RS_CAT_CORE){var f=document.createElement('link');f.rel='preload';f.as='fetch';f.crossOrigin='anonymous';f.href=window.RS_CAT_CORE;document.head.appendChild(f);}return;}" +
   "var D=Math.min(window.devicePixelRatio||1,2),V=Math.max(320,Math.min(window.innerWidth||1280,2560));" +
-  "var c=function(u,w,f){var m=u.match(/^(https:\\/\\/res\\.cloudinary\\.com\\/[^/]+\\/image\\/upload\\/)(.*)$/);if(!m||/^[a-z]{1,3}_[^/]*\\//.test(m[2]))return u;return m[1]+'f_auto,q_auto,'+(f?'c_fill,g_auto,ar_4:5':'c_limit')+',w_'+w+'/'+m[2];};" +
+  "var c=function(u,w,f){var m=u.match(/^(https:\\/\\/res\\.cloudinary\\.com\\/[^/]+\\/image\\/upload\\/)(.*)$/);if(!m||/^[a-z]{1,3}_[^/]*\\//.test(m[2]))return u;return m[1]+'f_auto,q_auto,'+(f?'c_fill,g_auto,'+(f===2?'ar_2:3':'ar_4:5'):'c_limit')+',w_'+w+'/'+m[2];};" +
   "var p=function(u,hi){if(!/^https:\\/\\//.test(u||''))return;var l=document.createElement('link');l.rel='preload';l.as='image';l.href=u;if(hi)l.setAttribute('fetchpriority','high');document.head.appendChild(l);};" +
   "var b=e.getAttribute('data-banner'),q=e.getAttribute('data-poster');" +
   "var bg=function(sel,u){var el=document.querySelector(sel);if(el&&/^https:\\/\\//.test(u||''))el.style.backgroundImage='url(\"'+u.replace(/\"/g,'%22')+'\")';};" +
-  "if(b){var fo=k==='home'&&V<=600?(e.getAttribute('data-focus')||'').split(','):[];var bu=fo.length===2?c(b,1600):c(b,Math.min(1920,Math.ceil(V*D/320)*320),k==='home'&&V<=600);p(bu,true);bg(k==='home'?'.fh.rs-static':'.tp.rs-static',bu);if(fo.length===2){var fe=document.querySelector('.fh.rs-static');if(fe)fe.style.backgroundPosition=(+fo[0])+'% '+(+fo[1])+'%';}}" +
+  "if(b){var fo=V<=600?(e.getAttribute('data-focus')||'').split(','):[];var bu=fo.length===2?c(b,1600):c(b,Math.min(1920,Math.ceil(V*D/320)*320),V<=600?(k==='home'?1:2):0);p(bu,true);var sel=k==='home'?'.fh.rs-static':'.tp.rs-static';bg(sel,bu);if(fo.length===2){var fe=document.querySelector(sel);if(fe)fe.style.backgroundPosition=(+fo[0])+'% '+(+fo[1])+'%';}}" +
   "if(q&&k==='title'){var qu=c(q,480);p(qu,!b);bg('.tp.rs-static .poster',qu);}}catch(x){}})();";
 // js/languages.js: one reader of a title's languages, shared with app/main.js and app/admin.js.
 const LG = (() => { const ctx = { module: { exports: {} } }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/languages.js'), 'utf8'), ctx); return ctx.module.exports; })();
@@ -570,7 +571,7 @@ function page(shell, { title, description, canonical, ogPath, ogType, image, wid
     ...(jsonld || []).map(ld)
   ].filter(Boolean).join('\n');
   let html = shell.replace(/<!--seo-->[\s\S]*?<!--\/seo-->/, '<!--seo-->\n' + head + '\n<!--/seo-->');
-  html = html.replace('<body class="r-home">', '<body class="r-' + route + ' nocnt">');
+  html = html.replace(/<body class="r-home[^"]*">/, '<body class="r-' + route + ' nocnt">');
   const slot = '<div class="view" id="view-' + route + '"></div>';
   if (!html.includes(slot)) throw new Error('index.html is missing ' + slot);
   // A seed is data for the app, not markup: a JSON block the browser never runs ("<" escaped so it can't close the tag).
@@ -1004,7 +1005,7 @@ async function main() {
     const tier = seoTier(d, sc.tot), thinTitle = tier !== 'good'; tierCount[tier] = (tierCount[tier] || 0) + 1;
     pageWhy.set(url, thinTitle ? ({ kept: 'No story, poster, video or verdict yet', thin: 'Story under 80 characters, and not both a poster and a video', border: 'No story, and not both a poster and a video' })[tier] + '; add a story of 80+ characters, or both a poster and a YouTube video'
       : 'Good substance: ' + (String(d.synopsis || '').trim().length >= 80 ? 'story' : safeUrl(d.posterUrl) && ytVideos(d).length ? 'poster and YouTube video' : '3+ verdicts'));
-    write(url.slice(1) + '.html', page(shell, { title, description, canonical: url, ogType: tv ? 'video.tv_show' : 'video.movie', image: banner || poster || vthumb, wide: !!banner, jsonld: [node, crumbs], route: 'title', body, seed: seedFor(m, byCrew.concat(more)), hero: { banner: safeUrl(d.bannerUrl), poster: safeUrl(d.posterUrl) },
+    write(url.slice(1) + '.html', page(shell, { title, description, canonical: url, ogType: tv ? 'video.tv_show' : 'video.movie', image: banner || poster || vthumb, wide: !!banner, jsonld: [node, crumbs], route: 'title', body, seed: seedFor(m, byCrew.concat(more)), hero: { banner: safeUrl(d.bannerUrl), poster: safeUrl(d.posterUrl), focus: heroFocus(d) },
       heroHtml: titleHeroMarkup(m, url, tv ? tvYears(d) : String(d.releaseDate || '').slice(0, 4), (vpaths.find(x => x.seg !== 'interview' && /trailer|teaser|promo|glimpse/i.test(x.kind || '')) || vpaths.find(x => x.seg !== 'interview') || {}).path || ''), robots: thinTitle ? 'noindex,follow' : undefined }));
     // The bare id (or an old slug) still opens the title, as a pointer to the canonical page that isn't indexed.
     for (const alias of new Set([m.id, slugify(m.data.title) || ''])) {

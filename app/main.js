@@ -180,7 +180,7 @@
   function cld(u, w, fill) {
     var m = typeof u === 'string' && u.match(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/);
     if (!m || /^[a-z]{1,3}_[^/]*\//.test(m[2])) return u;
-    return m[1] + 'f_auto,q_auto,' + (fill ? 'c_fill,g_auto,ar_4:5' : 'c_limit') + ',w_' + (w || 800) + '/' + m[2];
+    return m[1] + 'f_auto,q_auto,' + (fill ? 'c_fill,g_auto,' + (typeof fill === 'string' ? fill : 'ar_4:5') : 'c_limit') + ',w_' + (w || 800) + '/' + m[2];
   }
   // Widths that fit this screen: posters at card size, banners at screen width (both times pixel density), in steps
   // so neighbouring sizes share Cloudinary's cache.
@@ -2111,7 +2111,8 @@
   }
   function listBtn(m) {
     var on = inList(m.id);
-    return h('button', { type: 'button', class: 'btn lg glass listbtn', 'aria-pressed': String(on), on: { click: function () { toggleList(m.id); } } }, [on ? '✓  In my watchlist' : '+  Watchlist']);
+    return h('button', { type: 'button', class: 'btn lg glass listbtn', 'aria-pressed': String(on), 'aria-label': on ? 'In my watchlist' : 'Add to watchlist', on: { click: function () { toggleList(m.id); } } },
+      [h('span', { class: 'mob', 'aria-hidden': 'true', text: on ? '✓' : '+' }), h('span', { class: 'lbl', text: on ? '✓  In my watchlist' : '+  Watchlist' })]);
   }
 
   // ---------- home ----------
@@ -5183,6 +5184,14 @@
     document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey); window.addEventListener('resize', onResize);
     measure(); x.focus();
   }
+  // The title page's picture on phones (design board 21d): the banner alone, cropped 2:3 around what matters in it, or
+  // the whole picture slid to the focus set in Admin (Phone crop). Elsewhere, and for pictures not on Cloudinary, as before.
+  function titleBg(m) {
+    var u = safeUrl(m.data.bannerUrl || ''), f = PHONE ? heroFocus(m) : null;
+    if (!PHONE || !u || cld(u, 800) === u) return art(m, 'banner', 1920);
+    if (f) return 'background-image:url("' + cld(u, 1600).replace(/"/g, '%22') + '");background-position:' + f.x + '% ' + f.y + '%';
+    return 'background-image:url("' + cld(u, bannerW(1920), 'ar_2:3').replace(/"/g, '%22') + '");background-position:center';
+  }
   function titleHero(m, tags) {
     var d = m.data, clip = safeUrl(d.trailerFileUrl);
     var playing = !!(S.tplay && S.tplay.id === m.id && clip);
@@ -5204,23 +5213,25 @@
       : clip ? h('button', { type: 'button', class: 'btn lg primary', on: { click: function () { startTitleTrailer(m.id); } } }, ['▶  Watch trailer'])
       : vidItems(m).some(function (x) { return x.yt && x.cat !== 'extras' && x.cat !== 'interviews'; }) ? h('button', { type: 'button', class: 'btn lg primary', on: { click: function () { var it = vidItems(m), k = -1; it.some(function (x, i) { if (x.yt && x.cat === 'trailers') { k = i; return true; } }); if (k < 0) it.some(function (x, i) { if (x.yt && x.cat !== 'extras' && x.cat !== 'interviews') { k = i; return true; } }); playVid(m.id, k, true); } } }, ['▶  Watch trailer'])
       : trailerBtn(m);
-    var node = h('section', { class: 'tp art' + (playing ? ' playing' : ''), style: art(m, 'banner', 1920) }, [
+    var backTo = function (cls, label) {
+      var f = S.titleFrom;
+      return h('a', { class: cls, href: f ? f.path : '/', 'aria-label': cls === 'tpback' ? (label || 'Back') : null, style: cls === 'tback' ? 'color:var(--muted);font-weight:600;font-size:14px;text-decoration:none' : null, text: label,
+        on: { click: function (e) {
+          if (!f || !f.pushed || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault(); e.stopPropagation(); history.back(); // back through history, so the page comes back where it was
+        } } });
+    };
+    var node = h('section', { class: 'tp art' + (playing ? ' playing' : ''), style: titleBg(m) }, [
       video,
       h('div', { class: 'shade' }),
+      playing ? null : (function () { var b = backTo('tpback', '←'); b.setAttribute('aria-label', backLabel(S.titleFrom)); return b; })(),
       playing ? h('button', { type: 'button', class: 'vclose', 'aria-label': 'Close trailer', text: '×', on: { click: stopTitleTrailer } }) : null,
       playing ? miniBtn('btn small tp-mini', function () { var t = video ? video.currentTime : 0, cx = vidItems(m).filter(function (x) { return x.clip === clip; })[0]; stopTitleTrailer(); toMini(m, cx || { clip: clip, title: 'Trailer', kind: 'Trailer', cat: 'trailers' }, t); }) : null,
       playing ? h('div', { class: 'vprog', 'aria-hidden': 'true' }, [h('span', { id: 'tProg' })]) : null,
       h('div', { class: 'in' }, [
         artUrl(m, 'poster', 480) ? h('button', { type: 'button', class: 'poster art zoomable', style: art(m, 'poster', 480), 'aria-label': 'View ' + d.title + ' poster larger', on: { click: function () { openPosterZoom(m); } } }) : h('div', { class: 'poster art', style: art(m, 'poster', 480), role: 'img', 'aria-label': d.title + ' poster' }),
         h('div', { class: 'txt' }, [
-          (function () {
-            var f = S.titleFrom;
-            return h('a', { href: f ? f.path : '/', style: 'color:var(--muted);font-weight:600;font-size:14px;text-decoration:none', text: '← ' + backLabel(f),
-              on: { click: function (e) {
-                if (!f || !f.pushed || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                e.preventDefault(); e.stopPropagation(); history.back(); // back through history, so the page comes back where it was
-              } } });
-          })(),
+          backTo('tback', '← ' + backLabel(S.titleFrom)),
           h('div', { class: 'tags' }, tags),
           h('h1', { class: 'display ttl', style: 'font-size:clamp(44px,6vw,84px)', text: d.title }),
           d.subtitle ? h('div', { class: 'display sbt', style: 'font-size:clamp(24px,3vw,36px);color:#D9D5DF', text: d.subtitle }) : null,
@@ -5234,7 +5245,7 @@
             playBtn,
             playing ? h('button', { type: 'button', class: 'roundadd', id: 'tMute', 'aria-label': S.tplay.muted ? 'Unmute' : 'Mute', text: S.tplay.muted ? '🔇' : '🔊', on: { click: toggleTitleMute } }) : null,
             listBtn(m),
-            playing ? null : h('button', { type: 'button', class: 'btn lg glass', on: { click: function () { trk('share', { content_type: 'title', title_id: m.id, method: 'copy_link' }); copyText(shareText(m), 'Copied a link-ready message'); } } }, ['Share'])
+            playing ? null : h('button', { type: 'button', class: 'btn lg glass sharebtn', 'aria-label': 'Share', on: { click: function () { trk('share', { content_type: 'title', title_id: m.id, method: 'copy_link' }); copyText(shareText(m), 'Copied a link-ready message'); } } }, [h('span', { class: 'mob' }, [icon('share', 18)]), h('span', { class: 'lbl', text: 'Share' })])
           ])
         ])
       ])
