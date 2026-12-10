@@ -6059,7 +6059,6 @@
       h('div', { class: 'kicker', text: 'MoodnFlix verdict' }),
       h('div', { class: 'vsm-open', text: 'Verdicts open' }),
       h('div', { class: 'vsm-cnt', text: sc.tot ? sc.tot + (sc.tot === 1 ? ' verdict' : ' verdicts') + ' so far · the score shows at ' + MIN_SHOW : 'Seen it? Your verdict starts the score' }),
-      h('div', { class: 'vsm-bar empty', 'aria-hidden': 'true' }),
       h('a', { class: 'vsm-how', href: '/about', text: 'How scores work' })
     ] : [
       h('div', { class: 'vsm-head' }, [h('div', { class: 'kicker', text: 'MoodnFlix verdict' }),
