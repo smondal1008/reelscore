@@ -8634,6 +8634,19 @@
     res.hidden = false;
   }
   sq.addEventListener('focus', function () { if (S.kickOlder) S.kickOlder(); });
+  // × on the open search box: clear it, hide the results and close the box (it stays shut until the pointer leaves or it is
+  // opened again, so a mouse still over it doesn't reopen it at once).
+  (function () {
+    var x = $('sqx'), box = sq.closest('.search');
+    if (!x || !box) return;
+    x.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    x.addEventListener('click', function () {
+      clearTimeout(sqTmr); stopMiss(); sq.value = ''; drawResults(); box.classList.add('shut');
+      if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur();
+    });
+    box.addEventListener('mouseleave', function () { box.classList.remove('shut'); });
+    sq.addEventListener('focus', function () { box.classList.remove('shut'); });
+  })();
   // Search once typing pauses, not on every letter (the full title and people scan is heavy on phones).
   var sqTmr = null, sqComp = false;
   sq.addEventListener('compositionstart', function () { sqComp = true; });

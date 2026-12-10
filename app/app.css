@@ -837,6 +837,14 @@ a.lead:hover .ln { text-decoration: underline; }
 .nav .search:hover, .nav .search:focus-within, .nav .search:has(input:not(:placeholder-shown)) { width: 280px; justify-content: flex-start; padding-right: 14px; }
 .nav .search:hover input, .nav .search:focus-within input, .nav .search:has(input:not(:placeholder-shown)) input { flex: 1 1 auto; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .nav .search, .nav .search input { transition: none; } }
+/* × on the open search box: clears it and closes it (app/main.js, sqx). .shut keeps it closed under a pointer still over it. */
+.nav .search .sx { display: none; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; margin-right: -6px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.nav .search .sx:hover, .nav .search .sx:focus-visible { background: var(--panel); color: var(--text); }
+.nav .search:hover .sx, .nav .search:focus-within .sx, .nav .search:has(input:not(:placeholder-shown)) .sx { display: flex; }
+.nav .search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.nav .search.shut { width: 44px; padding-right: 0; justify-content: center; }
+.nav .search.shut input { flex: 0 0 0; opacity: 0; }
+.nav .search.shut .sx { display: none; }
 .me { position: relative; }
 .mebtn { display: flex; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
 .mebtn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -1744,6 +1752,7 @@ section[aria-labelledby="h-lse-more"] .lse-sh { padding-bottom: 10px; border-bot
   .nav .search:focus-within, .nav .search:has(input:not(:placeholder-shown)) { position: fixed; left: 12px; right: 12px; top: 10px; width: auto; z-index: 50; }
   .nav .search:hover:not(:focus-within):not(:has(input:not(:placeholder-shown))) { width: 44px; padding-right: 0; justify-content: center; }
   .nav .search:hover:not(:focus-within):not(:has(input:not(:placeholder-shown))) input { flex: 0 0 0; opacity: 0; }
+  .nav .search:hover:not(:focus-within):not(:has(input:not(:placeholder-shown))) .sx { display: none; }
   .results { position: fixed; top: 62px; left: 12px; right: 12px; width: auto; max-height: 70vh; overflow: auto; z-index: 50; }
 }
 
