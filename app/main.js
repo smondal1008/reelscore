@@ -3270,7 +3270,7 @@
           e.preventDefault(); openStarViewer(stars, i, e.currentTarget);
         } } }, [
           h('span', { class: 'phc-img' }, [
-            h('img', { src: cld(c.url, PHONE ? 320 : 400, 'ar_3:4'), alt: c.caption ? x.name + ' ' + c.caption.charAt(0).toLowerCase() + c.caption.slice(1) : x.name, loading: 'lazy', draggable: 'false' }),
+            h('img', { src: cld(c.url, PHONE ? 480 : 520, 'ar_3:4'), alt: c.caption ? x.name + ' ' + c.caption.charAt(0).toLowerCase() + c.caption.slice(1) : x.name, loading: 'lazy', draggable: 'false' }),
             isNew || x.feat ? h('span', { class: 'phc-new', text: 'NEW' }) : null,
             x.fresh > 1 ? h('span', { class: 'phc-n', text: '▣ ' + x.fresh }) : null,
             h('span', { class: 'phc-name', text: x.name })

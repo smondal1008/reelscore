@@ -2992,8 +2992,8 @@ body.pz-open { overflow: hidden; }
 .phc-n { position: absolute; top: 8px; right: 8px; z-index: 1; padding: 3px 7px; border-radius: 6px; background: rgba(8,8,12,.6); color: #fff; font: 700 11px/1.2 Inter, system-ui, sans-serif; }
 .phc-name { position: absolute; left: 10px; right: 10px; bottom: 9px; z-index: 1; color: #fff; font: 700 14px/1.25 Inter, system-ui, sans-serif; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .phc-meta { font-size: 12px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-@media (min-width: 601px) { .phcard { width: 200px; } }
-@media (max-width: 600px) { .phcard { width: 132px; } .phc-name { font-size: 13px; } }
+@media (min-width: 601px) { .phcard { width: 240px; } .phc-name { font-size: 16px; } }
+@media (max-width: 600px) { .phcard { width: 46vw; max-width: 220px; } .phc-name { font-size: 15px; } .phc-meta { font-size: 13px; } }
 
 /* ---------- Home: story photo viewer (boards 35 phone / 36 desktop) ---------- */
 .sv { position: fixed; inset: 0; z-index: 1000; background: #050507; color: #fff; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; font-family: Inter, system-ui, sans-serif; }
