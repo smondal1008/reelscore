@@ -3,3 +3,4 @@ node_modules/
 .vercel/
 dist/
 seo-pages.csv
+.devcache/
