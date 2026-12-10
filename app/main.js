@@ -1082,6 +1082,8 @@
     e.preventDefault(); go(href);
   });
   window.addEventListener('popstate', function () {
+    // The home photo viewer adds a history step so Back closes it; that Back must not re-route the page.
+    if (S.svClose) { var svc = S.svClose; S.svClose = null; svc(true); return; }
     S.popped = true;
     if (S.adminApi && S.route === 'admin' && S.lastPath && location.pathname !== S.lastPath && !S.adminApi.canLeave()) { history.pushState(null, '', S.lastPath); return; }
     parseRoute();
@@ -2229,6 +2231,7 @@
       'tonight': function () { return tonightSection(); },
       'watchlist': function () { return lazySection(function () { return mine.length ? rowSection('My Watchlist', mine, { max: HOME_MAX, wlVerdict: true, upRowOnly: true }, h('span', { class: 'sub' }, [h('a', { href: '/my-list', text: 'See all' })])) : null; }, 0); },
       'trailers': function () { return lazySection(function () { return trailerSection(); }, 2); },
+      'photos': function () { return lazySection(function () { return photosRow(); }, 'photos'); },
       'week': function () { return lazySection(function () { var l = newThisWeek(); return l.length >= 4 ? rowSection('New this week', l, { max: HOME_MAX, ottNew: true, seen3: true }, h('span', { class: 'sub', text: 'Out in cinemas and new on streaming' })) : null; }, 'week'); },
       'theatres': function () { return lazySection(function () { return rowSection('In theatres', pinFirst(homeSection('In theatres').slice().sort(function (a, b) {
         var ra = released(a), rb = released(b);
@@ -2268,7 +2271,7 @@
   // { order: [row keys], hidden: [row keys], cats: { <id>: { name, slug, intro, titles: [ids] } } }. Built-in rows use the
   // keys in HOME_DEFAULT; a category the admin made is 'c:<id>'. Rows missing from the saved order (new ones) go at the end.
   // Kept in step with scripts/build.mjs cleanLayout and app/admin.js HOME_BUILTIN.
-  var HOME_DEFAULT = ['tonight', 'watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+  var HOME_DEFAULT = ['tonight', 'watchlist', 'trailers', 'photos', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
   function catSlug(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60); }
   // New this week: films that opened in cinemas, and films that landed on a streaming service, in the last 7 days
   // (10 if a week is thin), newest first. A film counts on whichever of the two dates falls in the window.
@@ -3223,6 +3226,178 @@
       ]),
       vidRow(m, p.x)
     ]);
+  }
+  // ---------- Latest photos row (home): stars with photos added lately, newest first; a featured photo puts its star first ----------
+  // A photo's date: saved when it was added in Admin, else the upload time in its Cloudinary address (/v<seconds>/).
+  function photoAdded(q) { if (q && /^\d{4}-\d{2}-\d{2}T/.test(q.added || '')) return q.added; var m = /\/upload\/(?:[^/]+\/)*v(\d{9,11})\//.exec(String(q && q.url || '')); return m ? new Date(+m[1] * 1000).toISOString() : ''; }
+  function photoWhen(iso) {
+    if (!iso) return ''; var d = new Date(iso), n = daysSince(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'));
+    return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? n + ' days ago' : fmtDate(iso.slice(0, 10));
+  }
+  var PHOTO_NEW_DAYS = 30; // photos added within this many days count as new in the row and the viewer
+  function photoStars() {
+    var td = today(), now = Date.now(), out = [];
+    Object.keys(S.people || {}).forEach(function (k) {
+      var st = S.people[k]; if (!st || !st.name || st.popular === 'hide') return;
+      var all = (st.photos || []).filter(function (q) { return q && safeUrl(q.url); }).map(function (q, i) { return Object.assign({ _i: i, _at: photoAdded(q) }, q); });
+      if (!all.length) return;
+      var byNew = all.slice().sort(function (a, b) { return (b._at || '').localeCompare(a._at || ''); });
+      var latest = byNew[0]._at; if (!latest) return;
+      var fresh = byNew.filter(function (q) { return q._at && (now - Date.parse(q._at)) < PHOTO_NEW_DAYS * 864e5; });
+      var feat = byNew.filter(function (q) { return /^\d{4}-\d{2}-\d{2}$/.test(q.featUntil || '') && q.featUntil >= td; })[0] || null;
+      var seq = (fresh.length ? fresh : byNew.slice(0, 5)).slice();
+      if (feat && seq.indexOf(feat) === -1) seq.unshift(feat); else if (feat) { seq.splice(seq.indexOf(feat), 1); seq.unshift(feat); }
+      // The card's cover: the featured photo; else the newest portrait photo big enough for the card; else the newest big enough one.
+      var big = function (q) { return !(q.h > 0) || q.h >= 500; }, portrait = function (q) { return !(q.w > 0 && q.h > 0) || q.h >= q.w; };
+      var cover = feat || seq.filter(function (q) { return big(q) && portrait(q); })[0] || seq.filter(big)[0] || seq[0];
+      out.push({ slug: k, name: st.name, all: all, seq: seq, fresh: fresh.length, cover: cover, feat: feat, latest: feat ? '9999' : latest, latestAt: latest });
+    });
+    out.sort(function (a, b) { return b.latest.localeCompare(a.latest); });
+    // Stars with new photos; never fewer than the two most recent, so the row isn't empty between uploads.
+    var withNew = out.filter(function (x) { return x.fresh || x.feat; });
+    return (withNew.length >= 2 ? withNew : out.slice(0, 2)).slice(0, 12);
+  }
+  function photosRow() {
+    var stars = photoStars(); if (!stars.length) return null;
+    var td = today();
+    return h('section', { class: 'sect phrow', 'aria-label': 'Latest photos' }, [
+      h('div', { class: 'sect-h' }, [h('h2', { text: 'Latest photos' }), h('span', { class: 'sub', text: 'New pictures of your favourite stars' })]),
+      h('div', { class: 'rowx' }, stars.map(function (x, i) {
+        var c = x.cover, isNew = x.latestAt && (Date.now() - Date.parse(x.latestAt)) < 2 * 864e5;
+        var meta = x.feat && x.feat.caption ? x.feat.caption : (x.fresh ? x.fresh + ' new photo' + (x.fresh === 1 ? '' : 's') + ' · ' + photoWhen(x.latestAt) : x.all.length + ' photos');
+        return h('a', { class: 'phcard', href: '/person/' + x.slug, 'aria-label': x.name + ': ' + meta, on: { click: function (e) {
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault(); openStarViewer(stars, i, e.currentTarget);
+        } } }, [
+          h('span', { class: 'phc-img' }, [
+            h('img', { src: cld(c.url, PHONE ? 320 : 400, 'ar_3:4'), alt: c.caption ? x.name + ' ' + c.caption.charAt(0).toLowerCase() + c.caption.slice(1) : x.name, loading: 'lazy', draggable: 'false' }),
+            isNew || x.feat ? h('span', { class: 'phc-new', text: 'NEW' }) : null,
+            x.fresh > 1 ? h('span', { class: 'phc-n', text: '▣ ' + x.fresh }) : null,
+            h('span', { class: 'phc-name', text: x.name })
+          ]),
+          h('span', { class: 'note phc-meta', text: meta })
+        ]);
+      }))
+    ]);
+  }
+  // ---------- Story-style photo viewer over the home page (design boards 35 and 36) ----------
+  // Opens at a star's new photos (newest first); after the last one an end card offers all their photos or the next star,
+  // moving on by itself after 5 seconds. Tap right / swipe left goes on, tap left / swipe right goes back (into the previous
+  // star from a first photo), swipe up opens all their photos, swipe down, ✕, Esc or Back closes. ← → keys on desktop.
+  function openStarViewer(stars, si0, from) {
+    var si = si0, pi = 0, atEnd = false, auto = 0, box, prevFocus = document.activeElement, closed = false;
+    var star = function () { return stars[si]; }, cur = function () { return star().seq[pi]; };
+    var shareSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+    var bg = h('div', { class: 'sv-bg', 'aria-hidden': 'true' }), img = h('img', { class: 'sv-img', alt: '', draggable: 'false' });
+    var stage = h('div', { class: 'sv-stage' }, [img, h('span', { class: 'pz-wm', 'aria-hidden': 'true', text: 'moodnflix.com' })]);
+    var bars = h('div', { class: 'sv-bars', 'aria-hidden': 'true' }), count = h('div', { class: 'sv-count' });
+    var hint = h('div', { class: 'sv-hint', text: '⟲ Turn your phone sideways to see it bigger' });
+    var toastEl = h('span', { class: 'pv-toast', role: 'status', hidden: true }), tt = 0;
+    function say(t) { toastEl.textContent = t; toastEl.hidden = false; clearTimeout(tt); tt = setTimeout(function () { toastEl.hidden = true; }, 2400); }
+    function capNode(q) {
+      var c = String(q.caption || '').trim(), when = photoWhen(q._at), rm = q.rel && S.byId[q.rel];
+      if (!c) return document.createTextNode(when ? 'Added ' + when : '');
+      var frag = document.createDocumentFragment(), t = rm && rm.data.title ? String(rm.data.title) : '', k = t ? c.toLowerCase().indexOf(t.toLowerCase()) : -1;
+      if (k >= 0) { frag.appendChild(document.createTextNode(c.slice(0, k))); frag.appendChild(h('a', { href: movieUrl(rm), class: 'sv-rel', text: c.slice(k, k + t.length), on: { click: function () { shut(false); } } })); frag.appendChild(document.createTextNode(c.slice(k + t.length))); }
+      else if (rm) { frag.appendChild(document.createTextNode(c + ' · ')); frag.appendChild(h('a', { href: movieUrl(rm), class: 'sv-rel', text: rm.data.title, on: { click: function () { shut(false); } } })); }
+      else frag.appendChild(document.createTextNode(c));
+      if (when) frag.appendChild(h('span', { class: 'sv-when', text: ' · ' + when }));
+      return frag;
+    }
+    function followBtn() {
+      var b = h('button', { type: 'button', class: 'sv-follow' });
+      var paint = function () { var on = isFaced(star().slug); b.classList.toggle('on', on); b.textContent = on ? '✓ Following' : '+ Follow'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', (on ? 'Unfollow ' : 'Follow ') + star().name); };
+      b.addEventListener('click', function (e) { e.stopPropagation(); stopAuto(); if (toggleFace(star().slug)) paint(); }); b._paint = paint; return b;
+    }
+    var fTop = followBtn(), fBot = followBtn();
+    var whoAv = function () { var u = personPhotoUrl(star().name, 96) || cld(star().cover.url, 96, 'ar_1:1'); return h('span', { class: 'sv-av', style: u ? 'background-image:url("' + u + '")' : '' }); };
+    var top = h('div', { class: 'sv-top' }), bot = h('div', { class: 'sv-bot' }), cap = h('div', { class: 'sv-cap' }), endCard = h('div', { class: 'sv-end', hidden: true });
+    var next = h('div', { class: 'sv-upnext' }), strip = h('div', { class: 'sv-strip' });
+    function profileLink(cls, kids) { return h('a', { class: cls, href: '/person/' + star().slug, on: { click: function () { shut(false); } } }, kids); }
+    function sub() { var s = star(); return atEnd ? s.name + ' · all new seen' : (s.fresh ? 'New · ' : '') + (pi + 1) + ' of ' + s.seq.length + '  ·  ' + s.all.length + ' photo' + (s.all.length === 1 ? '' : 's'); }
+    function paint() {
+      var s = star(), q = cur();
+      var src = cld(q.url, 2000); if (img.getAttribute('src') !== src) img.src = src;
+      img.alt = q.caption ? s.name + ' · ' + q.caption : s.name + ' photo';
+      bg.style.backgroundImage = 'url("' + cld(q.url, 200) + '")';
+      var land = q.w > 0 && q.h > 0 && q.w / q.h > 1.15; box.classList.toggle('land', land && !atEnd);
+      box.classList.toggle('end', atEnd); endCard.hidden = !atEnd;
+      bars.innerHTML = ''; s.seq.forEach(function (_, k) { bars.appendChild(h('i', { class: k < pi || atEnd ? 'done' : k === pi ? 'on' : '' })); });
+      count.textContent = sub();
+      // Desktop header (centred): photo, name, count, Follow. Phones: caption, then photo, name and Follow at the bottom.
+      top.innerHTML = ''; top.appendChild(profileLink('sv-who', [whoAv(), h('span', { class: 'sv-wt' }, [h('b', { text: s.name + ' ›' }), h('span', { text: sub() })])])); top.appendChild(fTop);
+      bot.innerHTML = ''; var cl = h('div', { class: 'sv-capl' }); cl.appendChild(capNode(q)); bot.appendChild(cl);
+      bot.appendChild(h('div', { class: 'sv-row' }, [profileLink('sv-who', [whoAv(), h('b', { text: s.name + ' ›' })]), fBot]));
+      cap.innerHTML = ''; cap.appendChild(capNode(q)); if (q.credit) cap.appendChild(h('span', { class: 'sv-when', text: ' · Photo: ' + q.credit }));
+      fTop._paint(); fBot._paint();
+      // Up next (desktop) and the end card.
+      var ns = stars[si + 1];
+      next.innerHTML = ''; next.hidden = !ns;
+      if (ns) next.appendChild(h('button', { type: 'button', class: 'sv-nx', on: { click: function (e) { e.stopPropagation(); goStar(si + 1); } } }, [h('span', { class: 'sv-nxk', text: 'Up next' }), h('img', { src: cld(ns.cover.url, 300, 'ar_1:1'), alt: '' }), h('b', { text: ns.name }), h('span', { text: ns.fresh ? ns.fresh + ' new · ' + photoWhen(ns.latestAt) : ns.all.length + ' photos' })]));
+      strip.innerHTML = '';
+      s.seq.forEach(function (p2, k) { strip.appendChild(h('button', { type: 'button', class: 'sv-th' + (k === pi && !atEnd ? ' on' : ''), 'aria-label': 'Photo ' + (k + 1), on: { click: function (e) { e.stopPropagation(); stopAuto(); atEnd = false; pi = k; paint(); } } }, [h('img', { src: cld(p2.url, 120), alt: '', loading: 'lazy' })])); });
+      if (s.all.length > s.seq.length) strip.appendChild(h('button', { type: 'button', class: 'sv-th sv-all', on: { click: function (e) { e.stopPropagation(); seeAll(); } } }, ['All', h('br'), String(s.all.length)]));
+      endCard.innerHTML = '';
+      if (atEnd) {
+        endCard.appendChild(h('div', { class: 'sv-ek', text: s.fresh ? 'You’ve seen ' + (s.fresh === 1 ? 'the new photo' : 'all ' + s.fresh + ' new photos') : 'You’ve seen the latest photos' }));
+        endCard.appendChild(h('button', { type: 'button', class: 'sv-allbtn', on: { click: function (e) { e.stopPropagation(); seeAll(); } } }, ['See all ' + s.all.length + ' photos of ' + s.name.split(' ')[0]]));
+        if (ns) {
+          endCard.appendChild(h('div', { class: 'sv-or', text: 'or carry on' }));
+          endCard.appendChild(h('button', { type: 'button', class: 'sv-nextcard', on: { click: function (e) { e.stopPropagation(); goStar(si + 1); } } }, [
+            h('img', { src: cld(ns.cover.url, 640, 'ar_4:3'), alt: '' }),
+            h('span', { class: 'sv-nct' }, [h('span', { class: 'sv-nxk', text: 'Next' }), h('b', { text: ns.name }), h('span', { text: ns.fresh ? ns.fresh + ' new photo' + (ns.fresh === 1 ? '' : 's') + ' · ' + photoWhen(ns.latestAt) : ns.all.length + ' photos' })]),
+            h('span', { class: 'sv-go', 'aria-hidden': 'true', text: '→' })]));
+          endCard.appendChild(h('div', { class: 'sv-or', text: (PHONE ? 'Swipe left' : 'Press →') + ' to go to ' + ns.name.split(' ')[0] + ' · moves on in 5s' }));
+        }
+      }
+      // Preload the next photo.
+      var nq = s.seq[pi + 1] || (ns && ns.seq[0]); if (nq) { var pre = new Image(); pre.src = cld(nq.url, 2000); }
+      stopAuto(); if (atEnd && ns) auto = setTimeout(function () { if (!closed && atEnd) goStar(si + 1); }, 5000);
+    }
+    function stopAuto() { clearTimeout(auto); auto = 0; }
+    function goStar(k) { stopAuto(); if (k < 0 || k >= stars.length) return; si = k; pi = 0; atEnd = false; paint(); }
+    function go(d) {
+      stopAuto(); var s = star();
+      if (d > 0) { if (atEnd) { if (si + 1 < stars.length) goStar(si + 1); return; } if (pi < s.seq.length - 1) pi++; else atEnd = true; }
+      else { if (atEnd) atEnd = false; else if (pi > 0) pi--; else if (si > 0) { si--; pi = star().seq.length - 1; } else return; }
+      paint();
+    }
+    function seeAll() {
+      stopAuto(); var s = star(), q = cur(), list = s.all, idx = Math.max(0, list.map(function (x) { return x.url; }).indexOf(q.url));
+      shut(false); openPhotoViewer(list, idx, s.name, s.slug);
+    }
+    function onKey(e) { if (e.key === 'Escape') shut(false); else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); }
+    // Back closes it: one history step of our own, taken off again when it closes another way.
+    function shut(fromPop) {
+      if (closed) return; closed = true; stopAuto(); clearTimeout(tt);
+      document.removeEventListener('keydown', onKey); box.remove(); document.body.classList.remove('pz-open');
+      if (!fromPop && S.svClose) { S.svClose = null; try { history.back(); } catch (e) {} }
+      S.svClose = null; if (prevFocus && prevFocus.focus) try { prevFocus.focus({ preventScroll: true }); } catch (e) {}
+    }
+    var x0 = 0, y0 = 0, t0 = 0, dragging = false;
+    function down(e) { if (e.target.closest && e.target.closest('button,a')) return; dragging = true; x0 = e.clientX; y0 = e.clientY; t0 = Date.now(); }
+    function up(e) {
+      if (!dragging) return; dragging = false; var dx = e.clientX - x0, dy = e.clientY - y0, ax = Math.abs(dx), ay = Math.abs(dy);
+      if (ax < 10 && ay < 10 && Date.now() - t0 < 500) { if (e.target.closest && e.target.closest('.sv-end')) return; go(e.clientX < window.innerWidth * 0.3 ? -1 : 1); return; }
+      if (ax > 50 && ax > ay * 1.3) { go(dx < 0 ? 1 : -1); return; }
+      if (ay > 70 && ay > ax * 1.3) { if (dy > 0) shut(false); else seeAll(); }
+    }
+    var xBtn = h('button', { type: 'button', class: 'sv-btn', 'aria-label': 'Close', text: '✕', on: { click: function (e) { e.stopPropagation(); shut(false); } } });
+    var shBtn = h('button', { type: 'button', class: 'sv-btn', 'aria-label': 'Share this photo', on: { click: function (e) {
+      e.stopPropagation(); stopAuto(); var s = star(), q = cur(), url = location.origin + '/person/' + s.slug + '/photo/' + encodeURIComponent(q.id && /^[A-Za-z0-9_-]{1,64}$/.test(q.id) ? q.id : String(q._i + 1));
+      if (navigator.share && window.matchMedia && matchMedia('(pointer:coarse)').matches) { navigator.share({ title: s.name + ' photos · MoodnFlix', url: url }).catch(function () {}); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { say('Link copied: opens this photo'); }, function () { say('Link: ' + url); });
+      else say('Link: ' + url);
+    } } }); shBtn.innerHTML = shareSvg;
+    var navL = h('button', { type: 'button', class: 'sv-nav l', 'aria-label': 'Previous photo', text: '‹', on: { click: function (e) { e.stopPropagation(); go(-1); } } });
+    var navR = h('button', { type: 'button', class: 'sv-nav r', 'aria-label': 'Next photo', text: '›', on: { click: function (e) { e.stopPropagation(); go(1); } } });
+    box = h('div', { class: 'sv', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Latest photos', on: { contextmenu: function (e) { e.preventDefault(); } } }, [
+      bg, stage, endCard, bars, h('div', { class: 'sv-bar' }, [count, h('div', { class: 'sv-acts' }, [shBtn, xBtn])]), top, hint, navL, navR, next, cap, strip, bot, toastEl]);
+    box.addEventListener('pointerdown', down); box.addEventListener('pointerup', up); box.addEventListener('pointercancel', function () { dragging = false; });
+    document.body.appendChild(box); document.body.classList.add('pz-open'); document.addEventListener('keydown', onKey);
+    try { history.pushState(history.state, '', location.href); S.svClose = shut; } catch (e) {}
+    trk('photo_viewer_open', { person: star().slug, source: 'home' });
+    paint(); xBtn.focus({ preventScroll: true });
   }
   function showAll(href) { return h('span', { class: 'sub' }, [h('a', { href: href, text: 'Show all' })]); }
   function trailerSection() {

@@ -337,7 +337,7 @@ function pinFirst(list, ids) {
 
 // The home page's row order, hidden rows and the admin's own categories (settings/layout, Admin › Home page › Categories).
 // Same rules as app/main.js cleanLayout: built-in rows keep their keys, a category is 'c:<id>' and gets a page at /category/<slug>.
-const HOME_DEFAULT = ['tonight', 'watchlist', 'trailers', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
+const HOME_DEFAULT = ['tonight', 'watchlist', 'trailers', 'photos', 'week', 'theatres', 'stars', 'because', 'taste', 'songs', 'interviews', 'rate', 'unreviewed', 'friends', 'faces', 'coming', 'recentott', 'genres', 'awards', 'streaming', 'tv', 'tvpromos', 'years', 'catchup', 'languages'];
 const catSlug = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 function cleanLayout(d) {
   d = d || {};
@@ -1116,7 +1116,7 @@ async function main() {
       // A plain JPEG, not f_auto: some link-preview fetchers can't show WebP or AVIF.
       const image = m && !/^[a-z]{1,3}_[^/]*\//.test(m[2]) ? m[1] + 'f_jpg,q_auto,c_limit,w_1200/' + m[2] : safeUrl(q.url);
       const title = name + ' photo ' + (i + 1) + ' of ' + photos.length + ' | MoodnFlix';
-      const description = clip('Photos of ' + name + ' on MoodnFlix' + (q.credit ? '. Photo: ' + q.credit : '') + '.', 158);
+      const description = clip((q.caption ? name + ': ' + String(q.caption).replace(/\s+/g, ' ').trim().replace(/\.$/, '') : 'Photos of ' + name + ' on MoodnFlix') + (q.credit ? '. Photo: ' + q.credit : '') + '.', 158);
       write('person/' + slug + '/photo/' + key + '.html', page(shell, { title, description, canonical: '/person/' + slug, ogType: 'profile', image, wide: true, jsonld: [], route: 'person', body, robots: 'noindex,follow' }));
       nPhotoPages++;
     });

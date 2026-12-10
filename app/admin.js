@@ -510,9 +510,12 @@ window.ReelAdmin = function (env) {
   function peStart(key) {
     var st = people[key] || {}, any = personCredits(key)[0];
     var name = st.name || (any && any.c.name) || (allPeople().filter(function (p) { return p.key === key; })[0] || {}).name || '';
-    pe = { key: key, d: { name: name, bio: st.bio || '', birthday: st.birthday || '', birthplace: st.birthplace || '', gender: st.gender || '', aka: (st.aka || []).slice(), pop: popState(key), seoTitle: st.seoTitle || '', seoDescription: st.seoDescription || '', facts: Object.assign({}, st.facts || {}), factsHide: Object.assign({}, st.factsHide || {}), photos: (st.photos || []).map(function (q) { return { url: q.url, id: q.id || '', credit: q.credit || '', w: q.w || 0, h: q.h || 0 }; }) },
+    pe = { key: key, d: { name: name, bio: st.bio || '', birthday: st.birthday || '', birthplace: st.birthplace || '', gender: st.gender || '', aka: (st.aka || []).slice(), pop: popState(key), seoTitle: st.seoTitle || '', seoDescription: st.seoDescription || '', facts: Object.assign({}, st.facts || {}), factsHide: Object.assign({}, st.factsHide || {}), photos: (st.photos || []).map(function (q) { return { url: q.url, id: q.id || '', credit: q.credit || '', w: q.w || 0, h: q.h || 0, caption: q.caption || '', rel: q.rel || '', added: q.added || '', featUntil: q.featUntil || '' }; }) },
       cr: {}, ott: {}, dirty: false, saving: false, tab: 'miss', crTab: 'all', q: '', crAll: false };
   }
+  // When a Cloudinary photo was uploaded: its address carries the upload time as /v<seconds>/. '' when it doesn't.
+  function cldAdded(u) { var m = /\/upload\/(?:[^/]+\/)*v(\d{9,11})\//.exec(String(u || '')); return m ? new Date(+m[1] * 1000).toISOString() : ''; }
+  function fmtAdded(iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
   function peTouch() { if (pe && !pe.dirty) { pe.dirty = true; peBar(); } }
   function peBar() {
     var el = $('peState'); if (el) { el.textContent = pe.saving ? 'Saving…' : pe.dirty ? 'Unsaved changes' : 'All changes saved'; el.className = pe.dirty || pe.saving ? 'pe-dirty' : 'note'; }
@@ -623,13 +626,35 @@ window.ReelAdmin = function (env) {
         h('div', { class: 'field wide' }, [h('label', { class: 'l', for: 'pe_aka', text: 'Also known as' }), akaBox, h('div', { class: 'note', text: 'Search finds them by these names too.' })])
       ]),
       (function () {
-        var box = h('div', { class: 'pe-photos' }), grid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px' }), msg = h('div', { class: 'note', role: 'status' });
+        var box = h('div', { class: 'pe-photos' }), grid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:10px' }), msg = h('div', { class: 'note', role: 'status' });
+        var phSeen = {}, phTitles = cred.map(function (x) { return x.m; }).filter(function (m) { if (phSeen[m.id]) return false; phSeen[m.id] = 1; return true; })
+          .sort(function (a, b) { return String(b.data.releaseDate || '').localeCompare(String(a.data.releaseDate || '')); });
         var phDrag = -1;
         function drawPh() {
           grid.innerHTML = '';
           pe.d.photos.forEach(function (q, i) {
             var ci = h('input', { class: 'in', maxlength: 120, placeholder: 'Credit, e.g. Wikimedia Commons / Name', 'aria-label': 'Credit for photo ' + (i + 1), disabled: !canWrite }); ci.value = q.credit || '';
             ci.addEventListener('input', function () { q.credit = ci.value; peTouch(); });
+            // Caption: one line about where or what the photo is (photo viewer, featured home card, alt text).
+            var capN = h('span', { class: 'note', style: 'margin:0', text: String(q.caption || '').length + ' / 80' });
+            var capIn = h('input', { class: 'in', maxlength: 80, placeholder: 'Caption, e.g. At the Thamma trailer launch, Mumbai', 'aria-label': 'Caption for photo ' + (i + 1), disabled: !canWrite }); capIn.value = q.caption || '';
+            capIn.addEventListener('input', function () { q.caption = capIn.value; capN.textContent = capIn.value.length + ' / 80'; peTouch(); });
+            // Related title: one of their own titles; the film's name in the caption links to its page.
+            var relSel = h('select', { class: 'in', 'aria-label': 'Related title for photo ' + (i + 1), disabled: !canWrite }, [h('option', { value: '', text: 'Related title (optional)' })].concat(phTitles.map(function (m) {
+              return h('option', { value: m.id, text: (m.data.title || m.id) + (m.data.releaseDate ? ' (' + String(m.data.releaseDate).slice(0, 4) + ')' : ''), selected: q.rel === m.id }); })));
+            if (q.rel && !phTitles.some(function (m) { return m.id === q.rel; })) relSel.appendChild(h('option', { value: q.rel, text: q.rel, selected: true }));
+            relSel.addEventListener('change', function () { q.rel = relSel.value; peTouch(); });
+            var added = q.added || '', dateLine = h('div', { class: 'note', style: 'margin:0', text: added ? 'Added ' + fmtAdded(added) : (cldAdded(q.url) ? 'Added ' + fmtAdded(cldAdded(q.url)) + ' (from the upload, not saved yet)' : 'Date added not known') });
+            var td = new Date().toISOString().slice(0, 10), featOn = !!(q.featUntil && q.featUntil >= td);
+            var featCb = h('input', { type: 'checkbox', checked: featOn, disabled: !canWrite });
+            var featTx = h('span', { text: featOn ? 'Featured on home · until ' + q.featUntil : 'Feature on home (7 days)' });
+            featCb.addEventListener('change', function () {
+              if (featCb.checked) { var u = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10); q.featUntil = u; featTx.textContent = 'Featured on home · until ' + u; }
+              else { q.featUntil = ''; featTx.textContent = 'Feature on home (7 days)'; }
+              peTouch();
+            });
+            var extra = [h('div', { style: 'display:flex;flex-direction:column;gap:3px' }, [capIn, capN]), relSel, dateLine,
+              h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:13px', title: 'Puts this star first in the home Latest photos row, with this photo as the cover, for 7 days' }, [featCb, featTx])];
             var tile = h('div', { style: 'display:flex;flex-direction:column;gap:6px;border-radius:10px;padding:2px', 'data-i': String(i) });
             // Drag a photo onto another to move it there (mouse and trackpad). The ← → and First buttons do the same and work on touch screens.
             var im = h('img', { src: q.url, alt: '', title: canWrite ? 'Drag to reorder' : '', draggable: canWrite ? 'true' : 'false', style: 'width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;cursor:' + (canWrite ? 'grab' : 'default'), loading: 'lazy' });
@@ -640,12 +665,12 @@ window.ReelAdmin = function (env) {
               tile.addEventListener('dragleave', function () { tile.style.outline = ''; });
               tile.addEventListener('drop', function (e) { e.preventDefault(); tile.style.outline = ''; var from = phDrag; phDrag = -1; if (from < 0 || from === i) return; pe.d.photos.splice(i, 0, pe.d.photos.splice(from, 1)[0]); peTouch(); drawPh(); });
             }
-            [im, ci,
+            [im, ci].concat(extra, [
               h('div', { style: 'display:flex;gap:6px' }, [
                 h('button', { type: 'button', class: 'btn small', text: '←', title: 'Move earlier', 'aria-label': 'Move photo ' + (i + 1) + ' earlier', disabled: !canWrite || i === 0, on: { click: function () { var t = pe.d.photos[i - 1]; pe.d.photos[i - 1] = pe.d.photos[i]; pe.d.photos[i] = t; peTouch(); drawPh(); } } }),
                 h('button', { type: 'button', class: 'btn small', text: '→', title: 'Move later', 'aria-label': 'Move photo ' + (i + 1) + ' later', disabled: !canWrite || i === pe.d.photos.length - 1, on: { click: function () { var t = pe.d.photos[i + 1]; pe.d.photos[i + 1] = pe.d.photos[i]; pe.d.photos[i] = t; peTouch(); drawPh(); } } }),
                 h('button', { type: 'button', class: 'btn small', text: 'First', title: 'Make this the first photo', disabled: !canWrite || i === 0, on: { click: function () { pe.d.photos.unshift(pe.d.photos.splice(i, 1)[0]); peTouch(); drawPh(); } } }),
-                h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { pe.d.photos.splice(i, 1); peTouch(); drawPh(); } } })])].forEach(function (c) { tile.appendChild(c); });
+                h('button', { type: 'button', class: 'btn small danger', text: 'Remove', disabled: !canWrite, on: { click: function () { pe.d.photos.splice(i, 1); peTouch(); drawPh(); } } })])]).forEach(function (c) { tile.appendChild(c); });
             grid.appendChild(tile);
           });
         }
@@ -657,7 +682,7 @@ window.ReelAdmin = function (env) {
             if (pe.d.photos.length + jobs.length > 60) { msg.textContent = 'Up to 60 photos per person.'; return; }
             if (jobs.length < files.length) msg.textContent = 'Skipped files that are not PNG, JPEG or WebP, or are over 10 MB.'; else msg.textContent = '';
             if (!jobs.length) return; add.disabled = true; msg.textContent = 'Uploading ' + jobs.length + (jobs.length === 1 ? ' photo…' : ' photos…');
-            Promise.all(jobs.map(function (f) { return assets.upload(f).then(function (res) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok({ url: res.url, id: res.id, credit: '', w: im.naturalWidth, h: im.naturalHeight }); }; im.onerror = function () { ok({ url: res.url, id: res.id, credit: '', w: 0, h: 0 }); }; im.src = res.url; }); }); }))
+            Promise.all(jobs.map(function (f) { return assets.upload(f).then(function (res) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { ok({ url: res.url, id: res.id, credit: '', w: im.naturalWidth, h: im.naturalHeight, added: new Date().toISOString() }); }; im.onerror = function () { ok({ url: res.url, id: res.id, added: new Date().toISOString(), credit: '', w: 0, h: 0 }); }; im.src = res.url; }); }); }))
               .then(function (r) { r.forEach(function (q) { pe.d.photos.push(q); }); peTouch(); drawPh(); msg.textContent = 'Added ' + r.length + '. Add a credit for each, drag photos (or use ← →) to set the order, then Save.'; })
               .catch(function (e) { msg.textContent = 'Upload failed' + (e && e.message ? ': ' + e.message : '') + '.'; })
               .then(function () { add.disabled = !canWrite || !canUpload; });
@@ -665,8 +690,24 @@ window.ReelAdmin = function (env) {
           fi.click();
         } } });
         drawPh();
-        box.appendChild(h('h3', { text: 'Photos (Photos tab on the page)' })); box.appendChild(h('div', { class: 'note', text: 'Only upload photos MoodnFlix may use, and credit the source. They show in the order below on the person page and open full size with their credit and the moodnflix.com watermark.' }));
-        box.appendChild(add); box.appendChild(msg); box.appendChild(grid);
+        box.appendChild(h('h3', { text: 'Photos (Photos tab on the page)' })); box.appendChild(h('div', { class: 'note', text: 'Only upload photos MoodnFlix may use, and credit the source. They show in the order below on the person page and open full size with their credit and the moodnflix.com watermark. A caption (our own words: the event, film or shoot; no private places) shows in the photo viewer and as the photo’s description. Feature on home puts this star first in the home Latest photos row, with that photo as the cover, for 7 days.' }));
+        // Fill missing photo dates: every person's photos with no saved date get the upload time from their Cloudinary address.
+        var fillBtn = h('button', { type: 'button', class: 'btn small', text: 'Fill missing photo dates', title: 'For every person: photos with no date get the time they were uploaded to Cloudinary', disabled: !canWrite, style: 'margin-left:8px', on: { click: function () {
+          var todo = Object.keys(people).filter(function (k) { return (people[k].photos || []).some(function (q) { return q && !q.added && cldAdded(q.url); }); });
+          // This person's unsaved edit gets the dates too (saved with it); their stored record is left to that Save.
+          var mineN = 0; pe.d.photos.forEach(function (q) { if (!q.added && cldAdded(q.url)) { q.added = cldAdded(q.url); mineN++; } });
+          if (mineN) { peTouch(); drawPh(); }
+          todo = todo.filter(function (k) { return k !== pe.key; });
+          if (!todo.length) { msg.textContent = mineN ? 'Dates filled for ' + mineN + ' photo' + (mineN === 1 ? '' : 's') + ' here. Save to keep them. No other person needed any.' : 'Every photo already has a date (or none is on Cloudinary).'; return; }
+          fillBtn.disabled = true; msg.textContent = 'Filling dates for ' + todo.length + ' people…';
+          Promise.all(todo.map(function (k) {
+            var ph = (people[k].photos || []).map(function (q) { var o = Object.assign({}, q); if (!o.added && cldAdded(o.url)) o.added = cldAdded(o.url); return o; });
+            return db.doc('people/' + k).update({ photos: ph, updatedAt: new Date().toISOString() }).then(function () { people[k].photos = ph; return 1; });
+          })).then(function (r) { msg.textContent = 'Filled photo dates for ' + r.length + ' other people' + (mineN ? ', and ' + mineN + ' photo' + (mineN === 1 ? '' : 's') + ' here (Save to keep them)' : '') + '.'; })
+            .catch(function (e) { msg.textContent = 'Couldn’t fill every date' + (e && e.message ? ': ' + e.message : '') + '.'; })
+            .then(function () { fillBtn.disabled = !canWrite; });
+        } } });
+        box.appendChild(add); box.appendChild(fillBtn); box.appendChild(msg); box.appendChild(grid);
         return box;
       })(),
       h('div', { class: 'pe-qf' }, [h('h3', { text: 'Quick facts (About box on the page)' }),
@@ -884,7 +925,13 @@ window.ReelAdmin = function (env) {
         seoTitle: String(d.seoTitle || '').replace(/\s+/g, ' ').trim().slice(0, 120), seoDescription: String(d.seoDescription || '').replace(/\s+/g, ' ').trim().slice(0, 320),
         facts: PE_FACTS.reduce(function (o, f) { var v = String((d.facts || {})[f[0]] || '').replace(/\s+/g, ' ').trim().slice(0, 240); if (v) o[f[0]] = v; return o; }, {}),
         factsHide: PE_FACTS.reduce(function (o, f) { if ((d.factsHide || {})[f[0]]) o[f[0]] = true; return o; }, {}),
-        photos: (d.photos || []).filter(function (q) { return safeUrl(q.url); }).slice(0, 60).map(function (q) { return { url: q.url, id: q.id || '', credit: String(q.credit || '').trim().slice(0, 120), w: q.w || 0, h: q.h || 0 }; }) };
+        photos: (d.photos || []).filter(function (q) { return safeUrl(q.url); }).slice(0, 60).map(function (q) {
+          var o = { url: q.url, id: q.id || '', credit: String(q.credit || '').trim().slice(0, 120), w: q.w || 0, h: q.h || 0 };
+          var cap = String(q.caption || '').replace(/\s+/g, ' ').trim().slice(0, 80); if (cap) o.caption = cap;
+          if (q.rel && /^[\w-]{1,120}$/.test(q.rel)) o.rel = q.rel;
+          if (/^\d{4}-\d{2}-\d{2}T/.test(q.added || '')) o.added = q.added;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(q.featUntil || '') && q.featUntil >= new Date().toISOString().slice(0, 10)) o.featUntil = q.featUntil;
+          return o; }) };
       if (Object.keys(body.facts).length) body.factsUpdated = new Date().toISOString();
       // 2. A new name: rename on every title (that moves the people record), then write the profile at the new address.
       var p = k !== oldKey ? renamePerson(oldKey, name) : Promise.resolve();
@@ -1448,6 +1495,7 @@ window.ReelAdmin = function (env) {
     ['tonight', 'What should I watch?', 'personal', '', 'Three picks for tonight, from the visitor’s mood, apps and taste'],
     ['watchlist', 'My Watchlist', 'personal', '', 'The visitor’s own watchlist'],
     ['trailers', 'New trailers', 'auto', 'trailers', ''],
+    ['photos', 'Latest photos', 'auto', '', 'Stars with photos added in the last 30 days, newest first; a featured photo puts its star first for 7 days (Admin › People › Photos)'],
     ['week', 'New this week', 'auto', '', 'Films out in cinemas or new on streaming in the last 7 days'],
     ['theatres', 'In theatres', 'auto', 'theatres', ''],
     ['stars', 'Stars in cinemas now', 'auto', '', 'Actors in the films in theatres, leads first'],
