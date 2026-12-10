@@ -6369,9 +6369,35 @@
         : h('div', { class: 'big off', text: 'Link coming' })
     ]);
     var vp = videoPaths(d).filter(function (p) { return p.yt === x.yt; })[0];
+    // A Pause / Play button beside the player, so it can always be paused from the page, not only by tapping inside
+    // YouTube's frame (which some browsers and phones don't pass the tap to).
+    var pp = null;
+    if (playing && media) {
+      var on = true, YT = 'https://www.youtube-nocookie.com';
+      var paintPP = function () { pp.replaceChild(tic(on ? 'pause' : 'play', 16), pp.firstChild); pp.lastChild.textContent = on ? 'Pause' : 'Play'; pp.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + x.title); };
+      pp = h('button', { type: 'button', class: 'btn small vpp', on: { click: function () {
+        if (media.tagName === 'VIDEO') { if (media.paused) safePlay(media); else media.pause(); return; }
+        try { media.contentWindow.postMessage(JSON.stringify({ event: 'command', func: on ? 'pauseVideo' : 'playVideo', args: [], id: 'rs-inl', channel: 'widget' }), YT); } catch (e) {}
+        on = !on; paintPP();
+      } } }, [tic('pause', 16), h('span', { text: 'Pause' })]);
+      if (media.tagName === 'VIDEO') {
+        media.addEventListener('play', function () { on = true; paintPP(); }); media.addEventListener('pause', function () { on = false; paintPP(); });
+      } else {
+        var onSt = function (e) {
+          if (!media.isConnected) { window.removeEventListener('message', onSt); return; }
+          if (e.origin !== YT || e.source !== media.contentWindow) return;
+          var mm; try { mm = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+          var ps = mm && mm.event === 'onStateChange' ? mm.info : mm && mm.info && typeof mm.info === 'object' ? mm.info.playerState : undefined;
+          if (ps === 1 || ps === 3) { if (!on) { on = true; paintPP(); } } else if (ps === 2 || ps === 0) { if (on) { on = false; paintPP(); } }
+        };
+        window.addEventListener('message', onSt);
+        media.addEventListener('load', function () { setTimeout(function () { try { media.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'], id: 'rs-inl', channel: 'widget' }), YT); } catch (e) {} }, 1200); });
+      }
+    }
     var info = h('div', { class: 'thx-i' }, [
       h('div', { style: 'min-width:0' }, [h('div', { class: 'kicker', style: 'color:var(--accent)', text: playing ? 'Now playing' : x.kind }), h('h3', { text: x.title })]),
       h('div', { class: 'thx-c' }, [
+        pp,
         playing && media ? miniBtn('btn small', function () {
           var t = media.tagName === 'VIDEO' ? media.currentTime : media._t;
           var was = S.vplay ? S.vplay.i : -1; S.vplay = null; if (!refreshVideos(m.id, [was])) { S.vKeep = null; render(true); }
