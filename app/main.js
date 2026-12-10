@@ -4959,7 +4959,8 @@
     var live = d.section === 'In theatres' && rel && /^\d{4}-\d{2}-\d{2}$/.test(d.releaseDate || '');
     var dayN = live ? Math.floor((new Date(today() + 'T00:00:00') - new Date(d.releaseDate + 'T00:00:00')) / 864e5) + 1 : 0;
     var tags = [h('span', { class: 'tag hot' + (live ? ' live' : ''), text: live && dayN <= 200 ? '● In theatres · day ' + dayN : statusLabel(m) })];
-    var npl = npLabel(m); if (npl) tags.push(h('span', { class: 'tag np', text: npl }));
+    // "Theatres only" would repeat the In theatres tag beside it, so it shows only when the status says something else.
+    var npl = npLabel(m); if (npl && !(nowPlayingOf(d) === 'theatres' && d.section === 'In theatres')) tags.push(h('span', { class: 'tag np', text: npl }));
     if (d.published === false) tags.unshift(h('span', { class: 'tag', style: 'background:var(--danger);color:#0B0A0F', text: 'Not published · admins only' }));
     if (d.releaseNote) tags.push(h('span', { class: 'tag', text: d.releaseNote }));
     put(titleHero(m, tags));
