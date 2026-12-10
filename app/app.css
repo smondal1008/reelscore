@@ -2870,12 +2870,15 @@ body.pz-open { overflow: hidden; }
 @media (max-width: 600px) {
   .fh { min-height: 440px; margin: 8px 12px 0; border-radius: 20px; background-position: center; }
   .fh .fb { padding: 0 16px 42px; gap: 10px; }
-  .fh .logo { font-size: 40px; } .fh .logo.mid { font-size: 34px; } .fh .logo.long { font-size: 28px; }
-  .fh .meta { font-size: 13px; gap: 4px 8px; }
+  /* Title smaller, lighter and centred (canvas boards 15-17), with the tag, details line and chips centred under it. */
+  .fh .fb { align-items: center; text-align: center; }
+  .fh .logo, .fh .logo.mid, .fh .logo.long { font-family: Inter, "Inter Fallback", system-ui, sans-serif; font-weight: 600; font-size: 24px; line-height: 1.2; letter-spacing: -.01em; text-transform: none; text-align: center; }
+  .fh .ftag { justify-content: center; }
+  .fh .meta { font-size: 13px; gap: 4px 8px; justify-content: center; }
   .fh .syn { display: none; }
   .fh .ftag { margin-bottom: -2px; }
   .fh .chipsr:not(.inb) { display: none; }
-  .fh .chipsr.inb { display: flex; position: static; flex-wrap: wrap; justify-content: flex-start; gap: 6px; max-width: none; }
+  .fh .chipsr.inb { display: flex; position: static; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: none; }
   .fh.playing .chipsr.inb { display: none; }
   .fh .btns { flex-wrap: nowrap; gap: 8px; width: 100%; margin-top: 2px; }
   .fh .btns .pill { height: 44px; font-size: 15px; }
