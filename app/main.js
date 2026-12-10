@@ -194,14 +194,16 @@
     return url ? cld(url, w) : '';
   }
   // Rows can hold hundreds of cards: their pictures load only as they come near the screen (see lazyBg below).
+  // A banner's focus point set in Admin (Banner crop): every place that cuts the banner keeps that point in view.
+  function bannerPos(m) { var f = heroFocus(m); return f ? ';background-position:' + f.x + '% ' + f.y + '%' : ''; }
   function artLazy(m, kind, w) {
     var url = artUrl(m, kind, w);
     if (!url) return { style: art(m, kind), bg: null };
-    return { style: 'background-color:' + PAL[hash(m.id) % PAL.length][0], bg: url };
+    return { style: 'background-color:' + PAL[hash(m.id) % PAL.length][0] + (kind === 'banner' ? bannerPos(m) : ''), bg: url };
   }
   function art(m, kind, w) {
     var url = artUrl(m, kind, w);
-    if (url) return 'background-image:url("' + url.replace(/"/g, '%22') + '")';
+    if (url) return 'background-image:url("' + url.replace(/"/g, '%22') + '")' + (kind === 'banner' ? bannerPos(m) : '');
     var p = PAL[hash(m.id) % PAL.length];
     var pos = kind === 'banner' ? '72% 30%' : (20 + hash(m.id + 'x') % 50) + '% ' + (25 + hash(m.id + 'y') % 30) + '%';
     var r = kind === 'banner' ? '22%' : '42%';
@@ -4871,8 +4873,8 @@
     if (!PHONE || !u || cld(u, 800) === u) return art(m, 'banner', 1920);
     return 'background-image:url("' + cld(u, bannerW(1920), true).replace(/"/g, '%22') + '");background-position:center';
   }
-  // A video thumbnail behind the banner: centred, or at the Admin focus on phones.
-  function heroThumbPos(m) { var f = PHONE ? heroFocus(m) : null; return 'background-position:' + (f ? f.x + '% ' + f.y + '%' : 'center'); }
+  // A video thumbnail behind the banner: centred, or at the Admin focus.
+  function heroThumbPos(m) { var f = heroFocus(m); return 'background-position:' + (f ? f.x + '% ' + f.y + '%' : 'center'); }
   function heroArt(m, v) {
     var ctx = S.heroCtx, imgs = (ctx === 'movies' ? S.movImages : ctx === 'tvshows' ? S.tvImages : null) || {};
     if (!ctx || ctx === 'home') {
