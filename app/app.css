@@ -2902,7 +2902,7 @@ body.pz-open { overflow: hidden; }
    edge to edge, under a see-through back button and the menu, with no logo, search, bell or profile photo; no poster;
    tag, title (Inter 24 semibold), details centred; one row of actions (main pill, round watchlist, round share); the
    story below. Wider screens keep the card with the poster. */
-.tp .tpback, .tp .btn .mob { display: none; }
+.tp .tpback, .tp .btn .mob, .tp .tstorywrap { display: none; }
 @media (max-width: 600px) {
   body.r-title .nav { position: absolute; top: 0; left: 0; right: 0; z-index: 20; background: none; border: 0; padding: 12px 12px 0 16px; pointer-events: none; }
   body.r-title .nav > * { pointer-events: auto; }
@@ -2930,5 +2930,11 @@ body.pz-open { overflow: hidden; }
   .tp:not(.playing) .acts2 > .listbtn[aria-pressed="true"] { background: var(--accent); color: #0B0A0F; border-color: transparent; }
   .tp:not(.playing) .lede.hook { order: 6; align-self: stretch; text-align: left; font-size: 14px; line-height: 1.55; color: #D8D3E0; margin: 8px 6px 0; }
   .tp:not(.playing) .txt > :not(.tags):not(.ttl):not(.sbt):not(.tmeta):not(.acts2):not(.lede):not(.tback) { order: 7; }
+  .tp:not(.playing) .txt > .lede.hook:has(~ .tstorywrap) { display: none; }
+  .tp:not(.playing) .tstorywrap { display: block; order: 6; align-self: stretch; text-align: left; margin: 8px 6px 0; }
+  .tp .tstory { margin: 0; font-size: 14px; line-height: 1.55; color: #D8D3E0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .tp .tstory.open { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+  .tp .tstorymore { margin-top: 4px; padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .tpage > .tsec#about:has(> .story) { display: none; } /* the story is in full at the top */
   .tpage > .tp:not(.playing) + * { margin-top: 16px; } /* the card after it no longer tucks up over the picture: the story ends there */
 }

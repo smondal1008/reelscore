@@ -5240,6 +5240,17 @@
             return bits.length || d.certificate ? h('p', { class: 'tmeta' }, [bits.join(' · '), d.certificate ? h('span', { class: 'cert', text: d.certificate }) : null]) : null;
           })(),
           heroLine(d) ? h('p', { class: 'lede hook' }, [heroLine(d), heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? ' ' : null, heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? h('a', { class: 'hook-more', href: '#about', text: 'Read full story', on: { click: function (e) { var t = document.getElementById('about'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } }) : null]) : null,
+          // Phones (design 21d): the whole story here, three lines with More to open it in place; the Story section
+          // further down is hidden there (app.css). Wider screens keep the one-line hook above.
+          (function () {
+            var syn = String(d.synopsis || '').trim(); if (!syn) return null;
+            var p = h('p', { class: 'lede tstory', id: 'tstory', text: syn });
+            if (syn.length <= 140) return h('div', { class: 'tstorywrap' }, [p]);
+            var more = h('button', { type: 'button', class: 'tstorymore', 'aria-expanded': 'false', 'aria-controls': 'tstory', text: 'More', on: { click: function () {
+              var open = p.classList.toggle('open'); more.textContent = open ? 'Less' : 'More'; more.setAttribute('aria-expanded', String(open));
+            } } });
+            return h('div', { class: 'tstorywrap' }, [p, more]);
+          })(),
           srcCredit(d),
           h('div', { class: 'acts2' }, [
             playBtn,
