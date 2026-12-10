@@ -2911,30 +2911,30 @@ body.pz-open { overflow: hidden; }
   body.r-title .nav.open { background: var(--bg); pointer-events: auto; }
   body.r-title .nav.open .menubtn { background: var(--panel2); }
   .tp .tpback { display: flex; align-items: center; justify-content: center; position: absolute; left: 16px; top: 12px; z-index: 4; font-size: 20px; line-height: 1; text-decoration: none; }
-  .tpage .tp:not(.playing) { margin: 0; border-radius: 0; min-height: 624px; display: flex; flex-direction: column; justify-content: flex-end; background-position: center; }
-  .tpage .tp:not(.playing) .shade { background: linear-gradient(to bottom, rgba(11,10,15,.3) 0%, rgba(11,10,15,0) 14%, rgba(11,10,15,.3) 40%, rgba(11,10,15,.88) 64%, var(--bg) 100%); }
-  .tpage .tp:not(.playing) .in { width: 100%; box-sizing: border-box; padding: 0 18px 8px; }
-  .tpage .tp:not(.playing) .poster { display: none; }
-  .tp:not(.playing) .txt { align-items: center; text-align: center; gap: 12px; }
-  .tp:not(.playing) .txt .tback { display: none; }
-  .tp:not(.playing) .tags { justify-content: center; }
-  .tp:not(.playing) .ttl { font-family: Inter, "Inter Fallback", system-ui, sans-serif !important; font-weight: 600 !important; font-size: 24px !important; line-height: 1.2 !important; letter-spacing: -.01em !important; text-transform: none !important; margin: 0; }
-  .tp:not(.playing) .sbt { font-family: Inter, "Inter Fallback", system-ui, sans-serif !important; font-size: 15px !important; font-weight: 500; text-transform: none; }
-  .tp:not(.playing) .tmeta { justify-content: center; font-size: 13px; line-height: 1.45; gap: 6px; }
-  .tp:not(.playing) .acts2 { order: 5; width: 100%; flex-wrap: nowrap; gap: 8px; margin-top: 4px; }
-  .tp:not(.playing) .acts2 > .btn { height: 44px; min-height: 44px; font-size: 15px; }
-  .tp:not(.playing) .acts2 > .btn.primary { flex: 1 1 auto; min-width: 0; padding: 0 14px; justify-content: center; white-space: nowrap; overflow: hidden; }
-  .tp:not(.playing) .acts2 > .listbtn, .tp:not(.playing) .acts2 > .sharebtn { flex: 0 0 44px; width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
-  .tp:not(.playing) .acts2 > .listbtn .lbl, .tp:not(.playing) .acts2 > .sharebtn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .tp:not(.playing) .acts2 > .listbtn .mob, .tp:not(.playing) .acts2 > .sharebtn .mob { display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
-  .tp:not(.playing) .acts2 > .listbtn[aria-pressed="true"] { background: var(--accent); color: #0B0A0F; border-color: transparent; }
-  .tp:not(.playing) .lede.hook { order: 6; align-self: stretch; text-align: left; font-size: 14px; line-height: 1.55; color: #D8D3E0; margin: 8px 6px 0; }
-  .tp:not(.playing) .txt > :not(.tags):not(.ttl):not(.sbt):not(.tmeta):not(.acts2):not(.lede):not(.tback) { order: 7; }
-  .tp:not(.playing) .txt > .lede.hook:has(~ .tstorywrap) { display: none; }
-  .tp:not(.playing) .tstorywrap { display: block; order: 6; align-self: stretch; text-align: left; margin: 8px 6px 0; }
+  .tpage .tp.art:not(.playing) { margin: 0; border-radius: 0; min-height: 624px; display: flex; flex-direction: column; justify-content: flex-end; background-position: center; }
+  .tpage .tp.art:not(.playing) .shade { background: linear-gradient(to bottom, rgba(11,10,15,.3) 0%, rgba(11,10,15,0) 14%, rgba(11,10,15,.3) 40%, rgba(11,10,15,.88) 64%, var(--bg) 100%); }
+  .tpage .tp.art:not(.playing) .in { width: 100%; box-sizing: border-box; padding: 0 18px 8px; }
+  .tpage .tp.art:not(.playing) .poster { display: none; }
+  .tp.art:not(.playing) .txt { align-items: center; text-align: center; gap: 12px; }
+  .tp.art:not(.playing) .txt .tback { display: none; }
+  .tp.art:not(.playing) .tags { justify-content: center; }
+  .tp.art:not(.playing) .ttl { font-family: Inter, "Inter Fallback", system-ui, sans-serif !important; font-weight: 600 !important; font-size: 24px !important; line-height: 1.2 !important; letter-spacing: -.01em !important; text-transform: none !important; margin: 0; }
+  .tp.art:not(.playing) .sbt { font-family: Inter, "Inter Fallback", system-ui, sans-serif !important; font-size: 15px !important; font-weight: 500; text-transform: none; }
+  .tp.art:not(.playing) .tmeta { justify-content: center; font-size: 13px; line-height: 1.45; gap: 6px; }
+  .tp.art:not(.playing) .acts2 { order: 5; width: 100%; flex-wrap: nowrap; gap: 8px; margin-top: 4px; }
+  .tp.art:not(.playing) .acts2 > .btn { height: 44px; min-height: 44px; font-size: 15px; }
+  .tp.art:not(.playing) .acts2 > .btn.primary { flex: 1 1 auto; min-width: 0; padding: 0 14px; justify-content: center; white-space: nowrap; overflow: hidden; }
+  .tp.art:not(.playing) .acts2 > .listbtn, .tp.art:not(.playing) .acts2 > .sharebtn { flex: 0 0 44px; width: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+  .tp.art:not(.playing) .acts2 > .listbtn .lbl, .tp.art:not(.playing) .acts2 > .sharebtn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tp.art:not(.playing) .acts2 > .listbtn .mob, .tp.art:not(.playing) .acts2 > .sharebtn .mob { display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; }
+  .tp.art:not(.playing) .acts2 > .listbtn[aria-pressed="true"] { background: var(--accent); color: #0B0A0F; border-color: transparent; }
+  .tp.art:not(.playing) .lede.hook { order: 6; align-self: stretch; text-align: left; font-size: 14px; line-height: 1.55; color: #D8D3E0; margin: 8px 6px 0; }
+  .tp.art:not(.playing) .txt > :not(.tags):not(.ttl):not(.sbt):not(.tmeta):not(.acts2):not(.lede):not(.tback) { order: 7; }
+  .tp.art:not(.playing) .txt > .lede.hook:has(~ .tstorywrap) { display: none; }
+  .tp.art:not(.playing) .tstorywrap { display: block; order: 6; align-self: stretch; text-align: left; margin: 8px 6px 0; }
   .tp .tstory { margin: 0; font-size: 14px; line-height: 1.55; color: #D8D3E0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   .tp .tstory.open { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
   .tp .tstorymore { margin-top: 4px; padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
   .tpage > .tsec#about:has(> .story) { display: none; } /* the story is in full at the top */
-  .tpage > .tp:not(.playing) + * { margin-top: 16px; } /* the card after it no longer tucks up over the picture: the story ends there */
+  .tpage > .tp.art:not(.playing) + * { margin-top: 16px; } /* the card after it no longer tucks up over the picture: the story ends there */
 }
