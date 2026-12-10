@@ -2966,3 +2966,7 @@ body.pz-open { overflow: hidden; }
   .vsm-leg > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .vsm-how { display: inline-block; margin-top: 10px; font-size: 12px; color: var(--muted); }
 }
+
+/* Title page meta line: dubbed languages in full, or on phones the first two and a count (main.js titleHero) */
+.tmeta .dubshort { display: none; }
+@media (max-width: 600px) { .tmeta .dubfull { display: none; } .tmeta .dubshort { display: inline; } }

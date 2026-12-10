@@ -5241,8 +5241,12 @@
           h('h1', { class: 'display ttl', style: 'font-size:clamp(44px,6vw,84px)', text: d.title }),
           d.subtitle ? h('div', { class: 'display sbt', style: 'font-size:clamp(24px,3vw,36px);color:#D9D5DF', text: d.subtitle }) : null,
           (function () {
-            var y = String(d.releaseDate || '').slice(0, 4), bits = [isTv(m) ? tvYears(d) : y, origLangs(d).join(', '), dubLangs(d).length ? 'Also dubbed in ' + dubLangs(d).join(', ') : '', d.genre, d.runtime].filter(Boolean);
-            return bits.length || d.certificate ? h('p', { class: 'tmeta' }, [bits.join(' · '), d.certificate ? h('span', { class: 'cert', text: d.certificate }) : null]) : null;
+            // Dubbed languages: in full on wider screens; on phones the first two and a count ("Also in Hindi, Tamil +3"),
+            // the full list being under Details further down.
+            var dl = dubLangs(d), dub = dl.length ? (dl.length > 2 ? h('span', {}, [h('span', { class: 'dubfull', text: 'Also dubbed in ' + dl.join(', ') }), h('span', { class: 'dubshort', title: 'Dubbed in ' + dl.join(', '), text: 'Also in ' + dl.slice(0, 2).join(', ') + ' +' + (dl.length - 2) })]) : 'Also dubbed in ' + dl.join(', ')) : '';
+            var y = String(d.releaseDate || '').slice(0, 4), bits = [isTv(m) ? tvYears(d) : y, origLangs(d).join(', '), dub, d.genre, d.runtime].filter(Boolean);
+            var line = []; bits.forEach(function (b, i) { if (i) line.push(' · '); line.push(b); });
+            return bits.length || d.certificate ? h('p', { class: 'tmeta' }, [h('span', {}, line), d.certificate ? h('span', { class: 'cert', text: d.certificate }) : null]) : null;
           })(),
           heroLine(d) ? h('p', { class: 'lede hook' }, [heroLine(d), heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? ' ' : null, heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? h('a', { class: 'hook-more', href: '#about', text: 'Read full story', on: { click: function (e) { var t = document.getElementById('about'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } }) : null]) : null,
           // Phones (design 21d): the whole story here, three lines with More to open it in place; the Story section
