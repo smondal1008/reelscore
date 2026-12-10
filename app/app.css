@@ -2970,3 +2970,14 @@ body.pz-open { overflow: hidden; }
 /* Title page meta line: dubbed languages in full, or on phones the first two and a count (main.js titleHero) */
 .tmeta .dubshort { display: none; }
 @media (max-width: 600px) { .tmeta .dubfull { display: none; } .tmeta .dubshort { display: inline; } }
+
+/* Verdict card's Cast (main.js verdictStrip): three faces on wider screens; on phones every lead, bigger, in a sideways scroll */
+.vs-cast .vcast.vc-x { display: none; }
+@media (max-width: 600px) {
+  .vstrip > .vs-cast { align-self: stretch; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+  .vs-cast .vcrow { display: flex; width: calc(100% + 36px); min-width: 0; box-sizing: border-box; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 4px; -webkit-overflow-scrolling: touch; }
+  .vs-cast .vcrow::-webkit-scrollbar { display: none; }
+  .vs-cast .vcast, .vs-cast .vcast.vc-x { display: flex; flex: 0 0 88px; scroll-snap-align: start; }
+  .vs-cast .vc-f { width: 80px; height: 80px; font-size: 24px; }
+  .vs-cast .vc-t b { font-size: 13px; }
+}

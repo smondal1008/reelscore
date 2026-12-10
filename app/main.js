@@ -6103,13 +6103,15 @@
     // Third column: the lead cast, linking to their people pages (following isn't live, so no "People you follow").
     var cast = (m.data.cast || []).filter(function (c) { return c && c.name && !CREW_RE.test(c.role || '') && personSlug(c.name); });
     var cmark = cast.filter(function (c) { return c.lead; });
-    var cpick = cmark.concat(cast.filter(function (c) { return cmark.indexOf(c) === -1; })).slice(0, 3);
+    // Wider screens: three faces. Phones: every lead actor (at least three, topped up from the cast list) in a row that
+    // scrolls sideways; the ones past the third are hidden on wider screens (app.css .vc-x).
+    var cpick = cmark.concat(cast.filter(function (c) { return cmark.indexOf(c) === -1; })).slice(0, Math.max(3, Math.min(cmark.length, 12)));
     var right = cpick.length ? h('div', { class: 'vs-peer vs-cast' }, [
-      h('div', { class: 'vs-casth' }, [h('div', { class: 'kicker', text: 'Cast to explore' }),
+      h('div', { class: 'vs-casth' }, [h('div', { class: 'kicker', text: 'Cast' }),
         h('a', { href: '#cast', class: 'vs-all', text: 'See all', on: { click: function (e) { var t = document.getElementById('cast'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } })])
     , h('div', { class: 'vcrow' }, cpick.map(function (c, i) {
       var ph = personPhotoUrl(c.name);
-      return h('a', { class: 'vcast', href: personUrl(c.name) }, [
+      return h('a', { class: 'vcast' + (i > 2 ? ' vc-x' : ''), href: personUrl(c.name) }, [
         ph ? h('img', { src: ph, alt: '', class: 'vc-f', loading: 'lazy' }) : h('span', { class: 'vc-f', style: 'background:' + PAL[i % PAL.length][1], 'aria-hidden': 'true', text: initials(c.name) }),
         h('span', { class: 'vc-t' }, [h('b', { text: c.name })])]);
     }))]) : null;
