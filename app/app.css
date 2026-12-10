@@ -2938,3 +2938,30 @@ body.pz-open { overflow: hidden; }
   .tpage > .tsec#about:has(> .story) { display: none; } /* the story is in full at the top */
   .tpage > .tp.art:not(.playing) + * { margin-top: 16px; } /* the card after it no longer tucks up over the picture: the story ends there */
 }
+
+/* Verdict section on phones (design boards 23, 26-30, Dec 2026): the call as a coloured pill beside the label, the score
+   at 52px coloured by band, what it means and how many verdicts beside it ("early days" under 10), one split bar and the
+   shares on one line. Before 2 verdicts: "Verdicts open" over an empty bar of the same height. Wider screens unchanged. */
+.vstrip .vsm { display: none; }
+@media (max-width: 600px) {
+  .vstrip .vs-score > :not(.vsm) { display: none; }
+  .vstrip .vsm { display: block; }
+  .vsm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .vsm-call { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .vsm-call.a { color: var(--accent); background: rgba(245,166,35,.12); border: 1px solid rgba(245,166,35,.45); }
+  .vsm-call.b { color: #7FB2FF; background: rgba(127,178,255,.12); border: 1px solid rgba(127,178,255,.45); }
+  .vsm-call.c { color: #E8735A; background: rgba(232,115,90,.12); border: 1px solid rgba(232,115,90,.45); }
+  .vsm-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .vsm-pct { font-family: Anton, "Anton Fallback", Impact, sans-serif; font-size: 52px; line-height: 1; }
+  .vsm-pct.hi { color: var(--accent); } .vsm-pct.mid { color: var(--text); } .vsm-pct.lo { color: #E8735A; }
+  .vsm-cap { display: flex; flex-direction: column; gap: 2px; }
+  .vsm-cap b { font-size: 15px; font-weight: 600; }
+  .vsm-cap span, .vsm-cnt { font-size: 12.5px; color: var(--muted); }
+  .vsm-open { font-family: Anton, "Anton Fallback", Impact, sans-serif; font-size: 30px; line-height: 1.1; margin-top: 12px; }
+  .vsm-cnt { margin-top: 6px; }
+  .vsm-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 12px; background: #2A2633; }
+  .vsm-bar.empty { background: repeating-linear-gradient(90deg, #2A2633 0 10px, #211E29 10px 20px); }
+  .vsm-leg { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: #C9C3D4; }
+  .vsm-leg > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .vsm-how { display: inline-block; margin-top: 10px; font-size: 12px; color: var(--muted); }
+}

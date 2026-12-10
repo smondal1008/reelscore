@@ -286,6 +286,7 @@
     if (m.data.section !== 'In theatres' || !released(m)) return null;
     var sc = score(m.id); if (shownPct(sc) === null) return null;
     var n = sc.n, k = n.a >= n.b && n.a >= n.c ? 'a' : n.b >= n.c ? 'b' : 'c';
+    if (n[k] * 2 <= sc.tot) return null; // no clear call when no kind of verdict is more than half (design board 27)
     return { k: k, text: { a: 'Watch in theatres', b: 'Wait for OTT', c: 'Skip it' }[k], icon: { a: 'screen', b: 'tv', c: 'thumbdown' }[k] };
   }
   // Poster badge: the MoodnFlix % once a title has MIN_SHOW verdicts; before release, the release date; after release,
@@ -6045,7 +6046,27 @@
   function verdictStrip(m, rel) {
     if (!rel) return preStrip(m);
     var d = m.data, sc = score(m.id), vs = vset(m), my = myVerdict(m.id), pct = shownPct(sc);
+    var tcm = theatreCall(m);
+    var vsm = h('div', { class: 'vsm' }, pct === null ? [
+      h('div', { class: 'kicker', text: 'MoodnFlix verdict' }),
+      h('div', { class: 'vsm-open', text: 'Verdicts open' }),
+      h('div', { class: 'vsm-cnt', text: sc.tot ? sc.tot + (sc.tot === 1 ? ' verdict' : ' verdicts') + ' so far · the score shows at ' + MIN_SHOW : 'Seen it? Your verdict starts the score' }),
+      h('div', { class: 'vsm-bar empty', 'aria-hidden': 'true' }),
+      h('a', { class: 'vsm-how', href: '/about', text: 'How scores work' })
+    ] : [
+      h('div', { class: 'vsm-head' }, [h('div', { class: 'kicker', text: 'MoodnFlix verdict' }),
+        tcm ? h('div', { class: 'vsm-call ' + tcm.k }, [icon(tcm.icon, 14), h('span', { text: tcm.text })]) : null]),
+      h('div', { class: 'vsm-row' }, [
+        // the number's colour by band: amber from 60%, white from 40%, red below (design board 27)
+        h('span', { class: 'vsm-pct ' + (pct >= 60 ? 'hi' : pct >= 40 ? 'mid' : 'lo'), text: pct + '%' }),
+        h('span', { class: 'vsm-cap' }, [h('b', { text: 'say it’s worth watching' }), h('span', { text: sc.tot + ' verdicts' + (sc.tot < 10 ? ' · early days' : '') })])]),
+      h('div', { class: 'vsm-bar', role: 'img', 'aria-label': vs.map(function (x) { return x[1] + ' ' + Math.round(100 * sc.n[x[0]] / sc.tot) + '%'; }).join(', ') },
+        vs.map(function (x) { return sc.n[x[0]] ? h('span', { style: 'flex:' + sc.n[x[0]] + ';background:' + SPLITCOL[x[0]] }) : null; })),
+      h('div', { class: 'vsm-leg' }, vs.map(function (x) { return h('span', {}, [h('span', { style: 'color:' + SPLITCOL[x[0]] + ';display:inline-flex' }, [icon(vIconName(m, x[0]), 14)]), x[1] + ' ' + Math.round(100 * sc.n[x[0]] / sc.tot) + '%']); })),
+      h('a', { class: 'vsm-how', href: '/about', text: 'How scores work' })
+    ]);
     var left = h('div', { class: 'vs-score' }, [
+      vsm,
       h('div', { class: 'kicker', text: 'MoodnFlix verdict' }),
       h('div', { class: 'vs-big' }, [
         h('span', { class: 'big', style: pct === null ? 'font-size:30px' : '', text: pct === null ? (rel ? 'Verdicts open' : 'Opens on release') : pct + '%' }),
