@@ -2887,5 +2887,13 @@ body.pz-open { overflow: hidden; }
   .fh .btns .pill.info .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .fh .btns .pill.info .mob { display: inline-flex; }
   .fh .btns .roundadd { flex: 0 0 44px; width: 44px; height: 44px; font-size: 20px; }
-  .fh .fdots { left: 16px; bottom: 16px; }
+  /* Dots sit just under the card, not inside it, so the card has no empty strip at the bottom; the row after the
+     banner comes up closer, so the space from the dots to its heading matches the space between rows. */
+  .fh .fb { padding-bottom: 18px; }
+  .fh:not(.playing) { overflow: visible; }
+  .fh .scrim { border-radius: inherit; }
+  .fh:has(.fdots) { margin-bottom: 26px; }
+  .fh .fdots { left: 0; right: 0; bottom: -26px; justify-content: center; }
+  .fh .fdots span { background: rgba(255,255,255,.22); }
+  #heroBox + .sect { margin-top: 60px; } /* the card's 26px bottom margin merges into this one */
 }
