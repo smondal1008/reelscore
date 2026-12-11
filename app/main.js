@@ -3300,8 +3300,8 @@
       var c = String(q.caption || '').trim(), when = photoWhen(q._at), rm = q.rel && S.byId[q.rel];
       if (!c) return document.createTextNode(when ? 'Added ' + when : '');
       var frag = document.createDocumentFragment(), t = rm && rm.data.title ? String(rm.data.title) : '', k = t ? c.toLowerCase().indexOf(t.toLowerCase()) : -1;
-      if (k >= 0) { frag.appendChild(document.createTextNode(c.slice(0, k))); frag.appendChild(h('a', { href: movieUrl(rm), class: 'sv-rel', text: c.slice(k, k + t.length), on: { click: function () { shut(false); } } })); frag.appendChild(document.createTextNode(c.slice(k + t.length))); }
-      else if (rm) { frag.appendChild(document.createTextNode(c + ' · ')); frag.appendChild(h('a', { href: movieUrl(rm), class: 'sv-rel', text: rm.data.title, on: { click: function () { shut(false); } } })); }
+      if (k >= 0) { frag.appendChild(document.createTextNode(c.slice(0, k))); frag.appendChild(h('a', { href: movieUrl(rm), class: 'sv-rel', text: c.slice(k, k + t.length), on: { click: leaveTo } })); frag.appendChild(document.createTextNode(c.slice(k + t.length))); }
+      else if (rm) { frag.appendChild(document.createTextNode(c + ' · ')); frag.appendChild(h('a', { href: movieUrl(rm), class: 'sv-rel', text: rm.data.title, on: { click: leaveTo } })); }
       else frag.appendChild(document.createTextNode(c));
       if (when) frag.appendChild(h('span', { class: 'sv-when', text: ' · ' + when }));
       return frag;
@@ -3315,7 +3315,15 @@
     var whoAv = function () { var u = personPhotoUrl(star().name, 96) || cld(star().cover.url, 96, 'ar_1:1'); return h('span', { class: 'sv-av', style: u ? 'background-image:url("' + u + '")' : '' }); };
     var top = h('div', { class: 'sv-top' }), bot = h('div', { class: 'sv-bot' }), cap = h('div', { class: 'sv-cap' }), endCard = h('div', { class: 'sv-end', hidden: true });
     var next = h('div', { class: 'sv-upnext' }), strip = h('div', { class: 'sv-strip' });
-    function profileLink(cls, kids) { return h('a', { class: cls, href: '/person/' + star().slug, on: { click: function () { shut(false); } } }, kids); }
+    // A link out of the viewer (profile, related title): the viewer's own history step becomes the new page, so the
+    // page opens (rather than the Back that closes the viewer landing on home) and Back from it returns to home.
+    function leaveTo(e) {
+      var a = e.currentTarget, href = a && a.getAttribute('href');
+      if (!href || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); e.stopPropagation(); var pushed = !!S.svClose; shut(true);
+      S.popped = false; if (pushed) history.replaceState(null, '', href); else history.pushState(null, '', href); S.pushed = true; parseRoute();
+    }
+    function profileLink(cls, kids) { return h('a', { class: cls, href: '/person/' + star().slug, on: { click: leaveTo } }, kids); }
     function sub() { var s = star(); return atEnd ? s.name + ' · all new seen' : (s.fresh ? 'New · ' : '') + (pi + 1) + ' of ' + s.seq.length + '  ·  ' + s.all.length + ' photo' + (s.all.length === 1 ? '' : 's'); }
     function paint() {
       var s = star(), q = cur();
