@@ -3069,3 +3069,11 @@ body.pz-open { overflow: hidden; }
   .sv-nx span:last-child { font-size: 12px; color: rgba(255,255,255,.7); }
   .sv.end .sv-cap, .sv.end .sv-strip { display: none; }
 }
+
+/* Admins: count of new support messages (Admin › Messages) on the Admin link, the profile photo and the phone menu button */
+.admcnt { display: inline-block; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #E5484D; color: #fff; font: 700 11px/18px Inter, system-ui, sans-serif; text-align: center; vertical-align: 2px; }
+.admcnt[hidden], .admdot[hidden] { display: none; }
+.mebtn { position: relative; }
+.admdot { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #E5484D; color: #fff; font: 700 11px/18px Inter, system-ui, sans-serif; text-align: center; border: 2px solid var(--bg, #0B0A0F); line-height: 14px; min-width: 20px; height: 20px; pointer-events: none; }
+.menubtn { position: relative; }
+.menubtn.has-msg::after { content: ''; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #E5484D; border: 2px solid var(--bg, #0B0A0F); }

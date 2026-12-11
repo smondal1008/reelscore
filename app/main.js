@@ -9533,7 +9533,25 @@
 
   // Notification centre: a bell in the header. Items are worked out in the browser from your list and who you follow
   // (release day, coming up, new from people you follow) plus notices an admin sends from Admin › Notifications.
-  var NF = { notices: [], open: false, view: 'list', sig: '' };
+  var NF = { notices: [], msgs: [], open: false, view: 'list', sig: '' };
+  // Admins: support messages not yet marked Done in Admin › Messages (contact collection; only admins can read it).
+  var MSG_TOPIC = { correction: 'Wrong info', add: 'Add a title or person', takedown: 'Takedown request', privacy: 'Privacy request', partner: 'Partnership', other: 'Message' };
+  function adminMsgsOn() { return S.canEdit && !userView(); }
+  function adminMsgBadge() {
+    var n = adminMsgsOn() ? NF.msgs.length : 0, txt = n > 9 ? '9+' : String(n);
+    var al = $('adminLink');
+    if (al) { var c = al.querySelector('.admcnt'); if (!c) { c = h('span', { class: 'admcnt' }); al.appendChild(c); } c.textContent = txt; c.hidden = !n; al.setAttribute('aria-label', n ? 'Admin, ' + n + ' new message' + (n === 1 ? '' : 's') : 'Admin'); }
+    var mb = $('meBtn');
+    if (mb) { var d = mb.querySelector('.admdot'); if (!d) { d = h('span', { class: 'admdot', 'aria-hidden': 'true' }); mb.appendChild(d); } d.textContent = txt; d.hidden = !n; }
+    var menu = $('menuBtn'); if (menu) menu.classList.toggle('has-msg', !!n);
+  }
+  function watchAdminMsgs(db) {
+    if (!db || !S.canEdit || NF.msgWatch) return; NF.msgWatch = 1;
+    db.collection('contact').orderBy('at', 'desc').limit(50).onSnapshot(function (snap) {
+      NF.msgs = snap.docs.map(function (x) { return { id: x.id, d: x.data() || {} }; }).filter(function (x) { return !x.d.done && x.d.at; });
+      adminMsgBadge(); nfBadge(); if (NF.open) nfDraw();
+    }, function () {});
+  }
   function nfKey(k) { return 'mnf_' + k + ':' + (S.uid || 'anon'); }
   function nfLoad(k, d) { try { var v = JSON.parse(localStorage.getItem(nfKey(k)) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
   function nfSave(k, v) { try { localStorage.setItem(nfKey(k), JSON.stringify(v)); } catch (e) {} }
@@ -9559,6 +9577,10 @@
       out.push({ id: 'ppl:' + m.id + ':' + iso(m.data.releaseDate), kind: 'People you follow', title: m.data.title + (ago >= 0 ? ' is out' : ' is coming ' + nfDayWord(-ago)), body: 'With ' + faceName(who) + ', who you follow.', at: iso(m.data.releaseDate) + 'T00:00:00', m: m, href: movieUrl(m) });
     });
     if (pr.notice) NF.notices.forEach(function (n) { out.push({ id: 'n:' + n.id, kind: 'From MoodnFlix', title: n.title, body: n.body || '', at: n.at, href: n.link || '', notice: true }); });
+    if (adminMsgsOn()) NF.msgs.forEach(function (x) {
+      var d = x.d, who = String(d.name || '').trim() || String(d.email || '').trim() || 'a visitor', msg = String(d.message || '').replace(/\s+/g, ' ').trim();
+      out.push({ id: 'msg:' + x.id, kind: 'New message · admin', title: (MSG_TOPIC[d.topic] || 'Message') + ' from ' + who, body: msg.length > 110 ? msg.slice(0, 107) + '…' : msg, at: String(d.at), href: '/admin/messages', icon: '✉️' });
+    });
     var cut = Date.now() - 30 * 864e5;
     return out.filter(function (x) { return Date.parse(x.at) >= cut; }).sort(function (a, b) { return Date.parse(b.at) - Date.parse(a.at); }).slice(0, 40);
   }
@@ -9586,7 +9608,7 @@
         var un = !rd[x.id];
         return h('a', { class: 'nf-row' + (un ? ' un' : ''), href: x.href || '#', on: { click: function (e) { nfMark([x.id]); if (!x.href) { e.preventDefault(); nfDraw(); nfBadge(); return; } nfClose(); nfBadge(); if (/^\//.test(x.href) && e.button === 0 && !e.metaKey && !e.ctrlKey) { e.preventDefault(); go(x.href); } } } }, [
           h('span', { class: 'nf-dot', 'aria-hidden': 'true' }),
-          x.m ? h('span', { class: 'nf-ph art', style: art(x.m, 'poster', 120), 'aria-hidden': 'true' }) : h('span', { class: 'nf-ph nf-ic2', 'aria-hidden': 'true', text: '📣' }),
+          x.m ? h('span', { class: 'nf-ph art', style: art(x.m, 'poster', 120), 'aria-hidden': 'true' }) : h('span', { class: 'nf-ph nf-ic2', 'aria-hidden': 'true', text: x.icon || '📣' }),
           h('span', { class: 'nf-tx' }, [h('span', { class: 'nf-k', text: x.kind }), h('b', { text: x.title }), x.body ? h('span', { class: 'nf-b', text: x.body }) : null]),
           h('span', { class: 'nf-w', text: nfWhen(x.at) })]);
       };
@@ -9611,7 +9633,7 @@
     b.addEventListener('click', function (e) { e.stopPropagation(); if (NF.open) { nfClose(); return; } NF.open = true; NF.view = 'list'; b.setAttribute('aria-expanded', 'true'); nfDraw(); });
     document.addEventListener('click', function (e) { if (NF.open && !e.target.closest('#nfPanel') && !e.target.closest('#nfBtn')) nfClose(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && NF.open) { nfClose(); b.focus(); } });
-    nfBadge(); setInterval(function () { var n = S.movies.length + ':' + NF.notices.length + ':' + (S.mine.watchlist || []).length + ':' + (S.mine.faces || []).length + ':' + (S.uid || ''); if (n !== NF.sig) { NF.sig = n; nfBadge(); if (NF.open) nfDraw(); } }, 3000);
+    nfBadge(); setInterval(function () { var n = S.movies.length + ':' + NF.notices.length + ':' + NF.msgs.length + ':' + (S.mine.watchlist || []).length + ':' + (S.mine.faces || []).length + ':' + (S.uid || ''); if (n !== NF.sig) { NF.sig = n; nfBadge(); if (NF.open) nfDraw(); } }, 3000);
   }
 
   // Profile picture in the header: opens a small menu with your name, My List and Sign out.
@@ -9629,6 +9651,7 @@
       var uv = userView();
       document.body.classList.toggle('nocnt', !seeN());
       var al = $('adminLink'); if (al && S.canEdit) al.hidden = uv;
+      adminMsgBadge(); nfBadge();
       if (vw) vw.textContent = uv ? 'Switch to admin view' : 'View as a visitor';
       if (uv && !chip) {
         chip = h('button', { type: 'button', class: 'viewchip', text: 'Viewing as a visitor · Back to admin', on: { click: function () { try { localStorage.removeItem('rs_userview'); } catch (e) {} applyView(); render(true); } } });
@@ -9660,7 +9683,7 @@
     if (!u) return;
     return u.me().then(function (me) {
       S.uid = me.id; S.canEdit = !!me.canEdit; S.anon = !!me.anon; document.body.classList.toggle('nocnt', !seeN());
-      if (S.canEdit) { $('adminLink').hidden = userView(); $('adminLink').setAttribute('href', '/admin'); }
+      if (S.canEdit) { $('adminLink').hidden = userView(); $('adminLink').setAttribute('href', '/admin'); adminMsgBadge(); }
       // An anonymous visitor keeps the Sign in button rather than an account menu.
       if (!S.anon) setupMeMenu(me);
     });
@@ -9676,6 +9699,7 @@
         .filter(function (n) { return n.title && n.at && (!n.until || n.until > nowIso); });
       nfBadge(); if (NF.open) nfDraw();
     }, function () {});
+    watchAdminMsgs(db);
     // Admins: unpublished titles, which the public catalogue leaves out, so their pages can be previewed.
     if (S.canEdit && db) db.collection('movies').where('published', '==', false).onSnapshot(function (snap) {
       S.hiddenAdmin = {}; snap.docs.forEach(function (x) { S.hiddenAdmin[x.id] = { id: x.id, data: fixSection(x.data()) }; }); render();
