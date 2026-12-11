@@ -5340,6 +5340,119 @@ window.ReelAdmin = function (env) {
       } } })
     ]);
   }
+  // ---------- TV series: seasons and episodes (design boards 53-58) ----------
+  // d.tvSeasons: [{ n, premiere, end, eps, sched (All at once / Weekly / Daily), trailer, note }]; d.tvEps: { '<season>':
+  // [{ n, t (title), d (air date), r (minutes), s (one-line summary) }] }; d.limited: a limited series (never expect a
+  // next season). Where to watch stays the title's list (d.watch), whose rows can name seasons ("1-2") and an until date.
+  // "Fill from TVmaze" reads the show's seasons and episodes from TVmaze (most series came from there: d.tvmazeId).
+  var TVM = 'https://api.tvmaze.com';
+  function tvmazeIdOf(d) { if (d && d.tvmazeId) return String(d.tvmazeId); var mm = /tvmaze\.com\/shows\/(\d+)/.exec(String((d && d.srcTvmaze) || '')); return mm ? mm[1] : ''; }
+  function plainText(x) { var t = document.createElement('textarea'); t.innerHTML = String(x || '').replace(/<[^>]+>/g, ' '); return t.value.replace(/\s+/g, ' ').trim(); }
+  function schedOf(eps) {
+    var ds = (eps || []).map(function (e) { return e.d; }).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); }).sort();
+    var uniq = ds.filter(function (x, i) { return ds.indexOf(x) === i; });
+    if (!uniq.length) return '';
+    if (uniq.length === 1 || uniq.length * 3 <= ds.length) return 'All at once';
+    var gaps = []; for (var i = 1; i < uniq.length; i++) gaps.push((Date.parse(uniq[i]) - Date.parse(uniq[i - 1])) / 864e5);
+    gaps.sort(function (a, b) { return a - b; }); var mid = gaps[Math.floor(gaps.length / 2)];
+    return mid <= 2 ? 'Daily' : mid >= 5 && mid <= 9 ? 'Weekly' : '';
+  }
+  function fetchTvmaze(id) {
+    return fetch(TVM + '/shows/' + encodeURIComponent(id) + '?embed[]=seasons&embed[]=episodes').then(function (r) {
+      if (r.status === 429) { var e = new Error('busy'); e.busy = true; throw e; }
+      if (!r.ok) throw new Error('TVmaze ' + r.status); return r.json();
+    }).then(function (sh) {
+      var e = sh._embedded || {}, eps = e.episodes || [], tvEps = {};
+      eps.forEach(function (x) {
+        if (!(x.season > 0) || !(x.number > 0)) return;
+        var nm = String(x.name || '').trim();
+        (tvEps[x.season] = tvEps[x.season] || []).push({ n: x.number, t: /^episode\s*\d+$/i.test(nm) ? '' : nm.slice(0, 120), d: x.airdate || '', r: x.runtime || 0, s: plainText(x.summary).slice(0, 280) });
+      });
+      // Daily serials: no summaries, and only the latest 150 episodes of a season, to keep the record small.
+      var big = eps.length > 300;
+      Object.keys(tvEps).forEach(function (k) { if (big) tvEps[k].forEach(function (x) { delete x.s; }); if (tvEps[k].length > 150) tvEps[k] = tvEps[k].slice(-150); });
+      var seasons = (e.seasons || []).filter(function (x) { return x.number > 0; }).map(function (x) {
+        return { n: x.number, premiere: x.premiereDate || '', end: x.endDate || '', eps: x.episodeOrder || (tvEps[x.number] || []).length || '', sched: schedOf(tvEps[x.number]) };
+      });
+      return { tvSeasons: seasons, tvEps: tvEps, status: sh.status || '', ended: sh.ended || '', total: eps.length };
+    });
+  }
+  // Puts TVmaze's seasons and episodes on a record, keeping what Admin typed (trailer, note, schedule) on each season.
+  function mergeTvmaze(d, got) {
+    var old = {}; (d.tvSeasons || []).forEach(function (x) { if (x && x.n) old[x.n] = x; });
+    d.tvSeasons = got.tvSeasons.map(function (x) { var o = old[x.n] || {}; return { n: x.n, premiere: x.premiere || o.premiere || '', end: x.end || o.end || '', eps: x.eps || o.eps || '', sched: o.sched || x.sched || '', trailer: o.trailer || '', note: o.note || '' }; });
+    Object.keys(old).forEach(function (n) { if (!got.tvSeasons.some(function (x) { return String(x.n) === String(n); })) d.tvSeasons.push(old[n]); }); // seasons Admin added (announced)
+    d.tvSeasons.sort(function (a, b) { return a.n - b.n; });
+    d.tvEps = got.tvEps;
+    d.seasons = String(d.tvSeasons.length);
+    if (got.total) d.episodes = String(got.total);
+    if (got.status === 'Ended' && got.ended && !d.endYear) d.endYear = got.ended.slice(0, 4);
+    d.tvFilledAt = new Date().toISOString().slice(0, 10);
+    return d;
+  }
+  function tvSeasonsCard() {
+    var id = tvmazeIdOf(draft), msg = h('span', { class: 'note', role: 'status' });
+    var fill = h('button', { type: 'button', class: 'btn', disabled: !canWrite || !id, text: '↓ Fill from TVmaze', title: id ? 'TVmaze show ' + id : 'This series has no TVmaze link',
+      on: { click: function () {
+        fill.disabled = true; msg.textContent = 'Reading TVmaze…';
+        fetchTvmaze(id).then(function (got) {
+          mergeTvmaze(draft, got); touch(); renderEditor();
+          var n = Object.keys(got.tvEps).reduce(function (a, k) { return a + got.tvEps[k].length; }, 0);
+          setStatus('Filled ' + got.tvSeasons.length + ' season' + (got.tvSeasons.length === 1 ? '' : 's') + ' and ' + n + ' episodes from TVmaze. Check them, then Save.' + (got.status === 'Ended' && got.tvSeasons.length === 1 && !draft.limited ? ' It ended after one season: tick Limited series if it was planned that way.' : ''));
+        }).catch(function (e) { fill.disabled = false; msg.textContent = e && e.busy ? 'TVmaze is busy. Try again in a few seconds.' : 'Couldn’t read TVmaze (' + (e && e.message || 'error') + ').'; });
+      } } });
+    var lim = h('input', { type: 'checkbox', id: 'f_limited', checked: !!draft.limited, disabled: !canWrite, on: { change: function () { if (lim.checked) draft.limited = true; else delete draft.limited; touch(); } } });
+    var seasonsEd = listEditor('Seasons', 'tvSeasons', [{ k: 'n', label: 'Season no.' }, { k: 'premiere', label: 'Premiere 2026-11-21' }, { k: 'end', label: 'Last episode' }, { k: 'eps', label: 'Episodes' },
+      { k: 'sched', label: 'Schedule', options: ['', 'All at once', 'Weekly', 'Daily'] }, { k: 'trailer', label: 'Season trailer (YouTube link)' }, { k: 'note', label: 'Note, e.g. E1 free on YouTube' }], 'No seasons yet. Fill from TVmaze, or add them by hand. Add a season with no premiere date when one is announced.');
+    // Episodes, per season: titles, dates and minutes can be corrected here.
+    var eps = draft.tvEps || {}, keys = Object.keys(eps).sort(function (a, b) { return a - b; });
+    S_tvEpSeason = keys.indexOf(String(S_tvEpSeason)) !== -1 ? String(S_tvEpSeason) : keys[keys.length - 1] || '';
+    var epBox = h('div', { class: 'rows' });
+    if (keys.length) {
+      var pick = h('select', { class: 'in', 'aria-label': 'Season', style: 'max-width:160px' }, keys.map(function (k) { return h('option', { value: k, selected: k === S_tvEpSeason, text: 'Season ' + k + ' · ' + eps[k].length + ' episodes' }); }));
+      pick.addEventListener('change', function () { S_tvEpSeason = pick.value; renderKeepFocus(); });
+      epBox.appendChild(h('div', { style: 'display:flex;gap:10px;align-items:center;margin-bottom:8px' }, [pick, h('span', { class: 'note', text: 'Titles, air dates and minutes. Leave a title blank when the episode has none (the page shows “Episode N”).' })]));
+      (eps[S_tvEpSeason] || []).forEach(function (ep, i) {
+        var inp = function (k, ph, w) { var el = h('input', { class: 'in', value: ep[k] == null ? '' : String(ep[k]), placeholder: ph, 'aria-label': 'Episode ' + ep.n + ' ' + ph, disabled: !canWrite, style: w ? 'max-width:' + w : '' }); el.addEventListener('input', function () { ep[k] = k === 'r' ? (+el.value || 0) : el.value; touch(); }); return el; };
+        epBox.appendChild(h('div', { class: 'row', style: 'display:grid;grid-template-columns:44px 1fr 130px 80px;gap:8px;align-items:center' }, [h('span', { class: 'note', text: 'E' + ep.n }), inp('t', 'Title'), inp('d', 'Air date'), inp('r', 'Minutes')]));
+      });
+    } else epBox.appendChild(h('div', { class: 'note', text: 'No episodes yet. Fill from TVmaze to bring them in.' }));
+    return h('section', { class: 'card', id: 'tvSeasonsCard' }, [
+      h('div', { class: 'head' }, [h('h2', {}, ['Seasons & episodes ', h('span', { class: 'note', text: draft.tvFilledAt ? '(from TVmaze, ' + draft.tvFilledAt + ')' : '(shown on the series page)' })]), h('div', { style: 'display:flex;gap:8px;align-items:center' }, [msg, fill])]),
+      h('label', { style: 'display:flex;gap:8px;align-items:center;margin:4px 0 10px' }, [lim, 'Limited series (one planned season: the page never expects another)']),
+      (function () {
+        var miss = movies.filter(function (m) { return m.data.section === 'TV shows' && tvmazeIdOf(m.data) && !(m.data.tvSeasons || []).length; }).length;
+        var out = h('span', { class: 'note', role: 'status' }), b = h('button', { type: 'button', class: 'btn small', disabled: !canWrite || !miss, text: 'Fill every series from TVmaze (' + miss + ' without seasons)', on: { click: function () {
+          askConfirm('Fill ' + miss + ' series from TVmaze?', 'Each gets its seasons and episodes saved straight away (about ' + Math.ceil(miss * 0.8 / 60) + ' min). Series that already have seasons are left alone.', 'Fill them').then(function (yes) { if (yes) fillAllTvmaze(b, out); });
+        } } });
+        return h('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px' }, [b, out]);
+      })(),
+      seasonsEd,
+      h('h3', { style: 'margin:14px 0 6px;font-size:15px', text: 'Episodes' }), epBox
+    ]);
+  }
+  var S_tvEpSeason = '';
+  // Every TV series with a TVmaze link and no seasons yet, filled one after another (TVmaze allows about 20 calls in 10 s).
+  function fillAllTvmaze(btn, out, force) {
+    var todo = movies.filter(function (m) { return m.data.section === 'TV shows' && tvmazeIdOf(m.data) && (force || !(m.data.tvSeasons || []).length); });
+    if (!todo.length) { out.textContent = 'Every series with a TVmaze link already has its seasons.'; return; }
+    btn.disabled = true; var i = 0, ok = 0, bad = [];
+    var next = function () {
+      if (i >= todo.length) { btn.disabled = false; out.textContent = 'Done: ' + ok + ' series filled' + (bad.length ? ', ' + bad.length + ' failed (' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + ')' : '') + '. They show on the site after the next build.'; return; }
+      var m = todo[i];
+      out.textContent = 'Filling ' + (i + 1) + ' of ' + todo.length + ': ' + (m.data.title || m.id) + '…';
+      fetchTvmaze(tvmazeIdOf(m.data)).then(function (got) {
+        var d = mergeTvmaze(clone(m.data), got);
+        var up = { tvSeasons: d.tvSeasons, tvEps: d.tvEps, seasons: d.seasons, tvFilledAt: d.tvFilledAt, updatedAt: new Date().toISOString() };
+        if (d.episodes) up.episodes = d.episodes; if (d.endYear && !m.data.endYear) up.endYear = d.endYear;
+        return db.doc('movies/' + m.id).update(up).then(function () { Object.assign(m.data, up); ok++; i++; setTimeout(next, 600); });
+      }).catch(function (e) {
+        if (e && e.busy) { setTimeout(next, 5000); return; } // TVmaze asked us to slow down: same show again shortly
+        bad.push(m.data.title || m.id); i++; setTimeout(next, 600);
+      });
+    };
+    next();
+  }
   function listEditor(title, key, cols, empty) {
     var rows = h('div', { class: 'rows' });
     function draw() {
@@ -5778,11 +5891,12 @@ window.ReelAdmin = function (env) {
       slugField()
     ]);
     main.appendChild(h('section', { class: 'card' }, [h('h2', { text: 'Basics' }), g1]));
+    if (tvEd) main.appendChild(tvSeasonsCard());
     if (ottCardFor(draft)) main.appendChild(ottCard());
 
     // Where to watch: every streaming, rental and purchase option (draft.watch).
     if (!document.getElementById('wwSvcList')) document.body.appendChild(h('datalist', { id: 'wwSvcList' }, OTT_LIST.concat(['Apple TV', 'YouTube', 'Google TV', 'Prime Video Store', 'BookMyShow Stream']).map(function (x) { return h('option', { value: x }); })));
-    main.appendChild(listEditor('Where to watch', 'watch', [{ k: 'platform', label: 'Service', list: 'wwSvcList' }, { k: 'kind', label: 'Type', options: WATCH_KINDS }, { k: 'langs', label: 'Languages, e.g. Hindi, Tamil' }, { k: 'url', label: 'Link https://' }], 'No services listed. Add one row per service; the Streaming platform above is still shown on its own.'));
+    main.appendChild(listEditor('Where to watch', 'watch', [{ k: 'platform', label: 'Service', list: 'wwSvcList' }, { k: 'kind', label: 'Type', options: WATCH_KINDS }, { k: 'langs', label: 'Languages, e.g. Hindi, Tamil' }, { k: 'url', label: 'Link https://' }].concat(tvEd ? [{ k: 'seasons', label: 'Seasons, e.g. 1-2 (blank = all)' }, { k: 'primary', label: 'Main', options: ['', 'Yes'] }] : []).concat([{ k: 'until', label: 'Leaves on 2026-12-31' }]), 'No services listed. Add one row per service; the Streaming platform above is still shown on its own.'));
 
     if (movies.some(function (m) { return m.id === currentId; })) main.appendChild(seoCard());
 
@@ -5900,12 +6014,12 @@ window.ReelAdmin = function (env) {
       main.appendChild(listEditor('Daily box office', 'boDaily', [{ k: 'date', label: 'Date 2026-11-23' }, { k: 'nett', label: 'That day’s India nett' }, { k: 'dgross', label: 'That day’s India gross' }, { k: 'tnett', label: 'Total India nett' }, { k: 'gross', label: 'Total India gross' }, { k: 'world', label: 'Total worldwide' }, { k: 'langs', label: 'India nett by language so far: Hindi 725, Tamil 47.45' }], 'No daily figures yet. Add a row per day, or use ⬆ Import box office CSV in the Box office card above.'));
     }
 
-    main.appendChild(listEditor('Cast & crew · tap 📷 to add a photo', 'cast', [{ k: 'name', label: 'Name' }, { k: 'role', label: 'Credit', ph: 'Actor', list: 'creditList' }, { k: 'character', label: 'Character', charOf: true }].concat(tvEd ? [{ k: 'episodes', label: 'Episodes' }, { k: 'year', label: 'Year(s)' }] : []), 'No cast or crew yet.'));
+    main.appendChild(listEditor('Cast & crew · tap 📷 to add a photo', 'cast', [{ k: 'name', label: 'Name' }, { k: 'role', label: 'Credit', ph: 'Actor', list: 'creditList' }, { k: 'character', label: 'Character', charOf: true }].concat(tvEd ? [{ k: 'seasons', label: 'Seasons, e.g. 3 or 1-2 (blank = all)' }, { k: 'episodes', label: 'Episodes' }, { k: 'year', label: 'Year(s)' }] : []), 'No cast or crew yet.'));
 
     main.appendChild(listEditor('Did you know? (trivia)', 'trivia', [{ k: 'text', label: 'Fact, in our own words, no spoilers' }, { k: 'source', label: 'Source link' }], 'No facts yet. Write each one in our own words and add the link it came from.'));
     main.appendChild(listEditor('Filmed in', 'locations', [{ k: 'name', label: 'Place, e.g. Leh, Ladakh' }], 'No filming locations yet.'));
     main.appendChild(listEditor('Awards', 'awards', [{ k: 'award', label: 'Award, e.g. Filmfare Awards', list: 'awardList' }, { k: 'category', label: 'Category' }, { k: 'result', label: 'Result', options: ['Won', 'Nominated'] }, { k: 'person', label: 'Who' }, { k: 'year', label: 'Year' }], 'No awards yet. The card only shows on the title page when there are some.'));
-    main.appendChild(listEditor('News', 'news', [{ k: 'topic', label: 'Topic', options: ['Box office', 'Release & OTT', 'Cast', 'Other'] }, { k: 'title', label: 'Headline, as published' }, { k: 'url', label: 'Link to the article' }, { k: 'source', label: 'Publisher' }, { k: 'date', label: 'Date (2026-11-24)' }, { k: 'img', label: 'Image link (optional)' }], 'No news yet. Add a headline and its link; the title page links out to the publisher.'));
+    main.appendChild(listEditor('News', 'news', [{ k: 'topic', label: 'Topic', options: ['Box office', 'Release & OTT', 'Cast', 'Other'] }, { k: 'title', label: 'Headline, as published' }, { k: 'url', label: 'Link to the article' }, { k: 'source', label: 'Publisher' }, { k: 'date', label: 'Date (2026-11-24)' }, { k: 'img', label: 'Image link (optional)' }].concat(tvEd ? [{ k: 'season', label: 'Season (blank = whole show)' }] : []), 'No news yet. Add a headline and its link; the title page links out to the publisher.'));
 
     // home banner clip: optional, so it comes last
     main.appendChild(h('section', { class: 'card' }, [h('h2', {}, ['Trailer clip for the home banner ', h('span', { class: 'note', text: '(optional)' })]), videoSlot()]));
@@ -6047,7 +6161,10 @@ window.ReelAdmin = function (env) {
       draft.moreBooking = draft.moreBooking.filter(function (p) { return p && (p.platform || Object.keys(p.urls).length); });
     }
     if (Array.isArray(draft.watch)) {
-      draft.watch.forEach(function (w) { if (!w) return; ['platform', 'kind', 'langs', 'url'].forEach(function (k) { w[k] = String(w[k] || '').trim(); }); if (!w.kind) w.kind = 'Subscription'; });
+      draft.watch.forEach(function (w) { if (!w) return; ['platform', 'kind', 'langs', 'url'].forEach(function (k) { w[k] = String(w[k] || '').trim(); }); if (!w.kind) w.kind = 'Subscription';
+        ['seasons', 'until', 'primary'].forEach(function (k) { var v = String(w[k] || '').trim(); if (v) w[k] = v; else delete w[k]; }); });
+      var badUntil = draft.watch.filter(function (w) { return w && w.until && !/^\d{4}-\d{2}-\d{2}$/.test(w.until); })[0];
+      if (badUntil) { setStatus('Write the Where to watch “Leaves on” date as YYYY-MM-DD (' + (badUntil.platform || 'a service') + ').'); return Promise.resolve(false); }
       var badW = draft.watch.filter(function (w) { return w && w.url && !/^https:\/\/[^\s]+\.[^\s]+/.test(w.url); })[0];
       if (badW) { setStatus('The Where to watch link' + (badW.platform ? ' for ' + badW.platform : '') + ' must be a full link starting with https://'); return Promise.resolve(false); }
       var noName = draft.watch.filter(function (w) { return w && !w.platform && w.url; })[0];
@@ -6071,6 +6188,10 @@ window.ReelAdmin = function (env) {
     if (clash) { saving = false; setDirty(true); setStatus('The page URL ' + pathBase(draft) + slug + ' is already used by ' + (clash.data.title || clash.id) + '. Change it before saving.'); var f = $('f_slug'); if (f) f.focus(); return Promise.resolve(false); }
     if (isNew) currentId = slugify(draft.title) + '-' + Math.random().toString(36).slice(2, 6);
     var body = clone(draft); body.updatedAt = new Date().toISOString();
+    if (Array.isArray(body.tvSeasons)) {
+      body.tvSeasons = body.tvSeasons.filter(function (x) { return x && +x.n > 0; }).map(function (x) { var o = { n: +x.n }; ['premiere', 'end', 'sched', 'trailer', 'note'].forEach(function (k) { var v = String(x[k] || '').trim(); if (v) o[k] = v; }); if (+x.eps > 0) o.eps = +x.eps; return o; }).sort(function (a, b) { return a.n - b.n; });
+      if (!body.tvSeasons.length) delete body.tvSeasons; else body.seasons = String(body.tvSeasons.length);
+    }
     if (isNew && !body.createdAt) body.createdAt = body.updatedAt; // for Titles › Recently added
     ['seoTitle', 'seoDescription'].forEach(function (k) { var v = String(body[k] || '').replace(/\s+/g, ' ').trim(); if (v) body[k] = v; else delete body[k]; });
     if (body.nowPlaying && body.section !== 'TV shows') body.section = npSection(body); // dates may have changed since it was picked

@@ -1015,6 +1015,37 @@ async function main() {
     }
     if (!thinTitle) sitemap.push({ loc: url, lastmod: pageDate(url, title + '\n' + description + '\n' + body), pri: '0.8' });
     else nThinTitles++;
+
+    // ----- series with 2+ seasons: one page per season, /tv/<slug>/season-<n> (episodes, dates, where it streams) -----
+    // Indexed when the season has an episode list with real titles or summaries; otherwise kept for visitors (noindex).
+    if (tv && Array.isArray(d.tvSeasons) && d.tvSeasons.length > 1) {
+      const eps = d.tvEps || {}, seasons = d.tvSeasons.filter(x => x && +x.n > 0).sort((a, b) => a.n - b.n);
+      for (const se of seasons) {
+        const n = +se.n, list = (Array.isArray(eps[n]) ? eps[n] : []).slice().sort((a, b) => a.n - b.n), surl = url + '/season-' + n;
+        const named = list.filter(e => e.t || e.s).length, total = +se.eps || list.length;
+        const upcoming = !se.premiere || se.premiere > TODAY;
+        const where = (Array.isArray(d.watch) ? d.watch : []).filter(w => w && w.platform && (!String(w.seasons || '').trim() || String(w.seasons).split(/[,;]/).some(p0 => { const mm = /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/.exec(p0); return mm && n >= +mm[1] && n <= +(mm[2] || mm[1]); }))).map(w => String(w.platform).trim());
+        const plat = where.length ? [...new Set(where)].join(', ') : String(d.platform || '').trim();
+        const stitle = clip(d.title + ' Season ' + n + (total ? ': ' + total + ' episodes' : '') + (se.premiere ? ', ' + (upcoming ? 'release date ' : '') + fmtDate(se.premiere) : '') + ' | MoodnFlix', 70);
+        const sdesc = clip(d.title + ' Season ' + n + (upcoming ? (se.premiere ? ' premieres on ' + fmtDate(se.premiere) : ' is announced') : ' premiered on ' + fmtDate(se.premiere)) + (plat ? (upcoming ? ' on ' : ', streaming on ') + plat : '') + '. ' + (total ? total + ' episodes' + (list.length ? ' with titles, air dates and run times' : '') + '. ' : '') + 'See every season and rate this one.', 158);
+        let sb = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <a href="' + section[1] + '">' + section[0] + '</a> › <a href="' + url + '">' + esc(d.title) + '</a> › Season ' + n + '</nav>';
+        sb += '<h1>' + esc(d.title) + ' Season ' + n + '</h1><p>' + esc(sdesc.replace(/ See every season and rate this one\.$/, '')) + '</p>';
+        if (se.note) sb += '<p>' + esc(se.note) + '</p>';
+        if (list.length) sb += '<section><h2>Episodes</h2><ol class="pr-eps">' + list.map(e => '<li><b>' + esc(e.t || 'Episode ' + e.n) + '</b> <span class="note">' + esc([e.d ? fmtDate(e.d) : '', e.r ? e.r + ' min' : ''].filter(Boolean).join(' · ')) + '</span>' + (e.s ? '<p>' + esc(e.s) + '</p>' : '') + '</li>').join('') + '</ol></section>';
+        sb += '<section><h2>Every season</h2><ul>' + seasons.map(x => '<li>' + (+x.n === n ? 'Season ' + x.n : '<a href="' + url + '/season-' + x.n + '">Season ' + x.n + '</a>') + ' <span class="note">' + esc([x.premiere ? fmtDate(x.premiere) : 'Date not set', +x.eps ? x.eps + ' episodes' : ''].filter(Boolean).join(' · ')) + '</span></li>').join('') + '</ul><p><a href="' + url + '">About ' + esc(d.title) + '</a></p></section>';
+        const sld = [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE + '/' },
+          { '@type': 'ListItem', position: 2, name: section[0], item: SITE + section[1] },
+          { '@type': 'ListItem', position: 3, name: d.title, item: SITE + url },
+          { '@type': 'ListItem', position: 4, name: 'Season ' + n, item: SITE + surl }] },
+          { '@context': 'https://schema.org', '@type': 'TVSeason', name: d.title + ' Season ' + n, seasonNumber: n, numberOfEpisodes: total || undefined, startDate: se.premiere || undefined, endDate: se.end || undefined, url: SITE + surl,
+            partOfSeries: { '@type': 'TVSeries', name: d.title, url: SITE + url },
+            episode: list.length ? list.map(e => ({ '@type': 'TVEpisode', episodeNumber: e.n, name: e.t || 'Episode ' + e.n, datePublished: e.d || undefined })) : undefined }];
+        const keep = !upcoming && list.length >= 3 && named >= Math.min(3, list.length);
+        write(surl.slice(1) + '.html', page(shell, { title: stitle, description: sdesc, canonical: surl, ogType: 'video.tv_show', image: banner || poster || vthumb, wide: !!banner, jsonld: sld, route: 'title', body: sb, seed: seedFor(m, []), robots: keep ? undefined : 'noindex,follow' }));
+        if (keep) sitemap.push({ loc: surl, lastmod: pageDate(surl, stitle + '\n' + sdesc + '\n' + sb), pri: '0.6' });
+      }
+    }
     nTitles++;
 
     // ----- one page per video, for sharing: /movie/<slug>/trailer, /song/<name>… -----
@@ -1223,7 +1254,7 @@ async function main() {
   // interviews, filming locations, source notes) are left out and the synopsis is cut to its start; such titles are marked
   // _part, and the app fetches the rest from the title page's own seed when that page opens (app/main.js loadFull).
   // A YouTube thumbnail that is the video's standard HD still is left out too (the app rebuilds it from the video id).
-  const DETAIL_ONLY = ['trivia', 'locations', 'srcTvmaze', 'wikidata', 'castFrom', 'synopsisFrom', 'platformUrlFrom', '_synFile', 'writtenBy', 'producedBy', 'cinematography', 'editedBy', 'musicBy', 'productionCompanies', 'country'];
+  const DETAIL_ONLY = ['tvEps', 'trivia', 'locations', 'srcTvmaze', 'wikidata', 'castFrom', 'synopsisFrom', 'platformUrlFrom', '_synFile', 'writtenBy', 'producedBy', 'cinematography', 'editedBy', 'musicBy', 'productionCompanies', 'country'];
   const listData = d => {
     const o = { ...d }; let part = false;
     for (const k of DETAIL_ONLY) if (k in o) { delete o[k]; part = true; }

@@ -441,6 +441,23 @@
     writing.v = true;
     guard(S.db.doc('verdicts/' + S.uid).set(cur)).then(function () { writing.v = false; });
   }
+  // A season's verdict (series): kept in the same verdicts document as "<title id>#s<season>", so each season gets its own
+  // score. Rating a season also rates the show when you haven't yet; counts of your verdicts skip these keys.
+  function setSeasonVerdict(mid, n, val) {
+    if (!needUser('verdict', mid)) return;
+    if (writing.v || !verdictsReady()) return;
+    var key = mid + '#s' + n, cur = clone(S.verdicts[S.uid] || { v: {} }); cur.v = cur.v || {};
+    if (cur.v[key] === val) delete cur.v[key]; else cur.v[key] = val;
+    var showToo = cur.v[key] && !cur.v[mid];
+    if (showToo) cur.v[mid] = val;
+    trk('verdict_set', { title_id: mid, season: n, verdict: cur.v[key] || 'cleared', source: S.route });
+    cur.at = new Date().toISOString();
+    S.verdicts[S.uid] = cur;
+    if (showToo) { S.ratedAt = S.ratedAt || {}; S.ratedAt[mid] = cur.at; var ra = {}; ra[mid] = cur.at; S.db.doc('data/users/' + S.uid + '/profile').edit([{ field: 'ratedAt', value: ra }]).catch(function () {}); }
+    render();
+    writing.v = true;
+    guard(S.db.doc('verdicts/' + S.uid).set(cur)).then(function () { writing.v = false; });
+  }
   // A film you rate comes off My Watchlist (it's in Your verdicts now); series stay, as new seasons keep coming.
   // On My List the card shows the verdict for a moment first. Undo on the toast puts it back on the watchlist.
   function offListAfterRating(mid, v) {
@@ -484,7 +501,7 @@
     var sub = v.querySelector('section[aria-label="Seen these? Give your verdict"] .sect-h .sub .rnote');
     if (sub) sub.textContent = rateNote();
   }
-  function saveReview(mid, text, spoiler, where, via) {
+  function saveReview(mid, text, spoiler, where, via, season) {
     // A written review carries a name, so this one still needs a real account, unlike rating and the lists. Keep what
     // they typed before the prompt goes up: signing in reloads the page.
     if (!namedUser(text ? function () {
@@ -493,7 +510,7 @@
     } : null) || writing.r) return;
     if (!S.reviewsIn) { toast('Loading reviews. Try again in a moment.'); return; }
     var cur = clone(S.reviews[S.uid] || { items: {} }); cur.items = cur.items || {};
-    if (text) { cur.items[mid] = { text: text.slice(0, 2000), spoiler: !!spoiler, at: new Date().toISOString() }; if (where) cur.items[mid].where = where; if (via) cur.items[mid].via = String(via).slice(0, 40); }
+    if (text) { cur.items[mid] = { text: text.slice(0, 2000), spoiler: !!spoiler, at: new Date().toISOString() }; if (where) cur.items[mid].where = where; if (via) cur.items[mid].via = String(via).slice(0, 40); if (+season > 0) cur.items[mid].season = +season; }
     else delete cur.items[mid];
     S.reviews[S.uid] = cur; S.reviewDraft[mid] = undefined; clearRvDraft(mid); render();
     writing.r = true;
@@ -626,7 +643,7 @@
     btn.focus({ preventScroll: true });
   }
   // The list keys a tap can add to. Before the saved list loads, everything in them came from taps on this page.
-  var MINE_KEYS = ['watchlist', 'following', 'faces', 'reminders', 'wtw', 'nope', 'seen', 'unseen', 'loved'];
+  var MINE_KEYS = ['watchlist', 'following', 'faces', 'reminders', 'wtw', 'nope', 'seen', 'unseen', 'loved', 'eps'];
   function mergeMine(saved, local) {
     var out = {};
     MINE_KEYS.forEach(function (k) {
@@ -970,7 +987,9 @@
       path = '/browse/' + (OLD_SECTIONS[mm[2]] || mm[2]);
       history.replaceState(null, '', path + location.search);
     }
+    S.tvSeasonPage = 0;
     if ((mm = path.match(/^\/(?:movie|tv)\/([a-z0-9-]+)$/i))) { S.route = 'title'; S.param = mm[1].toLowerCase(); }
+    else if ((mm = path.match(/^\/tv\/([a-z0-9-]+)\/season-(\d{1,2})$/i))) { S.route = 'title'; S.param = mm[1].toLowerCase(); S.tvSeasonPage = +mm[2]; S.srSeason = null; S.srScrolled = false; }
     else if ((mm = path.match(/^\/(?:movie|tv)\/([a-z0-9-]+)(\/(?:trailer|song|episode|video|interview)(?:\/[a-z0-9-]+)?)$/i))) { S.route = 'video'; S.param = mm[1].toLowerCase(); S.vpath = mm[2].toLowerCase(); }
     else if ((mm = path.match(/^\/person\/([a-z0-9-]+)(?:\/photo\/([A-Za-z0-9_-]{1,64}))?$/i))) { S.route = 'person'; S.param = mm[1].toLowerCase(); S.photoKey = mm[2] || ''; }
     else if (path === '/my-list') { S.route = 'list'; S.param = null; }
@@ -1093,7 +1112,7 @@
   window.addEventListener('hashchange', function () { if (legacyHashToPath((location.hash || '').slice(1))) parseRoute(); });
   // Keep the address bar on the canonical /movie/<title-year> once the catalogue is in.
   function canonicalizeTitleUrl(m) {
-    var want = movieUrl(m);
+    var want = movieUrl(m) + (S.tvSeasonPage && isTv(m) && tvSeasons(m).some(function (x) { return x.n === S.tvSeasonPage; }) ? '/season-' + S.tvSeasonPage : '');
     if (S.route === 'title' && location.pathname !== want) { history.replaceState(null, '', want); S.param = movieSlug(m); S.lastDrawn = S.route + ':' + S.param; }
   }
 
@@ -5131,7 +5150,7 @@
     var m = findMovie(S.param);
     if (keep && (!m || keep._mid !== m.id)) { if (keep.parentNode) keep.parentNode.removeChild(keep); keep = null; S.vKeep = null; S.vIdle = null; }
     if (!m || (S.vplay && S.vplay.mid !== m.id)) { S.vplay = null; if (S.vKeep && S.vKeep.parentNode) S.vKeep.parentNode.removeChild(S.vKeep); S.vKeep = null; keep = null; }
-    if (m) { canonicalizeTitleUrl(m); document.title = builtHead && builtHead.title && location.pathname.replace(/\/+$/, '') === builtHead.path ? builtHead.title : movieTitleTag(m); setCanonical(movieUrl(m)); }
+    if (m) { canonicalizeTitleUrl(m); document.title = builtHead && builtHead.title && location.pathname.replace(/\/+$/, '') === builtHead.path ? builtHead.title : S.tvSeasonPage ? m.data.title + ' Season ' + S.tvSeasonPage + ' | MoodnFlix' : movieTitleTag(m); setCanonical(movieUrl(m) + (location.pathname.indexOf('/season-') !== -1 ? '/season-' + S.tvSeasonPage : '')); }
     setNoindex(!m && S.loaded);
     v.classList.remove('tpage');
     if (!S.loaded || !m) { v.style.minHeight = ''; S.titleDrawnId = null; }
@@ -5162,6 +5181,7 @@
     // Fan videos (announcements, breakdowns, post-credit) sit below Reviews; the other video sections stay near the top.
     var fan = null; vsecs = vsecs.filter(function (s) { if (s && s.id === 'extras') { fan = s; return false; } return true; });
     if (fan) groups.forEach(function (g) { if (g.id === 'extras') fan._n = g.idx.length; });
+    var seasons = isTv(m) ? seasonsBlock(m) : null;
     var story = storyBlock(m), cast = castBlock(m), reviews = rel ? reviewsBlock(m, rel) : null, news = newsBlock(m), critics = criticsBlock(m), questions = questionsBlock(m);
     var posters = postersBlock(m);
     if (reviews) { reviews.classList.remove('card'); reviews.classList.add('tsec'); }
@@ -5197,6 +5217,7 @@
       bo ? ['boxoffice', 'Box office', 0] : null
     // Tab labels are shorter than the section headings: "Interviews" and "Cast" fit the bar on a phone.
     ].concat(groups.filter(function (g) { return g.id !== 'extras'; }).map(function (g) { return [g.id, g.id === 'interviews' ? 'Interviews' : g.label, g.idx.length]; })).concat([
+      seasons ? ['seasons', 'Episodes', 0] : null,
       posters ? ['posters', 'Posters', postersOf(m).length] : null,
       act ? ['watch', 'Where to watch', nWatch] : null,
       ['cast', 'Cast', 0],
@@ -5210,6 +5231,7 @@
     ]).filter(Boolean)));
     // Main sections and the sidebar are direct children of the page, so a video playing in one of them stays put when the page redraws.
     put(side);
+    put(seasons);
     put(bo);
     vsecs.forEach(put);
     put(posters);
@@ -5429,10 +5451,13 @@
             // Dubbed languages: in full on wider screens; on phones the first two and a count ("Also in Hindi, Tamil +3"),
             // the full list being under Details further down.
             var dl = dubLangs(d), dub = dl.length ? (dl.length > 2 ? h('span', {}, [h('span', { class: 'dubfull', text: 'Also dubbed in ' + dl.join(', ') }), h('span', { class: 'dubshort', title: 'Dubbed in ' + dl.join(', '), text: 'Also in ' + dl.slice(0, 2).join(', ') + ' +' + (dl.length - 2) })]) : 'Also dubbed in ' + dl.join(', ')) : '';
-            var y = String(d.releaseDate || '').slice(0, 4), bits = [isTv(m) ? tvYears(d) : y, origLangs(d).join(', '), dub, d.genre, d.runtime].filter(Boolean);
+            var y = String(d.releaseDate || '').slice(0, 4), tss = isTv(m) ? tvSeasons(m).filter(function (x) { return seasonState(x) !== 'soon'; }) : [], teps = tss.reduce(function (a, x) { return a + epCount(x); }, 0);
+            var sinfo = tss.length > 1 ? tss.length + ' seasons' + (teps ? ' · ' + teps + ' episodes' : '') : tss.length && teps ? (isLimited(m) ? 'Limited series · ' : '') + teps + ' episodes' : '';
+            var bits = [isTv(m) ? tvYears(d) : y, sinfo, origLangs(d).join(', '), dub, d.genre, isTv(m) && tss.length ? '' : d.runtime].filter(Boolean);
             var line = []; bits.forEach(function (b, i) { if (i) line.push(' · '); line.push(b); });
             return bits.length || d.certificate ? h('p', { class: 'tmeta' }, [h('span', {}, line), d.certificate ? h('span', { class: 'cert', text: d.certificate }) : null]) : null;
           })(),
+          isTv(m) ? h('div', { class: 'srtop' }, seriesTop(m) || []) : null,
           heroLine(d) ? h('p', { class: 'lede hook' }, [heroLine(d), heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? ' ' : null, heroLine(d) !== String(d.synopsis || '').trim() && String(d.synopsis || '').trim() ? h('a', { class: 'hook-more', href: '#about', text: 'Read full story', on: { click: function (e) { var t = document.getElementById('about'); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } } }) : null]) : null,
           // Phones (design 21d): the whole story here, three lines with More to open it in place; the Story section
           // further down is hidden there (app.css). Wider screens keep the one-line hook above.
@@ -5446,15 +5471,25 @@
             return h('div', { class: 'tstorywrap' }, [p, more]);
           })(),
           srcCredit(d),
-          h('div', { class: 'acts2' }, [
-            playBtn,
+          h('div', { class: 'acts2' + (isTv(m) && seriesMainBtn(m) ? ' sracts' : '') }, [
+            isTv(m) && !playing && seriesMainBtn(m) ? seriesMainBtn(m) : playBtn,
+            isTv(m) && !playing && seriesMainBtn(m) && playBtn ? (function () { var b = playBtn.cloneNode(true); b.className = 'btn lg glass srtrail'; b.setAttribute('aria-label', 'Trailer'); b.textContent = '▶  Trailer'; b.disabled = !!playBtn.disabled; b.addEventListener('click', function () { playBtn.click(); }); return b; })() : null,
             playing ? h('button', { type: 'button', class: 'roundadd', id: 'tMute', 'aria-label': S.tplay.muted ? 'Unmute' : 'Mute', text: S.tplay.muted ? '🔇' : '🔊', on: { click: toggleTitleMute } }) : null,
             listBtn(m),
+            (isTv(m) && !playing && tvSeasons(m).length ? seriesSmallBtns(m) : [])[0] || null,
+            (isTv(m) && !playing && tvSeasons(m).length ? seriesSmallBtns(m) : [])[1] || null,
             playing ? null : h('button', { type: 'button', class: 'btn lg glass sharebtn', 'aria-label': 'Share', on: { click: function () { trk('share', { content_type: 'title', title_id: m.id, method: 'copy_link' }); copyText(shareText(m), 'Copied a link-ready message'); } } }, [h('span', { class: 'mob' }, [icon('share', 18)]), h('span', { class: 'lbl', text: 'Share' })])
           ])
         ])
       ])
     ]);
+    // Series: "Start from Season 1" under the buttons, when the main button points at a later season.
+    var acts = node.querySelector('.acts2.sracts');
+    if (acts && isTv(m)) {
+      var ss1 = tvSeasons(m), nx1 = seriesNext(m, ss1), w1 = ss1.length > 1 && nx1 && nx1.s > 1 && !lastSeen(m) ? seasonWhere(m, ss1[0].n)[0] : null;
+      if (w1) acts.parentNode.insertBefore(w1.url ? h('a', { class: 'srstart', href: w1.url, target: '_blank', rel: 'noopener', text: 'Start from Season 1' + (w1.platform !== (seasonWhere(m, nx1.s)[0] || {}).platform ? ' on ' + w1.platform : '') })
+        : h('a', { class: 'srstart', href: '#seasons', text: 'Start from Season 1' }), acts.nextSibling);
+    }
     node._mid = m.id;
     S.tpNode = playing ? node : null; S.tpVideo = video;
     if (video) setTimeout(function () { safePlay(video, function () { video.muted = true; S.tplay.muted = true; safePlay(video); var b = document.getElementById('tMute'); if (b) { b.textContent = '🔇'; b.setAttribute('aria-label', 'Unmute'); } }); }, 0);
@@ -5735,7 +5770,13 @@
       S.rvWhere = S.rvWhere || {};
       var tvT = isTv(m), plats = String(m.data.platform || '').split(/\s*[,/&]\s*|\s+and\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
       var wh = S.rvWhere[m.id] || (S.rvWhere[m.id] = { where: myR && myR.where ? myR.where : (isOtt(m) ? 'ott' : ''), via: myR && myR.via ? myR.via : (isOtt(m) && plats[0]) || '' });
-      var whereRow = tvT ? null : h('div', { class: 'rvwhere', role: 'group', 'aria-label': 'Where did you watch it?' }, [
+      // Series with 2+ seasons out: which season the review is about (or the whole show).
+      var rvSeas = tvT ? tvSeasons(m).filter(function (x) { return seasonState(x) !== 'soon'; }) : [];
+      if (tvT && wh.season === undefined) wh.season = myR && myR.season ? myR.season : 0;
+      var seasonRow = rvSeas.length > 1 ? h('div', { class: 'rvwhere', role: 'group', 'aria-label': 'Which season is it about?' }, [h('span', { class: 'note', text: 'About' })].concat([[0, 'Whole show']].concat(rvSeas.map(function (x) { return [x.n, 'Season ' + x.n]; })).map(function (o) {
+        return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(wh.season === o[0]), text: o[1], on: { click: function () { wh.season = o[0]; render(true); } } });
+      }))) : null;
+      var whereRow = tvT ? seasonRow : h('div', { class: 'rvwhere', role: 'group', 'aria-label': 'Where did you watch it?' }, [
         h('span', { class: 'note', text: 'Where did you watch it?' }),
         isOtt(m) ? null : h('button', { type: 'button', class: 'chip', 'aria-pressed': String(wh.where === 'theatre'), on: { click: function () { wh.where = wh.where === 'theatre' ? '' : 'theatre'; render(true); } } }, [icon('screen', 15), ' Theatre']),
         h('button', { type: 'button', class: 'chip', 'aria-pressed': String(wh.where === 'ott'), on: { click: function () { wh.where = wh.where === 'ott' ? '' : 'ott'; if (!wh.via && plats.length === 1) wh.via = plats[0]; render(true); } } }, [icon('tv', 15), ' OTT']),
@@ -5778,7 +5819,7 @@
             h('button', { type: 'button', class: 'btn small primary', text: myR ? 'Update review' : 'Post review', on: { click: function () {
               var t = ta.value.trim(); if (!t) { toast('Write something first.'); return; }
               if (!myVerdict(m.id)) { toast('Pick a verdict first.'); return; }
-              saveReview(m.id, t, sp.checked, wh.where, wh.where === 'ott' && wh.via !== 'Other' ? wh.via : '');
+              saveReview(m.id, t, sp.checked, tvT ? '' : wh.where, !tvT && wh.where === 'ott' && wh.via !== 'Other' ? wh.via : '', tvT ? wh.season : 0);
             } } })
           ])
         ])
@@ -5794,6 +5835,13 @@
     else box.appendChild(h('div', { class: 'chips', role: 'tablist' }, [['all', 'All reviews (' + all.length + ')'], ['friends', 'People you follow (' + fol.length + ')']].map(function (t) {
       return h('button', { type: 'button', role: 'tab', class: 'chip', 'aria-selected': String(S.rtab === t[0]), text: t[1], on: { click: function () { S.rtab = t[0]; render(true); } } });
     })));
+    // Series: a season filter once any review is tagged with a season.
+    var rvSn = []; all.forEach(function (r) { if (r.it.season && rvSn.indexOf(r.it.season) === -1) rvSn.push(r.it.season); }); rvSn.sort(function (a, b) { return a - b; });
+    S.rvSeasonF = S.rvSeasonF || {}; var rsf = rvSn.indexOf(S.rvSeasonF[m.id]) !== -1 ? S.rvSeasonF[m.id] : 0;
+    if (isTv(m) && rvSn.length) box.appendChild(h('div', { class: 'chips', role: 'group', 'aria-label': 'Show reviews for' }, [[0, 'All seasons']].concat(rvSn.map(function (n) { return [n, 'Season ' + n]; })).map(function (o) {
+      return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(rsf === o[0]), text: o[1], on: { click: function () { S.rvSeasonF[m.id] = o[0]; render(true); } } });
+    })));
+    if (rsf) { all = all.filter(function (r) { return r.it.season === rsf; }); fol = fol.filter(function (r) { return r.it.season === rsf; }); }
     var show = (S.rtab === 'friends' ? fol : all).slice().sort(function (a, b) {
       var fa = following(a.uid) || a.uid === S.uid ? 1 : 0, fb = following(b.uid) || b.uid === S.uid ? 1 : 0;
       return fb - fa || (b.it.at || '').localeCompare(a.it.at || '');
@@ -5808,6 +5856,7 @@
         h('div', { class: 'who' }, [
           avatarEl(r.uid), personEl(r.uid), lab ? h('span', { class: 'vtag', style: 'background:' + VCOL[vv], text: lab[1].toUpperCase() }) : null,
           r.it.where === 'theatre' || r.it.where === 'ott' ? h('span', { class: 'wtag' }, [icon(r.it.where === 'theatre' ? 'screen' : 'tv', 13), r.it.where === 'theatre' ? 'Watched in theatre' : 'Watched on ' + (r.it.via || 'OTT')]) : null,
+          r.it.season && isTv(m) ? h('span', { class: 'wtag', text: 'Season ' + r.it.season }) : null,
           r.it.spoiler ? h('span', { class: 'miss', text: 'SPOILER' }) : null,
           h('span', { class: 'note', style: 'margin-left:auto', text: (r.it.at || '').slice(0, 10) }),
           r.uid !== S.uid ? h('button', { type: 'button', class: 'btn small', text: following(r.uid) ? 'Following' : 'Follow', 'aria-pressed': String(following(r.uid)), on: { click: function () { toggleFollow(r.uid); } } }) : null
@@ -6240,6 +6289,11 @@
     if (!rel) return preStrip(m);
     var d = m.data, sc = score(m.id), vs = vset(m), my = myVerdict(m.id), pct = shownPct(sc);
     var tcm = theatreCall(m);
+    // Series with 2+ seasons out: rate the whole show or one season (chips above your verdict buttons).
+    var vSeas = isTv(m) ? tvSeasons(m).filter(function (x) { return seasonState(x) !== 'soon'; }) : [];
+    S.vSeason = S.vSeason || {};
+    var vTarget = vSeas.length > 1 && vSeas.some(function (x) { return x.n === S.vSeason[m.id]; }) ? S.vSeason[m.id] : 0;
+    if (vTarget) my = myVerdict(m.id + '#s' + vTarget);
     var vsm = h('div', { class: 'vsm' }, pct === null ? [
       h('div', { class: 'kicker', text: 'MoodnFlix verdict' }),
       h('div', { class: 'vsm-open', text: 'Verdicts open' }),
@@ -6275,9 +6329,12 @@
         h('br'), h('a', { href: '/about', style: 'color:var(--muted)', text: 'How scores work' })])]))
     ]);
     var mid = rel ? h('div', { class: 'vs-mine', role: 'group', 'aria-label': 'Your verdict' }, [
-      h('div', { class: 'kicker', text: my ? 'Your verdict · tap again to clear' : 'Your verdict' }),
+      h('div', { class: 'kicker', text: (vTarget ? 'Your verdict on Season ' + vTarget : 'Your verdict') + (my ? ' · tap again to clear' : '') }),
+      vSeas.length > 1 ? h('div', { class: 'vseas', role: 'group', 'aria-label': 'Rate the show or a season' }, [[0, 'Whole show']].concat(vSeas.map(function (x) { return [x.n, 'S' + x.n]; })).map(function (o) {
+        return h('button', { type: 'button', class: 'chip' + (o[0] === vTarget ? ' on' : ''), 'aria-pressed': String(o[0] === vTarget), text: o[1] + (o[0] && myVerdict(m.id + '#s' + o[0]) ? ' ✓' : ''), on: { click: function () { S.vSeason[m.id] = o[0]; render(); } } });
+      })) : null,
       h('div', { class: 'vbtns' }, vs.map(function (x) {
-        return h('button', { type: 'button', class: 'vb2 ' + x[0], 'aria-pressed': String(my === x[0]), on: { click: function () { setVerdict(m.id, x[0]); } } },
+        return h('button', { type: 'button', class: 'vb2 ' + x[0], 'aria-pressed': String(my === x[0]), on: { click: function () { if (vTarget) setSeasonVerdict(m.id, vTarget, x[0]); else setVerdict(m.id, x[0]); } } },
           [h('span', { class: 'vi i-' + vIconName(m, x[0]) }, [icon(vIconName(m, x[0]), 20)]), h('span', { class: 'vt' }, [h('b', { text: x[1] }), h('small', { text: x[2] })])]);
       }))
     ]) : h('div', { class: 'vs-mine' }, [
@@ -6646,6 +6703,8 @@
   }
 
   // Cast & crew: the two leads large, key crew by role, then everyone else.
+  // Cast seasons from Admin ("3", "1-2", "1, 3") as a short tag: "S3", "S1–2", "S1, S3".
+  function seasonsText(v) { var t = String(v || '').trim(); if (!t) return ''; return t.split(/\s*,\s*/).map(function (p) { return 'S' + p.replace(/\s*(?:-|–|to)\s*/i, '–'); }).join(', '); }
   function castBlock(m) {
     var d = m.data, all = (d.cast || []).filter(function (c) { return c && c.name; }), tv = isTv(m);
     var crew = all.filter(function (c) { return CREW_RE.test(c.role || ''); });
@@ -6662,7 +6721,7 @@
     };
     // No aria-label: the card's visible text (name, role or character) is its name for screen readers too.
     var link = function (c, cls, kids) { var pk = personSlug(c.name); return pk ? h('a', { class: cls, href: personUrl(c.name) }, kids) : h('div', { class: cls }, kids); };
-    var sub = function (c) { return [CREW_RE.test(c.role || '') ? c.role : charOf(c) || (HOST_RE.test(c.role || '') ? String(c.role).replace(/^as\s+/i, '') : ''), tv ? epText(c.episodes) : '', tv ? c.year || '' : ''].filter(Boolean).join(' · '); };
+    var sub = function (c) { return [CREW_RE.test(c.role || '') ? c.role : charOf(c) || (HOST_RE.test(c.role || '') ? String(c.role).replace(/^as\s+/i, '') : ''), tv && c.seasons ? seasonsText(c.seasons) : '', tv ? epText(c.episodes) : '', tv ? c.year || '' : ''].filter(Boolean).join(' · '); };
     // Leads: the cast marked ★ in Admin; with none marked, the first two actors.
     var marked = actors.filter(function (c) { return c.lead; });
     var leads = marked.length ? marked : actors.slice(0, actors.length > 2 ? 2 : actors.length);
@@ -6966,7 +7025,7 @@
       h('div', { class: 'card news' }, own.map(newsItem).concat(show.map(function (n) {
         return h('a', { class: 'nwi', href: safeUrl(n.url), target: '_blank', rel: 'noopener nofollow' }, [
           safeUrl(n.img) ? h('span', { class: 'nth', style: art(m, 'banner', 320) }, [guardImg(h('img', { src: cld(n.img, 320), alt: '', loading: 'lazy', draggable: 'false', referrerpolicy: 'no-referrer', width: 256, height: 144, on: { error: function () { this.remove(); } } }))]) : h('span', { class: 'nth', style: art(m, 'banner', 320), 'aria-hidden': 'true' }),
-          h('span', { class: 'nm' }, [n.topic && n.topic !== 'Other' ? h('span', { class: 'ntag', text: n.topic }) : null, h('span', { class: 'note', text: [n.source || host(n.url), /^\d{4}-\d{2}-\d{2}$/.test(n.date || '') ? fmtDate(n.date, true) : ''].filter(Boolean).join(' · ') })]),
+          h('span', { class: 'nm' }, [n.topic && n.topic !== 'Other' ? h('span', { class: 'ntag', text: n.topic }) : null, +n.season > 0 && isTv(m) ? h('span', { class: 'ntag', text: 'Season ' + (+n.season) }) : null, h('span', { class: 'note', text: [n.source || host(n.url), /^\d{4}-\d{2}-\d{2}$/.test(n.date || '') ? fmtDate(n.date, true) : ''].filter(Boolean).join(' · ') })]),
           h('span', { class: 'nt', text: n.title }), h('span', { class: 'na', 'aria-hidden': 'true', text: '↗' })
         ]);
       }))),
@@ -7018,6 +7077,232 @@
     });
     if (!named.length && url) rows.push({ platform: 'Streaming', kind: '', langs: [], url: url, main: true });
     return rows;
+  }
+  // ---------- TV series: seasons, episodes, where each season streams (design boards 53-58) ----------
+  // From Admin's Seasons & episodes card: d.tvSeasons [{ n, premiere, end, eps, sched, trailer, note }], d.tvEps
+  // { '<season>': [{ n, t, d, r, s }] } (the episode lists come with the title's full record), d.limited. A series with
+  // no season data, or only one season, keeps a one-season layout: no timeline, no season cards.
+  function tvSeasons(m) {
+    var d = m.data, eps = d.tvEps || {}, by = {};
+    (Array.isArray(d.tvSeasons) ? d.tvSeasons : []).forEach(function (x) { if (x && +x.n > 0) by[+x.n] = Object.assign({}, x, { n: +x.n }); });
+    Object.keys(eps).forEach(function (k) { if (+k > 0 && !by[+k]) by[+k] = { n: +k }; });
+    return Object.keys(by).map(function (k) { var s = by[k]; s.list = Array.isArray(eps[k]) ? eps[k].slice().sort(function (a, b) { return a.n - b.n; }) : []; return s; }).sort(function (a, b) { return a.n - b.n; });
+  }
+  // A season's episodes that are out today (dated today or earlier; undated ones count once the season has premiered).
+  function epsOut(se) {
+    var t = today(), started = se.premiere && se.premiere <= t;
+    return se.list.filter(function (e) { return e.d ? e.d <= t : started; });
+  }
+  function nextEp(se) { var t = today(); return se.list.filter(function (e) { return e.d && e.d > t; })[0] || null; }
+  // soon: not premiered (or no date yet); airing: some episodes out, more to come; done: all out.
+  function seasonState(se) {
+    var t = today();
+    if (!se.premiere || se.premiere > t) return 'soon';
+    if (nextEp(se)) return 'airing';
+    var total = +se.eps || se.list.length, out = epsOut(se).length;
+    if (se.list.length && total > out) return 'airing';
+    return 'done';
+  }
+  function epCount(se) { return +se.eps || se.list.length || 0; }
+  function sname(n) { return 'Season ' + n; }
+  // "1-2, 4" → is season n in it? Blank means every season.
+  function inSeasons(spec, n) {
+    spec = String(spec || '').trim(); if (!spec) return true;
+    return spec.split(/[,;]/).some(function (p) { var mm = /^\s*(\d+)\s*(?:[-–to]+\s*(\d+))?\s*$/i.exec(p); if (!mm) return false; var a = +mm[1], b = mm[2] ? +mm[2] : a; return n >= a && n <= b; });
+  }
+  // Where season n streams: Admin's rows for it (or for every season), minus any whose "Leaves on" date has passed; the
+  // one marked Main first, then the show's own platform.
+  function seasonWhere(m, n) {
+    var t = today(), d = m.data, w = Array.isArray(d.watch) ? d.watch : [], main = String(d.platform || '').split('/')[0].trim().toLowerCase();
+    var rows = watchRows(m).filter(function (r) {
+      var src = w.filter(function (x) { return x && String(x.platform || '').trim().toLowerCase() === r.platform.toLowerCase(); })[0] || {};
+      r.until = src.until || ''; r.primary = /^yes$/i.test(String(src.primary || '')); r.seasons = src.seasons || '';
+      return !WW_RENT.test(r.kind) && (!n || inSeasons(r.seasons, n)) && (!r.until || r.until >= t);
+    });
+    rows.sort(function (a, b) { return (b.primary ? 2 : 0) + (b.platform.toLowerCase() === main ? 1 : 0) - ((a.primary ? 2 : 0) + (a.platform.toLowerCase() === main ? 1 : 0)); });
+    return rows;
+  }
+  // Episodes you've ticked: S.mine.eps holds "<title id>|<season>|<episode>".
+  function epKey(mid, s, e) { return mid + '|' + s + '|' + e; }
+  function epSeen(mid, s, e) { return (S.mine.eps || []).indexOf(epKey(mid, s, e)) !== -1; }
+  function setEps(m, keys, on) {
+    if (!needUser('episode', m.id)) return;
+    var a = S.mine.eps = S.mine.eps || [];
+    keys.forEach(function (k) { var i = a.indexOf(k); if (on && i === -1) a.push(k); else if (!on && i !== -1) a.splice(i, 1); });
+    if (a.length > 4000) S.mine.eps = a.slice(-4000);
+    trk('episode_seen', { title_id: m.id, episodes: keys.length, on: !!on });
+    saveMine(null);
+  }
+  // Your place in the show: the last episode you ticked (latest season, then latest episode).
+  function lastSeen(m) {
+    var best = null, pre = m.id + '|';
+    (S.mine.eps || []).forEach(function (k) { if (k.indexOf(pre) !== 0) return; var p = k.slice(pre.length).split('|'), s = +p[0], e = +p[1]; if (!best || s > best.s || (s === best.s && e > best.e)) best = { s: s, e: e }; });
+    return best;
+  }
+  // What the main button offers: the next episode after your place, else the newest season.
+  function seriesNext(m, ss) {
+    var ls = lastSeen(m);
+    if (ls) {
+      for (var i = 0; i < ss.length; i++) {
+        if (ss[i].n < ls.s) continue;
+        var out = epsOut(ss[i]).filter(function (e) { return ss[i].n > ls.s || e.n > ls.e; })[0];
+        if (out) return { s: ss[i].n, e: out.n, cont: true };
+      }
+    }
+    var live = ss.filter(function (x) { return seasonState(x) !== 'soon'; });
+    var cur = live[live.length - 1];
+    return cur ? { s: cur.n, e: 0, cont: false } : null;
+  }
+  function isLimited(m) { return !!m.data.limited; }
+  // Show-level status line for the top of the page.
+  function seriesStatus(m, ss) {
+    var t = today(), d = m.data, last = ss[ss.length - 1], live = ss.filter(function (x) { return seasonState(x) !== 'soon'; }), cur = live[live.length - 1];
+    if (!ss.length) return null;
+    var st = cur ? seasonState(cur) : 'soon', many = ss.length > 1;
+    if (cur && st === 'airing') {
+      var nx = nextEp(cur), out = epsOut(cur).length, tot = epCount(cur);
+      return { kind: 'airing', text: (many ? 'S' + cur.n + ' airing' : 'Airing') + (nx ? ' · E' + nx.n + ' on ' + fmtDay(nx.d) : '') + (tot ? ' · ' + out + ' of ' + tot + ' out' : ''), pct: tot ? Math.round(100 * out / tot) : null };
+    }
+    if (last && seasonState(last) === 'soon' && cur !== last) return { kind: 'soon', text: sname(last.n) + (last.premiere && last.premiere > t ? ' on ' + fmtDate(last.premiere, true) : ' announced · date not set') };
+    if (!cur) return { kind: 'soon', text: last.premiere ? 'Premieres ' + fmtDate(last.premiere, true) : 'Announced · date not set' };
+    var eps = ss.reduce(function (a, x) { return a + epCount(x); }, 0), mins = ss.reduce(function (a, x) { return a + x.list.reduce(function (b, e) { return b + (+e.r || 0); }, 0); }, 0);
+    var binge = mins ? ' · binge ≈ ' + (mins >= 90 ? Math.round(mins / 60) + ' hrs' : mins + ' min') : '';
+    if (d.endYear || isLimited(m)) return { kind: 'done', text: (isLimited(m) ? 'Complete' : 'Ended') + ' · ' + (eps || 0) + (eps === 1 ? ' episode' : ' episodes') + binge };
+    return { kind: 'done', text: 'All ' + (eps ? eps + ' episodes' : 'episodes') + ' out' + binge };
+  }
+  function fmtDay(iso) { try { var dt = new Date(iso + 'T00:00:00'); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()] + ' ' + fmtDate(iso); } catch (e) { return fmtDate(iso); } }
+  // The series part of the page top: status line, verdict line, main button, Start from Season 1, and three small buttons.
+  function seriesTop(m) {
+    var ss = tvSeasons(m); if (!ss.length) return null;
+    var d = m.data, st = seriesStatus(m, ss), nx = seriesNext(m, ss), out = [];
+    if (st) {
+      out.push(h('p', { class: 'srstat st-' + st.kind }, [st.kind === 'airing' ? h('span', { class: 'dot', 'aria-hidden': 'true', text: '● ' }) : null, st.text]));
+      if (st.pct != null) out.push(h('div', { class: 'srbar', role: 'img', 'aria-label': st.pct + '% of this season is out' }, [h('i', { style: 'width:' + st.pct + '%' })]));
+    }
+    // Verdict line: the show's score, and the current season's while it airs ("early").
+    var sc = score(m.id), pct = shownPct(sc), cur = nx ? ss.filter(function (x) { return x.n === nx.s; })[0] : null;
+    if (pct !== null || (cur && ss.length > 1)) {
+      var bits = [];
+      if (pct !== null) bits.push(h('b', { text: pct + '%' }), ' worth watching');
+      if (cur && ss.length > 1) { var cs = score(m.id + '#s' + cur.n), cp = shownPct(cs); if (cp !== null) bits.push(h('span', { class: 'muted', text: (bits.length ? ' · ' : '') + 'S' + cur.n + ' ' + cp + '%' + (seasonState(cur) === 'airing' ? ' early' : '') })); }
+      if (bits.length) out.push(h('a', { class: 'srverd', href: '#verdict', on: { click: function (e) { var v = document.querySelector('.vstrip'); if (v) { e.preventDefault(); v.scrollIntoView({ behavior: 'smooth', block: 'center' }); } } } }, bits));
+    }
+    return out;
+  }
+  // Main button: "Continue S2 E4 on Prime Video" / "Watch Season 3 on Prime Video", to the season's service.
+  function seriesMainBtn(m) {
+    var ss = tvSeasons(m); if (!ss.length) return null;
+    var nx = seriesNext(m, ss); if (!nx) return null;
+    var where = seasonWhere(m, nx.s)[0], many = ss.length > 1;
+    var label = nx.cont ? 'Continue S' + nx.s + ' E' + nx.e : many ? 'Watch ' + sname(nx.s) : 'Watch now';
+    var on = where ? ' on ' + where.platform : '';
+    if (where && where.url && btnOn('title', 'watch')) return h('a', { class: 'btn lg primary', href: where.url, target: '_blank', rel: 'noopener', 'aria-label': label + on + ' (opens ' + where.platform + ')' }, ['▶  ' + label + on]);
+    return h('button', { type: 'button', class: 'btn lg primary', on: { click: function () { var w = $('watch') || $('seasons'); if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } }, ['▶  ' + label + on]);
+  }
+  // Small buttons beside the watchlist: Seen (whole show, a season or an episode) and New episodes (reminders).
+  function seriesSmallBtns(m) {
+    var ss = tvSeasons(m), anySeen = isSeen(m.id) || !!lastSeen(m), rem = hasReminder(m.id);
+    return [
+      h('button', { type: 'button', class: 'btn lg glass srsmall', 'aria-pressed': String(anySeen), on: { click: function () { openSeenSheet(m); } } }, [anySeen ? '✓  Seen' : '✓  Seen it?']),
+      isLimited(m) && ss.length && seasonState(ss[ss.length - 1]) === 'done' ? null : h('button', { type: 'button', class: 'btn lg glass srsmall', 'aria-pressed': String(rem), on: { click: function () { toggleRemind(m.id); } } }, [rem ? '🔔  Alerts on' : '🔔  New episodes'])
+    ];
+  }
+  // Seen sheet (board 49): seen it all, up to a season, up to an episode, or not started.
+  function openSeenSheet(m) {
+    if (!needUser('seen', m.id)) return;
+    var ss = tvSeasons(m).filter(function (x) { return seasonState(x) !== 'soon'; }), ls = lastSeen(m);
+    var all = function () { var ks = []; ss.forEach(function (x) { epsOut(x).forEach(function (e) { ks.push(epKey(m.id, x.n, e.n)); }); }); return ks; };
+    var upTo = function (sn, en) { var ks = []; ss.forEach(function (x) { if (x.n > sn) return; epsOut(x).forEach(function (e) { if (x.n < sn || e.n <= en) ks.push(epKey(m.id, x.n, e.n)); }); }); return ks; };
+    var done = function (msg) { render(); toast(msg); };
+    modal('Where are you in ' + m.data.title + '?', function (close) {
+      var opt = function (title, sub, fn) { return h('button', { type: 'button', class: 'seenopt', on: { click: function () { fn(); close(); } } }, [h('b', { text: title }), h('span', { text: sub })]); };
+      var seasonPick = ss.length > 1 ? h('div', { class: 'seenrow' }, ss.map(function (x) { return h('button', { type: 'button', class: 'chip', text: sname(x.n) + ' ✓', on: { click: function () { setEps(m, upTo(x.n, 1e9), true); markSeen(m.id, true); close(); done('Marked up to the end of ' + sname(x.n)); } } }); })) : null;
+      return [
+        h('h2', { text: 'Where are you in ' + m.data.title + '?' }),
+        ls ? h('p', { class: 'note', text: 'You’re at S' + ls.s + ' E' + ls.e + '.' }) : null,
+        opt('Seen it all', ss.length ? 'Marks every episode out so far' : 'Marks the show as seen', function () { var ks = all(); if (ks.length) setEps(m, ks, true); markSeen(m.id, true); done('Marked as seen'); }),
+        seasonPick ? h('div', { class: 'seenopt nohov' }, [h('b', { text: 'Up to the end of a season' }), seasonPick]) : null,
+        ss.length ? opt('Up to an episode', 'Tick it in the episode list below', function () { var el = $('seasons'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }) : null,
+        opt('Not started', 'Clears your ticks for this show', function () { var pre = m.id + '|'; setEps(m, (S.mine.eps || []).filter(function (k) { return k.indexOf(pre) === 0; }), false); markSeen(m.id, false); done('Cleared'); }),
+        h('button', { type: 'button', class: 'btn small', text: 'Close', on: { click: close } })
+      ];
+    });
+  }
+  // The Seasons & episodes section (#seasons): timeline and season cards when there are 2+ seasons, then the chosen
+  // season's episodes with ticks (5 shown, then Show all), and the episodes still to come.
+  function seasonsBlock(m) {
+    var ss = tvSeasons(m); if (!ss.length) return null;
+    var many = ss.length > 1, live = ss.filter(function (x) { return seasonState(x) !== 'soon'; });
+    var pageN = S.tvSeasonPage && ss.some(function (x) { return x.n === S.tvSeasonPage; }) ? S.tvSeasonPage : 0;
+    S.srSeason = S.srSeason && S.srSeason.id === m.id ? S.srSeason : { id: m.id, n: pageN || (live[live.length - 1] || ss[0]).n, all: !!pageN };
+    if (pageN && !S.srScrolled) { S.srScrolled = true; setTimeout(function () { var el = $('seasons'); if (el) el.scrollIntoView({ block: 'start' }); }, 60); }
+    var se = ss.filter(function (x) { return x.n === S.srSeason.n; })[0] || ss[ss.length - 1];
+    var sec = h('section', { class: 'tsec srsec', id: 'seasons', 'aria-labelledby': 'h-seasons' });
+    var pick = function (nn) { S.srSeason.n = nn; S.srSeason.all = false; var nw = seasonsBlock(m); if (nw && sec.parentNode) sec.parentNode.replaceChild(nw, sec); };
+    if (many) {
+      sec.appendChild(h('h2', { id: 'h-seasons', text: 'Seasons' }));
+      sec.appendChild(h('div', { class: 'srtl', role: 'list', 'aria-label': 'Seasons at a glance' }, ss.map(function (x) {
+        var st = seasonState(x);
+        return h('button', { type: 'button', role: 'listitem', class: 'srtl-i st-' + st + (x.n === se.n ? ' on' : ''), on: { click: function () { pick(x.n); } } }, [h('i', { 'aria-hidden': 'true' }), h('b', { text: 'S' + x.n }), h('span', { text: st === 'airing' ? 'now' : x.premiere ? x.premiere.slice(0, 4) : 'TBA' })]);
+      })));
+      sec.appendChild(h('div', { class: 'srcards' }, ss.map(function (x) {
+        var st = seasonState(x), sc = score(m.id + '#s' + x.n), sp = shownPct(sc), wh = seasonWhere(m, x.n)[0];
+        var best = ss.length > 2 && sp !== null && ss.every(function (y) { var p = shownPct(score(m.id + '#s' + y.n)); return y.n === x.n || p === null || p < sp; });
+        return h('button', { type: 'button', class: 'srcard' + (x.n === se.n ? ' on' : ''), 'aria-pressed': String(x.n === se.n), 'aria-label': sname(x.n), style: art(m, 'poster', 300), on: { click: function () { pick(x.n); } } }, [
+          h('span', { class: 'srcard-n', text: 'S' + x.n }),
+          wh ? h('span', { class: 'srcard-p', text: wh.platform }) : null,
+          st === 'airing' ? h('span', { class: 'srcard-b air', text: 'AIRING' }) : st === 'soon' ? h('span', { class: 'srcard-b soon', text: 'SOON' }) : best ? h('span', { class: 'srcard-b', text: 'BEST' }) : null,
+          h('span', { class: 'srcard-f' }, [h('b', { text: sp !== null ? sp + '%' : '' }), h('span', { text: (x.premiere ? x.premiere.slice(0, 4) : 'TBA') + (epCount(x) ? ' · ' + epCount(x) + ' eps' : '') })])
+        ]);
+      })));
+    }
+    // The chosen season
+    var st = seasonState(se), out = epsOut(se), tot = epCount(se), wh = seasonWhere(m, se.n);
+    var head = h('div', { class: 'srhead' }, [
+      h(many ? 'h3' : 'h2', { id: many ? null : 'h-seasons', text: many ? sname(se.n) + (tot ? ' · ' + tot + ' episodes' : '') : (tot ? tot + ' episodes' : 'Episodes') }),
+      h('span', { class: 'note', text: [st === 'soon' ? (se.premiere ? 'Premieres ' + fmtDate(se.premiere, true) : 'Announced, date not set') : (se.premiere ? 'Premiered ' + fmtDate(se.premiere, true) : ''), se.sched && st !== 'done' ? se.sched === 'All at once' ? 'all at once' : se.sched.toLowerCase() : '', wh[0] ? wh[0].platform + (wh.length > 1 ? ' +' + (wh.length - 1) : '') : ''].filter(Boolean).join(' · ') })
+    ]);
+    sec.appendChild(head);
+    if (many && S.tvSeasonPage !== se.n) sec.appendChild(h('a', { class: 'srpage', href: movieUrl(m) + '/season-' + se.n, text: sname(se.n) + ' page →' }));
+    if (se.note) sec.appendChild(h('p', { class: 'note', text: se.note }));
+    if (st === 'soon') {
+      sec.appendChild(h('div', { class: 'srsoon' }, [h('p', { text: se.premiere ? sname(se.n) + ' arrives on ' + fmtDate(se.premiere, true) + '.' : 'We’ll show the date as soon as it’s set.' }),
+        h('button', { type: 'button', class: 'btn primary', on: { click: function () { if (!hasReminder(m.id)) toggleRemind(m.id); else toast('You’ll hear about it'); } } }, [hasReminder(m.id) ? '✓ You’ll be told' : '🔔 Remind me for ' + sname(se.n)])]));
+    } else if (se.list.length) {
+      var seenN = out.filter(function (e) { return epSeen(m.id, se.n, e.n); }).length;
+      sec.appendChild(h('div', { class: 'srtools' }, [h('span', { class: 'note', text: out.length ? 'You’ve watched ' + seenN + ' of ' + out.length + (out.length < tot ? ' out' : '') : '' }),
+        out.length ? h('button', { type: 'button', class: 'linkbtn', text: seenN === out.length ? 'Unmark season' : '✓ Mark season watched', on: { click: function () { setEps(m, out.map(function (e) { return epKey(m.id, se.n, e.n); }), seenN !== out.length); if (seenN !== out.length) markSeen(m.id, true); pick(se.n); } } }) : null]));
+      if (S.epAsk && S.epAsk.id === m.id && S.epAsk.s === se.n) {
+        var ask = S.epAsk;
+        sec.appendChild(h('div', { class: 'srask', role: 'status' }, ['Mark E1–E' + (ask.e - 1) + ' as watched too? ',
+          h('button', { type: 'button', class: 'btn small primary', text: 'Yes', on: { click: function () { S.epAsk = null; setEps(m, out.filter(function (e) { return e.n < ask.e; }).map(function (e) { return epKey(m.id, se.n, e.n); }), true); pick(se.n); } } }),
+          h('button', { type: 'button', class: 'btn small', text: 'No', on: { click: function () { S.epAsk = null; pick(se.n); } } })]));
+      }
+      var showAll = S.srSeason.all || se.list.length <= 6, list = showAll ? se.list : se.list.slice(0, 5);
+      var ol = h('ol', { class: 'srEps' }, list.map(function (e) {
+        var isOut = out.indexOf(e) !== -1, seen = isOut && epSeen(m.id, se.n, e.n);
+        return h('li', { class: 'srEp' + (isOut ? '' : ' later') }, [
+          h('span', { class: 'srEp-n', text: String(e.n) }),
+          h('div', { class: 'srEp-t' }, [h('b', { text: e.t || 'Episode ' + e.n }), h('span', { class: 'note', text: [e.d ? (isOut ? fmtDate(e.d, true) : fmtDay(e.d)) : '', e.r ? e.r + ' min' : ''].filter(Boolean).join(' · ') }), e.s ? h('span', { class: 'srEp-s', text: e.s }) : null]),
+          isOut ? h('button', { type: 'button', class: 'srEp-c' + (seen ? ' on' : ''), 'aria-pressed': String(seen), 'aria-label': (seen ? 'Watched: ' : 'Mark watched: ') + 'S' + se.n + ' E' + e.n, text: seen ? '✓' : '', on: { click: function () {
+            var on = !seen; setEps(m, [epKey(m.id, se.n, e.n)], on);
+            if (on && e.n > 1 && out.some(function (x) { return x.n < e.n && !epSeen(m.id, se.n, x.n); }) && !(S.epAsked || {})[m.id]) { S.epAsked = S.epAsked || {}; S.epAsked[m.id] = 1; S.epAsk = { id: m.id, s: se.n, e: e.n }; }
+            pick(se.n);
+          } } }) : h('span', { class: 'srEp-c later', 'aria-hidden': 'true', text: '🔔' })
+        ]);
+      }));
+      sec.appendChild(ol);
+      if (!showAll) sec.appendChild(h('button', { type: 'button', class: 'linkbtn', text: 'Show all ' + se.list.length + ' episodes', on: { click: function () { S.srSeason.all = true; pick2(); } } }));
+    } else {
+      sec.appendChild(h('p', { class: 'note', text: tot ? tot + ' episodes. Episode titles will show here once added.' : 'Episode list coming soon.' }));
+    }
+    function pick2() { var nw = seasonsBlock(m); if (nw && sec.parentNode) sec.parentNode.replaceChild(nw, sec); }
+    // Where this season streams, when the seasons are on different services.
+    var places = {}; ss.forEach(function (x) { var w = seasonWhere(m, x.n)[0]; if (w) (places[w.platform] = places[w.platform] || []).push(x.n); });
+    var pk = Object.keys(places);
+    if (many && pk.length > 1) sec.appendChild(h('p', { class: 'srwhere' }, pk.map(function (p, i) { var ns = places[p]; return (i ? ' · ' : '') + 'S' + (ns.length > 1 ? ns[0] + '–' + ns[ns.length - 1] : ns[0]) + ' on ' + p; })));
+    if (se.trailer && safeUrl(se.trailer)) sec.appendChild(h('a', { class: 'linkbtn', href: safeUrl(se.trailer), target: '_blank', rel: 'noopener', text: '▶ ' + sname(se.n) + ' trailer' }));
+    return sec;
   }
   function actionBlock(m, rel, ott) {
     var d = m.data, tv = isTv(m);
@@ -8779,7 +9064,7 @@
     jumps.forEach(function (j) { var el = $(j[0]); if (el) S.mlObs.observe(el); });
   }
   function personRow(u) {
-    var nV = S.verdicts[u] ? Object.keys(S.verdicts[u].v || {}).length : 0;
+    var nV = S.verdicts[u] ? Object.keys(S.verdicts[u].v || {}).filter(function (k) { return k.indexOf('#') === -1; }).length : 0;
     return h('div', { class: 'person' }, [avatarEl(u, 38), h('span', { class: 'nmx' }, [personEl(u), h('div', { class: 'note', text: nV + (nV === 1 ? ' verdict' : ' verdicts') })]),
       h('button', { type: 'button', class: 'btn small', 'aria-pressed': String(following(u)), text: following(u) ? 'Following' : 'Follow', on: { click: function () { toggleFollow(u); } } })]);
   }
@@ -9258,7 +9543,7 @@
 
   // The 4-step setup. One full-screen overlay for phone and desktop; every step can be skipped.
   var TS_STEPS = [['Rate films you’ve seen', 'Popular films that are already out. Tap a verdict, or the eye if you haven’t seen it. The card flips to the next film.'], ['What are you into?', 'Tap once for love, twice for “not for me”.'], ['Who do you watch for?', 'Follow actors and directors. We’ll put their new films in your picks.'], ['Your taste', 'Here’s what we’ve got. You can change any of it later.']];
-  function myVerdCount() { return S.uid && S.verdicts[S.uid] ? Object.keys(S.verdicts[S.uid].v || {}).length : 0; }
+  function myVerdCount() { return S.uid && S.verdicts[S.uid] ? Object.keys(S.verdicts[S.uid].v || {}).filter(function (k) { return k.indexOf('#') === -1; }).length : 0; }
   function tsLangChoices() {
     var n = {}; S.movies.forEach(function (m) { if (isTv(m) || !released(m)) return; origLangs(m.data).forEach(function (l) { n[l] = (n[l] || 0) + 1; }); });
     return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 9);
@@ -9284,7 +9569,7 @@
     return tsCl.hasOwnProperty(k) && (!tsCl[k] || Math.abs(tsCl[k] - y) <= 1);
   }
   function tsBuildPool() {
-    var ts = S.ts, cnt = {}; Object.keys(S.verdicts).forEach(function (u) { Object.keys((S.verdicts[u] || {}).v || {}).forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); });
+    var ts = S.ts, cnt = {}; Object.keys(S.verdicts).forEach(function (u) { Object.keys((S.verdicts[u] || {}).v || {}).forEach(function (id) { if (id.indexOf('#') !== -1) return; cnt[id] = (cnt[id] || 0) + 1; }); });
     var list = S.movies.filter(function (m) {
       return !isTv(m) && released(m) && m.data.section !== 'In theatres' && m.data.section !== 'Coming soon' && nowPlayingOf(m.data) !== 'theatres' && m.data.published !== false && (artUrl(m, 'poster') || tsIsClassic(m)) && langsOf(m.data).some(function (l) { return ts.langs.indexOf(l) !== -1; });
     });
